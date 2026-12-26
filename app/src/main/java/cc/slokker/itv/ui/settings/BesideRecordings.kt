@@ -59,7 +59,7 @@ internal fun BesideRecordings(vm: AppViewModel, back: InnerBack, onPlay: (Record
         }
     }
 
-    fun row(key: String, title: String, line: String, playlist: String?, channel: String?, extra: Extra, play: (() -> Unit)?): Item {
+    fun row(key: String, title: String, line: String, playlist: String?, channel: String?, extra: Extra, play: (() -> Unit)?, locked: Boolean = false): Item {
         extras[key] = extra
         about[key] = line
         val ch = vm.channelOf(playlist, channel)
@@ -67,6 +67,7 @@ internal fun BesideRecordings(vm: AppViewModel, back: InnerBack, onPlay: (Record
         return Item.Nav(
             key, title, value = line, icon = ItvIcons.Recordings, logo = ch?.logo, showLogo = ch != null,
             choices = Item.Choices(options, null, direct = true) { if (it == "watch") play?.invoke() else again(key) },
+            locked = locked,
         ) { play?.invoke() }
     }
 
@@ -77,7 +78,7 @@ internal fun BesideRecordings(vm: AppViewModel, back: InnerBack, onPlay: (Record
         row(
             "r:" + info.id, info.title, listOf(recordingLine(s, info), sizeLabel(info.bytes)).joinToString(" · "), info.playlistId, info.channelKey,
             Extra(if (now) s.stopRecording else s.recordingDelete) { if (now) vm.stopRecording(info.id) else vm.deleteRecording(info.id) },
-            { onPlay(info) }.takeIf { info.state != RecordingState.FAILED },
+            { onPlay(info) }.takeIf { info.state != RecordingState.FAILED }, vm.recordingLocked(info),
         )
     }
     CompositionLocalProvider(LocalInnerBack provides back) {

@@ -391,7 +391,7 @@ private class RoomSizes(val words: Float, val row: Dp, val mark: Dp, val width: 
 private fun Heading(menu: RoomMenu, page: RoomPage, sizes: RoomSizes, rtl: Boolean) {
     val size = (sizes.words * 0.6f).coerceAtLeast(14f)
     Row(
-        Modifier.arrives(menu, 0).heightIn(min = 40.dp).clip(CircleShape).clickable(null, null, role = Role.Button) { menu.close() }.focusProperties { canFocus = false }.padding(end = 14.dp),
+        Modifier.arrives(menu, 0).heightIn(min = 40.dp).clip(CircleShape).focusProperties { canFocus = false }.clickable(null, null, role = Role.Button) { menu.close() }.padding(end = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(ItvIcons.Back, null, Modifier.size((size * 1.1f).dp).rotate(if (rtl) 180f else 0f), tint = FAINT)
@@ -428,7 +428,7 @@ private fun RoomLine(menu: RoomMenu, row: RoomRow, index: Int, sizes: RoomSizes,
     }
     when (row) {
         is RoomRow.Pick -> Row(
-            base.clickable(null, null, role = Role.RadioButton) { menu.choose(index) }.focusProperties { canFocus = false }.semantics { selected = row.on },
+            base.focusProperties { canFocus = false }.clickable(null, null, role = Role.RadioButton) { menu.choose(index) }.semantics { selected = row.on },
             horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             name(Modifier.weight(1f, fill = false))
@@ -459,10 +459,10 @@ private fun RoomLine(menu: RoomMenu, row: RoomRow, index: Int, sizes: RoomSizes,
             }
         }
         is RoomRow.Do -> Box(
-            base.clickable(null, null, enabled = row.enabled, role = Role.Button) {
+            base.focusProperties { canFocus = false }.clickable(null, null, enabled = row.enabled, role = Role.Button) {
                 menu.choose(index, act = false)
                 row.act()
-            }.focusProperties { canFocus = false },
+            },
             contentAlignment = Alignment.CenterStart,
         ) { name(Modifier.graphicsLayer { alpha = if (row.enabled) 1f else 0.4f }) }
     }
@@ -477,7 +477,7 @@ private fun Mark(mark: RoomMark, on: Boolean, sizes: RoomSizes, onClick: () -> U
     val source = remember { MutableInteractionSource() }
     // (O lugar para o dedo é a altura toda da linha, e chega ao da bola do lado.)
     Box(
-        Modifier.size(sizes.mark + 8.dp, maxOf(sizes.mark, sizes.row)).clickable(source, null, role = Role.RadioButton, onClick = onClick).focusProperties { canFocus = false }.semantics {
+        Modifier.size(sizes.mark + 8.dp, maxOf(sizes.mark, sizes.row)).focusProperties { canFocus = false }.clickable(source, null, role = Role.RadioButton, onClick = onClick).semantics {
             contentDescription = mark.label
             selected = on
         },

@@ -159,6 +159,10 @@ struct Strings {
     var removeFavorite: String { t("Remove from favourites", "Tirar dos favoritos") }
     func favoriteAdded(_ name: String) -> String { t("%@ added to favourites", "%@ juntado aos favoritos", "\(name)") }
     func favoriteRemoved(_ name: String) -> String { t("%@ removed from favourites", "%@ tirado dos favoritos", "\(name)") }
+    /// O que se diz de um grupo sem canais.
+    func nothing(in group: String) -> String {
+        group == SpecialCategory.favorites ? t("No favourites yet.\nHold OK on a channel to add it.", "Ainda não tens favoritos.\nMantém OK num canal para o juntar.") : noChannels
+    }
     var noChannels: String { t("No channels in this group", "Não há canais neste grupo") }
     var account: String { t("Account", "Conta") }
 

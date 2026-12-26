@@ -53,6 +53,7 @@ import cc.slokker.itv.data.EpgInfoRules
 import cc.slokker.itv.data.Playlist
 import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.Prefs
+import cc.slokker.itv.data.SpecialCategory
 import cc.slokker.itv.data.SportsHub
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.isOn
@@ -104,6 +105,8 @@ internal fun NewList(
     actions: ListActions,
 ) {
     var early by remember(face) { mutableStateOf(false) }
+    // Já composta para as definições: fica, para a imagem voltar ao sítio quando elas se fecham (mesmo sem nenhum canal ter aberto).
+    if (settings && !early) early = true
     if (!early && ListSwitches.ready) LaunchedEffect(face) {
         snapshotFlow(calm).first { it }
         delay(EARLY_MS)
@@ -326,7 +329,7 @@ private fun Opened(
         Modifier.fillMaxSize().onPreviewKeyEvent { state.onKey(it.nativeKeyEvent) }.focusRequester(focus).focusProperties { canFocus = mode != Panel.None }.focusable(),
     ) {
         face.run { Layers() }
-        if (!hidden && epgChannel == null) Under(face, look, vm, prefs, shortcuts, groups)
+        if (!hidden && epgChannel == null) Under(face, look, vm, prefs, shortcuts, groups, nothing = if (channels.isEmpty()) data.categoryName(group) else null, favorites = group == SpecialCategory.FAVORITES)
         if (grow != null && !hidden) {
             Spacer(face.run { rowPlace() }.onPlaced { spots.at = it })
             // (Parado num canal, o menu dele já fica pronto.)
@@ -346,7 +349,7 @@ private fun Opened(
                 withFrameNanos { }
                 state.growGuide()
             }
-            BesideGuide(shown, vm, face, type, actions)
+            BesideGuide(shown, epgChannel != null, vm, face, type, actions)
         }
     }
 }
@@ -457,13 +460,18 @@ private fun rememberShortcuts(data: PlaylistContent, playlists: List<Playlist>, 
 
 /** O que se vê por baixo da imagem: o que dá a seguir no canal escolhido, o que está a dar nos canais do grupo, ou o que o atalho faz. */
 @Composable
-private fun BoxScope.Under(face: ListFace, look: ListLook, vm: AppViewModel, prefs: Prefs, shortcuts: Shortcuts, groups: List<GroupEntry>) {
+private fun BoxScope.Under(
+    face: ListFace, look: ListLook, vm: AppViewModel, prefs: Prefs, shortcuts: Shortcuts, groups: List<GroupEntry>,
+    /** O nome do grupo, se não tem canais; e se é o dos favoritos. */
+    nothing: String?, favorites: Boolean,
+) {
     val state = face.state
     val lines = face.motion
     val s = LocalStrings.current
     val version by vm.epgVersion.collectAsStateWithLifecycle()
     val minute = rememberNow() / 60_000
     val group by rememberUpdatedState(groups)
+    val empty by rememberUpdatedState(nothing)
     UnderPicture(lines, lines.cardsTop, { lines.underAlpha(face.clock.now) }) {
         AtRest({
             when (state.level) {
@@ -492,8 +500,9 @@ private fun BoxScope.Under(face: ListFace, look: ListLook, vm: AppViewModel, pre
         }
     }
     UnderPicture(lines, lines.wordsTop, { lines.underAlpha(face.clock.now) }) {
-        AtRest({ if (state.level == Level.GROUPS && state.inShortcuts) state.pick else null }, rest = 60) { pick ->
-            shortcuts.all.getOrNull(pick)?.let { UnderWords(look.type, it.label, it.about) }
+        AtRest<Any>({ if (state.level == Level.GROUPS && state.inShortcuts) state.pick else empty.takeIf { state.level == Level.CHANNELS } }, rest = 60) { what ->
+            if (what is Int) shortcuts.all.getOrNull(what)?.let { UnderWords(look.type, it.label, it.about) }
+            else UnderWords(look.type, what as String, if (favorites) s.noFavoritesYet else s.noChannelsInGroup)
         }
     }
 }

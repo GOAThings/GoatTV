@@ -74,7 +74,11 @@ internal class ListState(private val face: ListFace) {
             guideStood = true
             ListSwitches.note { "guide stands" }
         }
-        if (mode == Panel.None && !choosing) shown = false
+        if (mode == Panel.None && !choosing) {
+            shown = false
+            // Fechou-se tudo do guia de um canal (viu-se o que está a dar): ele também sai, senão ficava com as teclas.
+            guide = null
+        }
     }
 
     /** O canal da posição [i] da roda; null onde não há nenhum. */

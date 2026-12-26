@@ -34,10 +34,10 @@ import cc.slokker.itv.ui.i18n.LocalStrings
 
 /**
  * O guia de um canal no lugar da lista: um programa por linha, com a imagem dele, e por baixo da imagem do canal o que ele é. Faz o mesmo que o painel dos
- * outros temas (ChannelEpgPanel): OK vê o que está a dar, marca um lembrete ou vê outra vez o que já deu; Menu grava.
+ * outros temas (ChannelEpgPanel): OK vê o que está a dar, marca um lembrete ou vê outra vez o que já deu; Menu grava. [open]: false enquanto se fecha.
  */
 @Composable
-internal fun BesideGuide(channel: Channel, vm: AppViewModel, face: ListFace, type: ListType, actions: ListActions) {
+internal fun BesideGuide(channel: Channel, open: Boolean, vm: AppViewModel, face: ListFace, type: ListType, actions: ListActions) {
     val s = LocalStrings.current
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val version by vm.epgVersion.collectAsStateWithLifecycle()
@@ -83,7 +83,7 @@ internal fun BesideGuide(channel: Channel, vm: AppViewModel, face: ListFace, typ
     val focus = remember { FocusRequester() }
     // Gravar um canal com PIN pede-o por cima disto: ao fechar, as teclas voltam para aqui.
     val pin by vm.channelPin.collectAsStateWithLifecycle()
-    LaunchedEffect(channel, pin == null) { if (pin == null) focusWithRetry(focus) }
+    LaunchedEffect(channel, pin == null, open) { if (pin == null && open) focusWithRetry(focus) }
     val keys = remember { HeldKey() to HeldKey() }
     val back = if (LocalLayoutDirection.current == LayoutDirection.Rtl) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
     val lines = face.motion
