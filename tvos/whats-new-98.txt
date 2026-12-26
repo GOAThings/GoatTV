@@ -1,0 +1,4 @@
+Apple TV
+• Swiping fast through the groups or the channels no longer leaves an empty list: it fills in wherever you stop, and the selection is on a line you can see.
+
+Please look at: long lists, swiping as fast as you can, up and down.
