@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.common.LocalChannelLogos
 import cc.slokker.itv.ui.island.ISLAND_TILE
+import cc.slokker.itv.ui.island.IslandTile
 import cc.slokker.itv.ui.island.IslandTiles
 import cc.slokker.itv.ui.theme.ItvFont
 import cc.slokker.itv.ui.theme.LogoInk
@@ -296,13 +297,6 @@ internal fun rememberLogoTiles(unit: Float, width: Float, height: Float, corner:
     }
     DisposableEffect(tiles) { onDispose { tiles.want(emptyList()) } }
     return tiles
-}
-
-/** As medidas de um mosaico na ilha dos avisos. */
-internal object IslandTile {
-    const val WIDTH = 82f
-    const val HEIGHT = 56f
-    const val RADIUS = 16f
 }
 
 /** Os mosaicos para a ilha dos avisos, iguais aos das listas: o logótipo que vem a voar de lá é o que ela mostra. */

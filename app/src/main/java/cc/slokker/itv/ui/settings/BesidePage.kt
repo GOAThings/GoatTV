@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cc.slokker.itv.data.Channel
@@ -62,6 +63,7 @@ import cc.slokker.itv.ui.lists.chipsFit
 import cc.slokker.itv.ui.lists.rememberListType
 import cc.slokker.itv.ui.player.SideActions
 import cc.slokker.itv.ui.theme.LocalPanelStyle
+import cc.slokker.itv.ui.theme.LocalRail
 
 /** Voltar dentro de uma página (sair das escolhas de uma linha) antes de sair dela. */
 @Stable
@@ -281,9 +283,16 @@ internal fun BesideOrder(all: List<Pair<String, String>>, look: BesideLook, onMo
 /** Uma página que não é só linhas (escrever um texto, pôr por ordem…), no sítio delas. */
 @Composable
 internal fun BesideOther(content: @Composable () -> Unit) = Box(Modifier.fillMaxHeight().width(DESIGN * (BesideLines.LEFT - 18)).padding(start = DESIGN * 44, top = DESIGN * 44, bottom = DESIGN * 36)) {
-    // (Sem painel nem blocos: já se está no preto.)
-    CompositionLocalProvider(LocalPanelStyle provides Prefs.PanelStyles.SHADOW) { content() }
+    BesideLocals(content)
 }
+
+/** Os painéis dos outros temas aqui: sem blocos (já se está no preto), e a linha escolhida a branco, como as escolhas por baixo da imagem. */
+@Composable
+private fun BesideLocals(content: @Composable () -> Unit) = CompositionLocalProvider(LocalPanelStyle provides Prefs.PanelStyles.SHADOW_WHITE, LocalRail provides null, content = content)
+
+/** O mesmo para um painel dos outros temas que se escreve ou que vem com o seu título: recebe a largura que tem. */
+@Composable
+internal fun BesidePlain(content: @Composable (Dp) -> Unit) = BesideLocals { content(DESIGN * (BesideLines.LEFT - 18) - 24.dp) }
 
 /** Quantas filas de escolhas cabem por baixo da imagem; com mais do que isso, as escolhas são uma página. */
 private const val ROWS = 2

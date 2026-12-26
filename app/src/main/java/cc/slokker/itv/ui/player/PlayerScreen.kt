@@ -26,7 +26,9 @@ import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.BuildConfig
 import cc.slokker.itv.ui.lists.NewList
 import cc.slokker.itv.ui.lists.listFace
+import cc.slokker.itv.ui.settings.BesidePlain
 import cc.slokker.itv.ui.settings.BesideRecordings
+import cc.slokker.itv.ui.settings.BesideSecond
 import cc.slokker.itv.ui.settings.InnerBack
 import cc.slokker.itv.data.recording.RecordingInfo
 import cc.slokker.itv.ui.lists.ListActions
@@ -122,6 +124,7 @@ import android.util.Log
 import cc.slokker.itv.data.SportsHub
 import cc.slokker.itv.data.Reminder
 import cc.slokker.itv.data.Channel
+import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.ui.theme.LocalPanelStyle
 import kotlinx.coroutines.flow.collectLatest
@@ -1563,22 +1566,19 @@ fun PlayerScreen(vm: AppViewModel) {
             AnimatedVisibility(
                 visible = showSearch,
                 modifier = Modifier.align(Alignment.CenterStart),
-                enter = fadeIn() + slideInHorizontally { -it / 4 },
-                exit = fadeOut() + slideOutHorizontally { -it / 4 },
+                enter = sheetIn(listFace != null),
+                exit = sheetOut(listFace != null),
             ) {
-                SearchPanel(
-                    vm = vm,
-                    width = (prefs.panelWidth + 60).dp,
-                    onPick = { hit ->
-                        val p = hit.programme
-                        if (p != null && p.startMs > System.currentTimeMillis()) {
-                            vm.toggleReminder(hit.channel, p)
-                        } else {
-                            orBack({ showSearch = true }) { vm.play(hit.channel, vm.groupFor(hit.channel)) }
-                            showSearch = false
-                        }
-                    },
-                )
+                val pick = { hit: AppViewModel.SearchHit ->
+                    val p = hit.programme
+                    if (p != null && p.startMs > System.currentTimeMillis()) {
+                        vm.toggleReminder(hit.channel, p)
+                    } else {
+                        orBack({ showSearch = true }) { vm.play(hit.channel, vm.groupFor(hit.channel)) }
+                        showSearch = false
+                    }
+                }
+                if (listFace != null) BesidePlain { width -> SearchPanel(vm, width, pick, bare = true) } else SearchPanel(vm, (prefs.panelWidth + 60).dp, pick)
             }
 
             // Os canais de reserva (no Modo TV Pro, as fontes do canal) abrem-se na ilha; já lá estão à espera com o "Mais" aberto ou com o canal por abrir.
@@ -1596,19 +1596,15 @@ fun PlayerScreen(vm: AppViewModel) {
             AnimatedVisibility(
                 visible = showSecondPicker,
                 modifier = Modifier.align(Alignment.CenterStart),
-                enter = fadeIn() + slideInHorizontally { -it / 4 },
-                exit = fadeOut() + slideOutHorizontally { -it / 4 },
+                enter = sheetIn(listFace != null),
+                exit = sheetOut(listFace != null),
             ) {
-                SecondChannelPicker(
-                    vm = vm,
-                    state = secondPicker,
-                    replacing = pickerSlot,
-                    width = (prefs.panelWidth + 60).dp,
-                    onPick = { content, ch, group ->
-                        orBack({ showSecondPicker = true }) { vm.openExtra(content, ch, group, pickerSlot) }
-                        showSecondPicker = false
-                    },
-                )
+                val pick = { content: PlaylistContent, ch: Channel, group: String ->
+                    orBack({ showSecondPicker = true }) { vm.openExtra(content, ch, group, pickerSlot) }
+                    showSecondPicker = false
+                }
+                if (listFace != null) BesideSecond(vm, secondPicker, pickerSlot, pick)
+                else SecondChannelPicker(vm, secondPicker, replacing = pickerSlot, width = (prefs.panelWidth + 60).dp, onPick = pick)
             }
 
 
@@ -1785,7 +1781,7 @@ fun PlayerScreen(vm: AppViewModel) {
                         onCloseEpg = lists.closeGuide,
                     )
                 }
-                listFace?.let { NewList(it, panel, panelGroup, openGroup(), current, { playback.ready }, vm, playlistMenu, epgPanelChannel, showSettings || showRecordings, lists) }
+                listFace?.let { NewList(it, panel, panelGroup, openGroup(), current, { playback.ready }, vm, playlistMenu, epgPanelChannel, showSettings || showRecordings || showSearch || showSecondPicker, lists) }
             }
 
             // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra. No tema "ao lado da imagem" são como a
@@ -1803,8 +1799,8 @@ fun PlayerScreen(vm: AppViewModel) {
             AnimatedVisibility(
                 visible = showSettings,
                 modifier = Modifier.align(Alignment.CenterStart),
-                enter = if (beside) fadeIn(tween(160, delayMillis = 60)) else fadeIn() + slideInHorizontally { -it / 4 },
-                exit = if (beside) fadeOut(tween(120)) else fadeOut() + slideOutHorizontally { -it / 4 },
+                enter = sheetIn(beside),
+                exit = sheetOut(beside),
             ) {
                 SettingsSheet(vm, player, current, beside = beside, startAtEpg = settingsAtEpg, startAtConnection = settingsAtConnection, startAtNewPlaylist = settingsAtNewPlaylist, onManualTrack = playback::onManualTrack, onClose = {
                     showSettings = false
@@ -1817,8 +1813,8 @@ fun PlayerScreen(vm: AppViewModel) {
             AnimatedVisibility(
                 visible = showRecordings,
                 modifier = Modifier.align(Alignment.CenterStart),
-                enter = if (beside) fadeIn(tween(160, delayMillis = 60)) else fadeIn() + slideInHorizontally { -it / 4 },
-                exit = if (beside) fadeOut(tween(120)) else fadeOut() + slideOutHorizontally { -it / 4 },
+                enter = sheetIn(beside),
+                exit = sheetOut(beside),
             ) {
                 val play = { info: RecordingInfo ->
                     showRecordings = false
@@ -1858,6 +1854,10 @@ fun PlayerScreen(vm: AppViewModel) {
 }
 
 
+
+/** Um painel à esquerda a chegar e a sair; no tema "ao lado da imagem" ([beside]) a imagem é que se afasta, e ele só aparece. */
+private fun sheetIn(beside: Boolean) = if (beside) fadeIn(tween(160, delayMillis = 60)) else fadeIn() + slideInHorizontally { -it / 4 }
+private fun sheetOut(beside: Boolean) = if (beside) fadeOut(tween(120)) else fadeOut() + slideOutHorizontally { -it / 4 }
 
 /** O escurecido do lado das listas; em árabe elas estão à direita, e ele também. */
 private fun Modifier.sideShade(brush: Brush) = drawBehind {

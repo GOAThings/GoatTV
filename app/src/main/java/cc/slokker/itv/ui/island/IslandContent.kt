@@ -76,7 +76,6 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.Prefs
-import cc.slokker.itv.ui.lists.IslandTile
 import cc.slokker.itv.ui.player.HudLogo
 import cc.slokker.itv.ui.tablet.onWindowTop
 import cc.slokker.itv.ui.theme.ItvShapes
@@ -122,10 +121,14 @@ internal class IslandInk(private val logos: Boolean, private val fit: IslandFit,
     fun Line(part: IslandPart, color: Color? = null, lines: Int = 1) = Line(part, logos, fit, step, onLogo, { 1f }, color ?: Dim, lines, whole = true)
 }
 
-/**
- * Com uma das listas novas escolhida ([Prefs.ListStyles]), os canais na ilha têm o mesmo mosaico de cor que lá ([tiles]), para o logótipo
- * que vem a voar de lá ser o que cá fica.
- */
+/** As medidas de um mosaico na ilha. */
+internal object IslandTile {
+    const val WIDTH = 82f
+    const val HEIGHT = 56f
+    const val RADIUS = 16f
+}
+
+/** No tema "ao lado da imagem", os canais na ilha têm o mesmo mosaico de cor que na lista ([tiles]). */
 @Stable
 internal interface IslandTiles {
     /** Conta os que chegaram: quem desenha volta a desenhar. */
