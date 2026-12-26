@@ -287,7 +287,9 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertFalse(app.buttons["theme_island"].exists || app.buttons["theme_top"].exists, "ainda há as listas que saíram")
         // Cada tema refaz as linhas: a escolhida tem de continuar a ser a mesma, senão o OK seguinte escolhia outro.
         for theme in ["shadow", "solid", "glass", "shadow"] {
-            open("theme_\(theme)"); pause(1); shot("themes-\(theme)")
+            // (Logo na direção certa: parado no fim da lista, o painel fechava-se sozinho ao fim de 15 segundos.)
+            if focus("theme_\(theme)", theme == "glass" ? .up : .down) { press(.select, wait: 2.5) }
+            shot("themes-\(theme)")
             XCTAssertTrue(app.buttons["theme_\(theme)"].hasFocus, "mudar para \(theme) perdeu a linha")
         }
         open("theme_beside"); pause(1.5); shot("themes-beside")
