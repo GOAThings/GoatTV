@@ -103,8 +103,12 @@ internal sealed class Item(val key: String) {
         val icon: ImageVector? = null,
         val logo: String? = null,
         val showLogo: Boolean = false,
+        /** É uma escolha entre poucas coisas: no tema "ao lado da imagem" escolhe-se logo ali, sem abrir outra página. */
+        val choices: Choices? = null,
         val onClick: () -> Unit,
     ) : Item(key)
+    /** As escolhas de uma linha: o valor e o texto de cada uma, a que está a valer, e as amostras de cor. */
+    class Choices(val options: List<Pair<Any?, String>>, val selected: Any?, val swatches: Map<Any?, Brush> = emptyMap(), val pick: (Any?) -> Unit)
     /** Sim/não. Com [eye], um olho (visível) ou um olho riscado e esbatido (escondido) em vez do interruptor. */
     class Toggle(
         key: String,
@@ -337,23 +341,27 @@ private val CardDivider = Color.White.copy(alpha = 0.07f)
 
 /** Reordenar grupos (ver [OrderPage]). */
 @Composable
-internal fun GroupsOrderPage(vm: AppViewModel, enabled: Boolean) {
+internal fun GroupsOrderPage(vm: AppViewModel, enabled: Boolean) = OrderPage(groupsInOrder(vm), enabled) { id, delta -> vm.moveGroup(id, delta) }
+
+/** Os grupos pela ordem deles (também os escondidos): o id e o nome. */
+@Composable
+internal fun groupsInOrder(vm: AppViewModel): List<Pair<String, String>> {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     val s = LocalStrings.current
-    val groups = remember(prefs.groupOrder, prefs.hiddenGroups) {
+    return remember(prefs.groupOrder, prefs.hiddenGroups) {
         vm.orderedGroups(includeHidden = true).map { it.id to if (it.id == PlaylistContent.OTHERS) s.others else it.name }
     }
-    OrderPage(groups, enabled) { id, delta -> vm.moveGroup(id, delta) }
 }
 
 /** Reordenar os canais de um grupo (ver [OrderPage]). */
 @Composable
-internal fun ChannelsOrderPage(vm: AppViewModel, groupId: String, enabled: Boolean) {
+internal fun ChannelsOrderPage(vm: AppViewModel, groupId: String, enabled: Boolean) =
+    OrderPage(channelsInOrder(vm, groupId), enabled) { key, delta -> vm.moveChannel(groupId, key, delta) }
+
+@Composable
+internal fun channelsInOrder(vm: AppViewModel, groupId: String): List<Pair<String, String>> {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
-    val channels = remember(prefs.channelOrder, prefs.hiddenChannels) {
-        vm.orderedChannels(groupId, includeHidden = true).map { it.key to it.name }
-    }
-    OrderPage(channels, enabled) { key, delta -> vm.moveChannel(groupId, key, delta) }
+    return remember(prefs.channelOrder, prefs.hiddenChannels) { vm.orderedChannels(groupId, includeHidden = true).map { it.key to it.name } }
 }
 
 /** Reordenar uma lista de (id, nome): OK pega/larga um item; com ele "na mão", ↑/↓ movem-no. */

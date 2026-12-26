@@ -45,6 +45,7 @@ import cc.slokker.itv.ui.theme.LogoInk
 import cc.slokker.itv.ui.theme.LogoTile
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
+import coil3.size.Scale
 import coil3.request.SuccessResult
 import coil3.request.allowHardware
 import coil3.toBitmap
@@ -92,6 +93,9 @@ internal class LogoTiles(
 
     operator fun get(channel: Channel): ImageBitmap? = ready[key(channel)]
 
+    /** A cor do mosaico de um canal (0xRRGGBB), se já se sabe; sem logótipo, a da placa. */
+    fun color(channel: Channel): Int? = if (key(channel) !in ready) null else url(channel)?.let { Rules[it]?.tile?.color } ?: LogoTile.GRAPHITE
+
     /** Os que se vão ver, do mais perto para o mais longe; o que já não interessa deixa de se carregar. */
     fun want(channels: List<Channel>) {
         val keys = channels.mapTo(HashSet(), ::key)
@@ -123,22 +127,7 @@ internal class LogoTiles(
         canvas.drawColor((tile?.color ?: LogoTile.GRAPHITE) or OPAQUE)
         if (tile != null && logo != null) canvas.drawLogo(logo, tile)
         else Letters.paint { texts.draw(out, if (logos) LogoTile.initials(channel.name) else channel.name, whole = !logos) }
-        // Os cantos: o que sobra apaga-se, com a borda lisa.
-        canvas.saveLayer(all, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
-        canvas.drawRoundRect(all, size.corner, size.corner, Paint(Paint.ANTI_ALIAS_FLAG))
-        canvas.restore()
-        val line = max(1f, size.width / 82f)
-        canvas.drawRoundRect(
-            RectF(line / 2, line / 2, all.right - line / 2, all.bottom - line / 2), size.corner - line / 2, size.corner - line / 2,
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = line
-                color = 0x1AFFFFFF
-            },
-        )
-        // Já na memória da GPU: a primeira vez que se vê não custa mais do que as outras.
-        val fast = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) out.copy(Bitmap.Config.HARDWARE, false) else null
-        return (fast ?: out).asImageBitmap()
+        return finish(out, size.corner)
     }
 
     /** Uma cópia pequena basta para a regra partilhada decidir. */
@@ -191,6 +180,71 @@ internal class LogoTiles(
     }
 }
 
+/** Uma imagem com os cantos redondos e um fio claro à volta, já na memória da GPU: a primeira vez que se vê não custa mais do que as outras. */
+private fun finish(out: Bitmap, corner: Float): ImageBitmap {
+    val canvas = Canvas(out)
+    val all = RectF(0f, 0f, out.width.toFloat(), out.height.toFloat())
+    // Os cantos: o que sobra apaga-se, com a borda lisa.
+    canvas.saveLayer(all, Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) })
+    canvas.drawRoundRect(all, corner, corner, Paint(Paint.ANTI_ALIAS_FLAG))
+    canvas.restore()
+    val line = max(1f, out.width / 82f)
+    canvas.drawRoundRect(
+        RectF(line / 2, line / 2, all.right - line / 2, all.bottom - line / 2), corner - line / 2, corner - line / 2,
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = line
+            color = 0x1AFFFFFF
+        },
+    )
+    val fast = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) out.copy(Bitmap.Config.HARDWARE, false) else null
+    return (fast ?: out).asImageBitmap()
+}
+
+/** As imagens dos programas nas linhas do guia de um canal, com a forma dos mosaicos: carregam-se fora da thread do ecrã. */
+@Stable
+internal class PictureTiles(private val context: Context, private val scope: CoroutineScope, private val size: TileSize) {
+    /** Conta as que chegaram: quem desenha volta a desenhar. */
+    var painted by mutableIntStateOf(0)
+        private set
+    private val ready = object : LinkedHashMap<String, ImageBitmap>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>) = size > 40
+    }
+    private val missing = HashSet<String>()
+    private val loading = HashMap<String, Job>()
+
+    operator fun get(url: String): ImageBitmap? = ready[url]
+
+    /** Não se conseguiu carregar. */
+    fun failed(url: String): Boolean = url in missing
+
+    fun want(urls: List<String>) {
+        loading.entries.removeAll { (url, job) -> (url !in urls).also { if (it) job.cancel() } }
+        for (url in urls.distinct()) {
+            if (url in ready || url in loading || url in missing) continue
+            loading[url] = scope.launch {
+                val tile = withContext(Dispatchers.Default) { runCatching { paint(url) }.getOrNull() }
+                loading.remove(url)
+                if (tile == null) missing += url else ready[url] = tile
+                painted++
+            }
+        }
+    }
+
+    private suspend fun paint(url: String): ImageBitmap? {
+        val request = ImageRequest.Builder(context).data(url).size(size.width, size.height).scale(Scale.FILL).allowHardware(false).build()
+        val picture = (SingletonImageLoader.get(context).execute(request) as? SuccessResult)?.image?.toBitmap() ?: return null
+        val out = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888)
+        val k = max(size.width.toFloat() / picture.width, size.height.toFloat() / picture.height)
+        val w = picture.width * k
+        val h = picture.height * k
+        // (Um cartaz ao alto mostra a parte de cima, onde estão as caras.)
+        val top = if (h > 1.4f * size.height) (size.height - h) * 0.2f else (size.height - h) / 2
+        Canvas(out).drawBitmap(picture, null, RectF((size.width - w) / 2, top, (size.width + w) / 2, top + h), Paint(Paint.FILTER_BITMAP_FLAG))
+        return finish(out, size.corner)
+    }
+}
+
 /** O que se escreve num mosaico sem logótipo: as iniciais, ou o nome todo em duas linhas pequenas. */
 internal class TileTexts(private val measurer: TextMeasurer, private val density: Density, private val direction: LayoutDirection, private val unit: Float) {
     fun draw(out: Bitmap, text: String, whole: Boolean) {
@@ -216,7 +270,12 @@ internal class TileTexts(private val measurer: TextMeasurer, private val density
     }
 
     /** Uma medida do desenho, no tamanho maior de um mosaico. */
-    private fun size(px: Float): TextUnit = (px * unit * SideIsland.LARGE / (density.density * density.fontScale)).sp
+    private fun size(px: Float): TextUnit = (px * unit * GROWN / (density.density * density.fontScale)).sp
+
+    private companion object {
+        /** Quanto as letras são maiores do que as medidas do desenho: os mosaicos são feitos para o tamanho do escolhido. */
+        const val GROWN = 1.17f
+    }
 }
 
 /** Os mosaicos para uma lista: [width] × [height] e os cantos, nas medidas do desenho, e o maior tamanho que chegam a ter ([largest]). */
@@ -239,11 +298,18 @@ internal fun rememberLogoTiles(unit: Float, width: Float, height: Float, corner:
     return tiles
 }
 
+/** As medidas de um mosaico na ilha dos avisos. */
+internal object IslandTile {
+    const val WIDTH = 82f
+    const val HEIGHT = 56f
+    const val RADIUS = 16f
+}
+
 /** Os mosaicos para a ilha dos avisos, iguais aos das listas: o logótipo que vem a voar de lá é o que ela mostra. */
 @Composable
 internal fun rememberIslandTiles(): IslandTiles {
     val unit = with(LocalDensity.current) { DESIGN.toPx() }
-    val tiles = rememberLogoTiles(unit, SideIsland.TILE_WIDTH, SideIsland.TILE_HEIGHT, SideIsland.TILE_RADIUS, ISLAND_TILE.width / DESIGN / SideIsland.TILE_WIDTH, logos = true)
+    val tiles = rememberLogoTiles(unit, IslandTile.WIDTH, IslandTile.HEIGHT, IslandTile.RADIUS, ISLAND_TILE.width / DESIGN / IslandTile.WIDTH, logos = true)
     return remember(tiles) {
         object : IslandTiles {
             override val painted get() = tiles.painted

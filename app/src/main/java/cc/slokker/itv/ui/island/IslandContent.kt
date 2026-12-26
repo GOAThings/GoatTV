@@ -76,7 +76,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.Prefs
-import cc.slokker.itv.ui.lists.SideIsland
+import cc.slokker.itv.ui.lists.IslandTile
 import cc.slokker.itv.ui.player.HudLogo
 import cc.slokker.itv.ui.tablet.onWindowTop
 import cc.slokker.itv.ui.theme.ItvShapes
@@ -360,13 +360,13 @@ private fun Tile(channel: Channel, tiles: IslandTiles, onLogo: (LayoutCoordinate
             tiles.painted
             if (host.arrival != null) return@drawBehind
             val image = host.landed?.takeIf { it.channel.key == channel.key }?.tile ?: tiles[channel]
-            if (image == null) drawRoundRect(Plate, cornerRadius = CornerRadius(size.height * SideIsland.TILE_RADIUS / SideIsland.TILE_HEIGHT))
+            if (image == null) drawRoundRect(Plate, cornerRadius = CornerRadius(size.height * IslandTile.RADIUS / IslandTile.HEIGHT))
             else drawImage(image, dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()))
         },
     )
 }
 
-/** Um mosaico na ilha: a forma dos das listas ([SideIsland.TILE_WIDTH] por [SideIsland.TILE_HEIGHT]). */
+/** Um mosaico na ilha: a forma dos das listas ([IslandTile.WIDTH] por [IslandTile.HEIGHT]). */
 internal val ISLAND_TILE = DpSize(56.dp, 38.dp)
 
 /** Um símbolo na sua cor, por cima de um fundo leve dela. */

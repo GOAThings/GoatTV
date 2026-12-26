@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.BuildConfig
-import cc.slokker.itv.ui.lists.BesideFace
 import cc.slokker.itv.ui.lists.NewList
 import cc.slokker.itv.ui.lists.listFace
 import cc.slokker.itv.ui.lists.ListActions
@@ -979,7 +978,7 @@ fun PlayerScreen(vm: AppViewModel) {
             numberEntry = numberEntry.isNotEmpty(),
             pin = pinFor != null || channelPin != null,
             playlistMenu = playlistMenu,
-            popup = popups.busy || listFace?.state?.asking != null,
+            popup = popups.busy,
             secondPicker = showSecondPicker,
             search = showSearch,
             backup = showBackup,
@@ -1000,7 +999,7 @@ fun PlayerScreen(vm: AppViewModel) {
             TvBack.CLOSE_PIN -> cancelPin()
             // Com as opções de uma lista abertas, primeiro volta-se às listas.
             TvBack.CLOSE_PLAYLIST_MENU -> if (playlistMenuBack.stepBack?.invoke() != true) playlistMenu = false
-            TvBack.POPUP_BACK -> if (listFace?.state?.answer() != true) popups.back()
+            TvBack.POPUP_BACK -> popups.back()
             TvBack.SECOND_PICKER -> if (!secondPicker.back()) showSecondPicker = false
             TvBack.CLOSE_SEARCH -> showSearch = false
             TvBack.CLOSE_BACKUP -> showBackup = false
@@ -1287,7 +1286,7 @@ fun PlayerScreen(vm: AppViewModel) {
             val rects = if (multi) tileRects(tileCount, dualLayout) else listOf(TileRect(0f, 0f, 1f, 1f))
             BoxWithConstraints(Modifier.fillMaxSize().stepsAside(aside, stage)) {
                 val tileModifiers = rects.map { r -> Modifier.offset(maxWidth * r.x, maxHeight * r.y).size(maxWidth * r.w, maxHeight * r.h) }
-                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier).then((listFace as? BesideFace)?.picture ?: Modifier).numbersHere()) {
+                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier).then(listFace?.picture ?: Modifier).numbersHere()) {
                     AndroidView(
                         factory = { ctx ->
                             VideoView(ctx).also { view ->
@@ -1679,7 +1678,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 val state by rememberUpdatedState {
                     listOfNotNull(
                         "at ${current.key}", if (playback.failure != null) "failed" else if (playback.ready) "on" else "opening", panel.name, "guide".takeIf { showGuide }, "settings".takeIf { showSettings },
-                        "bar".takeIf { hudShown }, "row".takeIf { hudShown && hud.row }, "menu".takeIf { popups.busy }, "lists".takeIf { listFace?.state?.asking != null }, "search".takeIf { showSearch }, "recordings".takeIf { showRecordings },
+                        "bar".takeIf { hudShown }, "row".takeIf { hudShown && hud.row }, "menu".takeIf { popups.busy }, "shortcuts".takeIf { panel == Panel.Groups && listFace?.state?.inShortcuts == true }, "search".takeIf { showSearch }, "recordings".takeIf { showRecordings },
                         island.big?.let { "island:${it.form}" }, "pin".takeIf { pinFor != null || channelPin != null },
                     ).joinToString(" ")
                 }
@@ -1792,12 +1791,14 @@ fun PlayerScreen(vm: AppViewModel) {
                         onCloseEpg = lists.closeGuide,
                     )
                 }
-                listFace?.let { NewList(it, panel, panelGroup, openGroup(), current, { playback.ready }, vm, island, playlistMenu, epgPanelChannel, lists) }
+                listFace?.let { NewList(it, panel, panelGroup, openGroup(), current, { playback.ready }, vm, playlistMenu, epgPanelChannel, showSettings, lists) }
             }
 
-            // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra.
+            // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra. No tema "ao lado da imagem" são como a
+            // lista dele, no preto.
+            val beside = listFace != null
             AnimatedVisibility(
-                visible = showSettings && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
+                visible = showSettings && !beside && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
                 modifier = Modifier.fillMaxSize(),
                 enter = fadeIn(),
                 exit = fadeOut(),
@@ -1808,10 +1809,10 @@ fun PlayerScreen(vm: AppViewModel) {
             AnimatedVisibility(
                 visible = showSettings,
                 modifier = Modifier.align(Alignment.CenterStart),
-                enter = fadeIn() + slideInHorizontally { -it / 4 },
-                exit = fadeOut() + slideOutHorizontally { -it / 4 },
+                enter = if (beside) fadeIn(tween(160, delayMillis = 60)) else fadeIn() + slideInHorizontally { -it / 4 },
+                exit = if (beside) fadeOut(tween(120)) else fadeOut() + slideOutHorizontally { -it / 4 },
             ) {
-                SettingsSheet(vm, player, current, startAtEpg = settingsAtEpg, startAtConnection = settingsAtConnection, startAtNewPlaylist = settingsAtNewPlaylist, onManualTrack = playback::onManualTrack, onClose = {
+                SettingsSheet(vm, player, current, beside = beside, startAtEpg = settingsAtEpg, startAtConnection = settingsAtConnection, startAtNewPlaylist = settingsAtNewPlaylist, onManualTrack = playback::onManualTrack, onClose = {
                     showSettings = false
                     settingsAtEpg = false
                     settingsAtConnection = false

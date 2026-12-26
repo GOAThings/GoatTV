@@ -849,9 +849,7 @@ class Strings(context: Context) {
         when (id) {
             "shadow" -> R.string.panel_style_shadow
             "solid" -> R.string.panel_style_solid
-            "island" -> R.string.list_style_island
             "beside" -> R.string.list_style_beside
-            "top" -> R.string.list_style_top
             else -> R.string.panel_style_glass
         },
     )
@@ -859,12 +857,31 @@ class Strings(context: Context) {
         when (id) {
             "shadow" -> R.string.panel_style_shadow_sub
             "solid" -> R.string.panel_style_solid_sub
-            "island" -> R.string.list_style_island_sub
             "beside" -> R.string.list_style_beside_sub
-            "top" -> R.string.list_style_top_sub
             else -> R.string.panel_style_glass_sub
         },
     )
+    // O tema "ao lado da imagem": a cor à volta, os atalhos, e o que se diz de cada página das Definições por baixo da imagem.
+    val besideBackground get() = s(R.string.beside_background)
+    val besideBackgroundSub get() = s(R.string.beside_background_sub)
+    val besideColor get() = s(R.string.beside_color)
+    val besideOwn get() = s(R.string.beside_own)
+    val besideAboutChannel get() = s(R.string.beside_about_channel)
+    val besideAboutPlayback get() = s(R.string.beside_about_playback)
+    val besideAboutPicture get() = s(R.string.beside_about_picture)
+    val besideAboutConnection get() = s(R.string.beside_about_connection)
+    val besideAboutZapping get() = s(R.string.beside_about_zapping)
+    val besideAboutGuide get() = s(R.string.beside_about_guide)
+    val besideAboutAppearance get() = s(R.string.beside_about_appearance)
+    val besideAboutChannels get() = s(R.string.beside_about_channels)
+    val besideAboutGeneral get() = s(R.string.beside_about_general)
+    val besideAboutLists get() = s(R.string.beside_about_lists)
+    val besideAboutParental get() = s(R.string.beside_about_parental)
+    val besideAboutAccount get() = s(R.string.beside_about_account)
+    val besideAboutChange get() = s(R.string.beside_about_change)
+    val besideAboutRecordings get() = s(R.string.beside_about_recordings)
+    val besideAboutSettings get() = s(R.string.beside_about_settings)
+    fun besideAboutOwn(most: Int) = s(R.string.beside_about_own, most)
     val whiteSelector get() = s(R.string.panel_style_shadow_white)
     val whiteSelectorSub get() = s(R.string.white_selector_sub)
     val opening get() = s(R.string.opening)

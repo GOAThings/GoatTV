@@ -3,7 +3,6 @@ package cc.slokker.itv.ui.morph
 import cc.slokker.itv.ui.lists.Moving
 import cc.slokker.itv.ui.lists.Moving.Companion.mix
 import cc.slokker.itv.ui.lists.Moving.Companion.ramp
-import cc.slokker.itv.ui.lists.SideIsland
 
 /**
  * A imagem afasta-se para o lado e as escolhas ficam no preto que ela deixou (as legendas e o aspeto delas, o brilho e as cores): o que se
@@ -97,7 +96,7 @@ class MakeRoom {
         if (!still) pressedAt = now
     }
 
-    fun sunk(now: Double): Float = SideIsland.bump(now - pressedAt) * 0.10f
+    fun sunk(now: Double): Float = Moving.bump(now - pressedAt) * 0.10f
 
     fun closed(now: Double): Boolean = closing && part.value(now) < 0.002f && now - leftAt > (if (still) STILL.toDouble() else 0.62)
 

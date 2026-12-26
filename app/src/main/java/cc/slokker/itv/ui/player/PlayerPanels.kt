@@ -65,7 +65,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -1060,23 +1062,36 @@ internal fun SettingsSheet(
     startAtConnection: Boolean = false,
     startAtNewPlaylist: Boolean = false,
     onManualTrack: OnManualTrack = { _, _, _ -> },
+    /** O tema "ao lado da imagem": sem painel, no ecrã todo. */
+    beside: Boolean = false,
 ) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     // À esquerda em todos os temas, com a margem das listas (ver PlayerScreen); no Sombra sem painel, por cima da
     // sombra delas.
-    val shadow = Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
+    val shadow = !beside && Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
+    val now by rememberUpdatedState(playing)
+    val close by rememberUpdatedState(onClose)
+    val track by rememberUpdatedState(onManualTrack)
+    val wide by rememberUpdatedState(beside)
+    // Escolher outro tema muda o que está à volta, mas fica-se na mesma página.
+    val pages = remember(vm, player) {
+        movableContentOf {
+            SettingsContent(
+                vm, player, now, { close() }, startAtEpgFor = now.takeIf { startAtEpg }, startAtConnection = startAtConnection, startAtNewPlaylist = startAtNewPlaylist,
+                onManualTrack = { type, group, index -> track(type, group, index) }, beside = wide,
+            )
+        }
+    }
     PanelScale(prefs.textScale) {
     ShadowText(shadow) {
     Box(
-        Modifier
+        if (beside) Modifier.fillMaxSize() else Modifier
             .padding(start = 32.dp, top = 27.dp, bottom = 27.dp)
             .width((prefs.panelWidth + 40).dp)
             .fillMaxHeight()
             .then(if (shadow) Modifier else Modifier.glass(ItvShapes.Side.Panel))
             .padding(horizontal = 8.dp, vertical = 12.dp),
-    ) {
-        SettingsContent(vm, player, playing, onClose, startAtEpgFor = playing.takeIf { startAtEpg }, startAtConnection = startAtConnection, startAtNewPlaylist = startAtNewPlaylist, onManualTrack = onManualTrack)
-    }
+    ) { pages() }
     }
     }
 }
