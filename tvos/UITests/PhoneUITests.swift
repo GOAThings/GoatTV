@@ -376,7 +376,6 @@ final class PadTests: TouchTests {
         tap("TV guide", wait: 3); shot("27-guide")
         tapGroup(); shot("27-guide-groups"); tap("Movies")
         touch(0.62, 0.372); shot("28-guide-balloon")
-        touch(0.5, 0.75)
         swipe((0.9, 0.6), (0.4, 0.6)); shot("29-guide-later")
         // Pelos nomes, com três canais (não há para onde ir) e com todos.
         tapGroup(); tap("Movies")
@@ -934,7 +933,7 @@ final class PhoneTests: TouchTests {
     }
 
     /// Num iPhone com a ilha verdadeira a nossa sai dela: um favorito, o canal que se muda, um que não abre, a gravação que pergunta, e o PIN; as horas saem da
-    /// frente enquanto ela lá está, e depois voltam. No fim, um filme com os movimentos seis vezes mais devagar (depois acelera-se).
+    /// frente enquanto ela lá está, e depois voltam.
     func testRealIsland() {
         watch(); shot("r0-nothing")
         tap("Favourite", wait: 0.8); shot("r1-favourite")
@@ -947,13 +946,14 @@ final class PhoneTests: TouchTests {
         tap("Stop recording and switch", wait: 8)
         swipe((0.9, 0.515), (0.1, 0.515))
         tap("News"); tap("Static 99", wait: 9); shot("r7-does-not-open")
-        // (O último canal é por onde o filme começa.)
-        swipe((0.1, 0.515), (0.9, 0.515))
-        tap("All"); tap("Lumen Cinema", wait: 6)
-        open(["-IslandSlow", "6", "-UITestIsland", "1", "-UITestIslandEvery", "15", "-UITestIslandOnly", "1 2 4"], until: nil)
+    }
+
+    /// Um filme dela com os movimentos seis vezes mais devagar (depois acelera-se): um aviso e uma pergunta, duas vezes.
+    func testRealIslandFilm() {
+        open(["-IslandSlow", "6", "-UITestIsland", "1", "-UITestIslandEvery", "15", "-UITestIslandOnly", "2 4"], until: nil)
         touch(0.45, 0.28, wait: 1)
         ask("film")
-        pause(88)
+        pause(112)
         ask("cut")
     }
 
