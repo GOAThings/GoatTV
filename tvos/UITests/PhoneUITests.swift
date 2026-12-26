@@ -933,6 +933,27 @@ final class PhoneTests: TouchTests {
         island("i3-arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"])
     }
 
+    /// Num iPhone com a ilha verdadeira a nossa sai dela: um favorito, o canal que se muda, um que não abre, a gravação que pergunta, e o PIN; as horas saem da
+    /// frente enquanto ela lá está, e depois voltam. No fim, um filme com os movimentos seis vezes mais devagar (depois acelera-se).
+    func testRealIsland() {
+        watch(); shot("r0-nothing")
+        tap("Favourite", wait: 0.8); shot("r1-favourite")
+        pause(4); shot("r2-gone-again")
+        tap("Orbit Movies", wait: 0.4); shot("r3-opening")
+        pause(6)
+        tap("More"); tap("Record", wait: 1); shot("r4-recording-starts")
+        pause(6); shot("r5-small-one")
+        tap("Reel 24", wait: 1.5); shot("r6-question")
+        tap("Stop recording and switch", wait: 8)
+        tap("News"); tap("Static 99", wait: 9); shot("r7-does-not-open")
+        touch(0.5, 0.75)
+        open(["-IslandSlow", "6", "-UITestIsland", "1", "-UITestIslandEvery", "15", "-UITestIslandOnly", "1 2 4"], until: nil)
+        touch(0.45, 0.28, wait: 9)
+        ask("film")
+        pause(80)
+        ask("cut")
+    }
+
     func testLying() {
         watch()
         tap("Full screen", wait: 3); shot("20-lying")
