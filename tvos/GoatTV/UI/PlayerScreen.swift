@@ -1536,7 +1536,8 @@ struct PlayerScreen: View {
                             .padding(30)
                     }
                     LongList(items: channels, centre: focused ?? lastRows.channel ?? start(),
-                             height: ChannelRow.height(model.prefs) + (plates ? FillRowStyle.edge : RowButtonStyle.edge) * 2, spacing: 6) { channel in
+                             height: ChannelRow.height(model.prefs) + (plates ? FillRowStyle.edge : RowButtonStyle.edge) * 2, spacing: 6,
+                             onStop: { stopped(.channel($0.uid)) }) { channel in
                         ChannelListRow(channel: channel, now: now, guideVersion: guideVersion, playing: channel.uid == playing?.uid,
                                        plates: plates, outline: outline) {
                             menus.tap {
@@ -1914,6 +1915,17 @@ struct PlayerScreen: View {
         }
     }
 
+    /// A lista andou sozinha, com um deslizar depressa no comando, e o foco perdeu-se pelo caminho, ou ficou numa linha que já não se vê: passa para [target], que
+    /// está à vista.
+    private func stopped(_ target: Focus) {
+        switch (focus, target) {
+        case (nil, _), (.group, .group), (.channel, .channel): break
+        default: return
+        }
+        guard !pops.open, !menus.menu.open, !playlistMenu, !showGuide else { return }
+        refocus(target)
+    }
+
     private var groupList: some View {
         let groups = model.groups
         let focused = { () -> Int? in
@@ -1922,7 +1934,8 @@ struct PlayerScreen: View {
         }()
         return ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                LongList(items: groups, centre: focused ?? lastRows.group ?? groups.firstIndex { $0.id == browseGroup } ?? 0, height: Fonts.rowTitleHeight + FillRowStyle.edge * 2, spacing: 6) { group in
+                LongList(items: groups, centre: focused ?? lastRows.group ?? groups.firstIndex { $0.id == browseGroup } ?? 0, height: Fonts.rowTitleHeight + FillRowStyle.edge * 2, spacing: 6,
+                         onStop: { stopped(.group($0.id)) }) { group in
                     GroupRow(name: group.name, count: model.channels(in: group.id).count,
                              lock: model.isGroupLockable(group.id) ? (model.isGroupLocked(group.id) ? "🔒" : "🔓") : nil,
                              open: group.id == browseGroup) {

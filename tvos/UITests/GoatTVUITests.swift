@@ -123,6 +123,46 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// As linhas que se podem tocar no ecrã, dos grupos ou dos canais.
+    private func seen(_ kind: String) -> [String] {
+        // (O tamanho da app, na Apple TV, vem a zero.)
+        let screen = CGRect(x: 0, y: 80, width: 1920, height: 920)
+        return app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", kind + ":")).allElementsBoundByIndex.filter { $0.exists && screen.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }.map(\.identifier)
+    }
+
+    /// Deslizar depressa no comando leva a lista para longe da linha com foco: as linhas de lá têm de aparecer, e o foco pousar numa delas. (Ficava vazia até se
+    /// fechar.) E com o dedo parado em ↓.
+    func testListsRunAhead() {
+        for (kind, name) in [("channel", "channels"), ("group", "groups")] {
+            // (O painel não se fecha sozinho a meio.)
+            app.launchArguments = arguments("panel_timeout=0") + ["-ListRun", "6000"]
+            app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
+            app.launch()
+            pause(25)
+            press(.left, wait: 1)
+            if kind == "group" { press(.left, wait: 1) }
+            shot("\(name)-before")
+            pause(9); shot("\(name)-ran-ahead")
+            var there = seen(kind)
+            print("== \(name) after running ahead: \(there)")
+            XCTAssertGreaterThan(there.count, 5, "\(name): the list is empty where it ran to")
+            press(.down, wait: 1); press(.down, wait: 1.5); shot("\(name)-two-down")
+            there = seen(kind)
+            print("== \(name) two further down: \(there)")
+            XCTAssertGreaterThan(there.count, 5, "\(name): the list is empty after two presses")
+            XCTAssertTrue(there.contains { app.buttons[$0].hasFocus }, "\(name): the selection is not on the screen")
+        }
+        app.launchArguments = arguments("panel_timeout=0")
+        app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
+        app.launch()
+        pause(25); press(.left, wait: 1); press(.left, wait: 2)
+        remote.press(.down, forDuration: 5); pause(0.2); shot("held-down")
+        pause(2); shot("held-down-later")
+        let there = seen("group")
+        print("== held down: \(there)")
+        XCTAssertGreaterThan(there.count, 5, "holding down leaves the list empty")
+    }
+
     /// O vidro a sério (Definições → Aspeto → Vidro → Real) por cima do vídeo: a lista, o HUD e as Definições.
     func testGlass() {
         app.launch()
