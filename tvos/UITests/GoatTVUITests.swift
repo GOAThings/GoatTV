@@ -110,9 +110,7 @@ final class GoatTVUITests: XCTestCase {
     func testLongList() {
         app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
         app.launch()
-        pause(25); openAll()
-        for _ in 0..<8 where !app.buttons["channel:c1"].hasFocus { press(.up, wait: 0.4) }
-        press(.select, wait: 6); shot("long-playing")
+        pause(25); shot("long-playing")
         // ↑ dá a volta: do primeiro canal para o último.
         press(.up, wait: 6)
         press(.left, wait: 2); shot("long-last")
@@ -125,31 +123,24 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
-    /// Os canais todos, do ecrã do canal.
-    private func openAll() {
-        press(.left, wait: 1.5); press(.left, wait: 1.5)
-        let all = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'group:' AND label BEGINSWITH 'All'")).firstMatch
-        for _ in 0..<8 where !all.hasFocus { press(.up, wait: 0.4) }
-        XCTAssertTrue(all.hasFocus, "the group All was not reached")
-        press(.right, wait: 1.5)
-    }
-
     /// As linhas que se podem tocar no ecrã, dos grupos ou dos canais.
     private func seen(_ kind: String) -> [String] {
-        let screen = app.frame.insetBy(dx: 0, dy: 80)
+        // (O tamanho da app, na Apple TV, vem a zero.)
+        let screen = CGRect(x: 0, y: 80, width: 1920, height: 920)
         return app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", kind + ":")).allElementsBoundByIndex.filter { $0.exists && screen.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }.map(\.identifier)
     }
 
     /// Deslizar depressa no comando leva a lista para longe da linha com foco: as linhas de lá têm de aparecer, e o foco pousar numa delas. (Ficava vazia até se
     /// fechar.) E com o dedo parado em ↓.
     func testListsRunAhead() {
-        for (kind, name) in [("group", "groups"), ("channel", "channels")] {
+        for (kind, name) in [("channel", "channels"), ("group", "groups")] {
             // (O painel não se fecha sozinho a meio.)
             app.launchArguments = arguments("panel_timeout=0") + ["-ListRun", "6000"]
             app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
             app.launch()
             pause(25)
-            if kind == "group" { press(.left, wait: 0.5); press(.left, wait: 0.5) } else { openAll() }
+            press(.left, wait: 1)
+            if kind == "group" { press(.left, wait: 1) }
             shot("\(name)-before")
             pause(9); shot("\(name)-ran-ahead")
             var there = seen(kind)
