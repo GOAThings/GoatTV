@@ -26,8 +26,8 @@ Xtream Codes or M3U lists, either on the device or in a GOAT account.
 
 ### Beside the picture
 
-The channel moves aside and your channels stand next to it. You find it in
-Settings → Appearance → Channel list.
+The channel moves aside and everything else stands next to it: channels, guide,
+recordings and settings. It is one of the four themes: Settings → Appearance → Theme.
 
 ![Beside the picture](docs/screenshots/list-beside.jpg)
 
