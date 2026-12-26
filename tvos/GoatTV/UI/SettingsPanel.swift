@@ -1,8 +1,8 @@
 import GoatCore
 import SwiftUI
 
-/// As Definições, com as mesmas páginas do GoatTV Android, num painel à direita. Ficam na conta: valem para todas
-/// as TVs.
+/// As Definições, com as mesmas páginas do GoatTV Android, num painel à esquerda; no tema "ao lado da imagem" ([aside]), com as linhas da lista de canais
+/// dele. Ficam na conta: valem para todas as TVs.
 struct SettingsPanel: View {
     @Environment(AppModel.self) private var model
 
@@ -139,12 +139,15 @@ struct SettingsPanel: View {
     }
 
     let start: Page
+    /// No tema "ao lado da imagem": as linhas em preto, ao pé da imagem do canal.
+    let aside: Bool
     let onClose: () -> Void
     @Environment(\.panelActivity) private var onActivity
     @Environment(\.panelLook) private var panelLook
 
-    init(start: Page, onClose: @escaping () -> Void) {
+    init(start: Page, aside: Bool = false, onClose: @escaping () -> Void) {
         self.start = start
+        self.aside = aside
         self.onClose = onClose
     }
 
@@ -161,29 +164,65 @@ struct SettingsPanel: View {
     @State private var saving = false
     /// Na página de reordenar: o item "na mão" (↑/↓ movem-no).
     @State private var moving: String?
+    /// A linha em que se está (não refaz nada).
+    @State private var reached = Reached()
     @FocusState private var focus: String?
+
+    private final class Reached { var id: String? }
 
     private var page: Page { stack.last ?? start }
     private var s: Strings { model.strings }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                // Nas subpáginas, de onde se veio ("‹ Definições") por cima do título.
-                if stack.count > 1 {
-                    HStack(spacing: 8) {
-                        Image(systemName: "chevron.left").font(.system(size: 20 * Fonts.scale, weight: .semibold))
-                        Text(title(stack[stack.count - 2])).lineLimit(1)
-                    }
-                    .font(.goat(size: 24 * Fonts.scale, weight: .semibold))
-                    .foregroundStyle(Theme.textFaint)
-                }
-                Text(title(page))
-                    .font(Fonts.panelTitle)
-                    .lineLimit(1)
+        ZStack(alignment: .topLeading) { if aside { besidePage } else { panel } }
+        .onAppear {
+            guard stack.isEmpty else { return }
+            // O PIN das Definições vem primeiro, também para adicionar uma lista a partir do player.
+            stack = [(start == .root || start == .newPlaylistType) && model.settingsNeedPin ? .settingsGate : start]
+            // Modo TV Pro: os países sem tabela saem das listas em cache (ver AppModel.proLineupChoices).
+            model.scanProCountries()
+        }
+        .onExitCommand { back() }
+        .onChange(of: focus) { _, now in
+            if let now { reached.id = now }
+            onActivity(now == "field")
+        }
+        .onChange(of: stack) { _, _ in onActivity(focus == "field") }
+        .onChange(of: text) { _, _ in onActivity(focus == "field") }
+        .task(id: stack) {
+            confirm = nil
+            moving = nil
+            remote = nil
+            try? await Task.sleep(for: .milliseconds(60))
+            if !wheels { focus = pendingFocus ?? firstFocus }
+            pendingFocus = nil
+            // A página de uma lista com reserva conta, por trás, os canais que a reserva tem.
+            if case .playlist(let id) = page { model.checkBackupCoverage(id) }
+            if case .backupChannels(let id) = page { model.checkBackupCoverage(id) }
+            await loadRemote(page)
+            if !wheels, focus == nil || focus == "loading" { focus = firstFocus }
+        }
+        // O tema mudou aqui: fica-se na mesma página e na mesma linha.
+        .onChange(of: aside) { stay() }
+        .onChange(of: panelLook) { stay() }
+    }
+
+    /// Com outro tema as linhas são outras vistas, e o sistema dava o foco à primeira (o OK seguinte escolhia o Vidro): volta-se à que o tinha.
+    private func stay() {
+        guard !aside, let id = reached.id else { return }
+        Task { @MainActor in
+            var there = 0
+            for _ in 0..<8 {
+                try? await Task.sleep(for: .milliseconds(60))
+                if focus == id { there += 1 } else { (focus, there) = (id, 0) }
+                if there > 1 { return }
             }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 6)
+        }
+    }
+
+    private var panel: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            heading
             content
                 .frame(maxHeight: .infinity, alignment: .top)
             Text("GoatTV \(model.appVersion)")
@@ -197,30 +236,25 @@ struct SettingsPanel: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .panelBackground()
         .focusSection()
-        .onAppear {
-            guard stack.isEmpty else { return }
-            // O PIN das Definições vem primeiro, também para adicionar uma lista a partir do player.
-            stack = [(start == .root || start == .newPlaylistType) && model.settingsNeedPin ? .settingsGate : start]
-            // Modo TV Pro: os países sem tabela saem das listas em cache (ver AppModel.proLineupChoices).
-            model.scanProCountries()
+    }
+
+    private var heading: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            // Nas subpáginas, de onde se veio ("‹ Definições") por cima do título.
+            if stack.count > 1 {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.left").font(.system(size: 20 * Fonts.scale, weight: .semibold))
+                    Text(title(stack[stack.count - 2])).lineLimit(1)
+                }
+                .font(.goat(size: 24 * Fonts.scale, weight: .semibold))
+                .foregroundStyle(Theme.textFaint)
+            }
+            Text(title(page))
+                .font(Fonts.panelTitle)
+                .lineLimit(1)
         }
-        .onExitCommand { back() }
-        .onChange(of: focus) { _, now in onActivity(now == "field") }
-        .onChange(of: stack) { _, _ in onActivity(focus == "field") }
-        .onChange(of: text) { _, _ in onActivity(focus == "field") }
-        .task(id: stack) {
-            confirm = nil
-            moving = nil
-            remote = nil
-            try? await Task.sleep(for: .milliseconds(60))
-            focus = pendingFocus ?? firstFocus
-            pendingFocus = nil
-            // A página de uma lista com reserva conta, por trás, os canais que a reserva tem.
-            if case .playlist(let id) = page { model.checkBackupCoverage(id) }
-            if case .backupChannels(let id) = page { model.checkBackupCoverage(id) }
-            await loadRemote(page)
-            if focus == nil || focus == "loading" { focus = firstFocus }
-        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 6)
     }
 
     // MARK: Navegação
@@ -1038,23 +1072,26 @@ struct SettingsPanel: View {
             ]
 
         case .appearance:
+            let beside = prefs.theme == Prefs.ListStyle.beside
             var list: [Item] = [
                 .header("hlang", s.r("section_language_text")),
                 pickItem("language"),
                 pickItem("ui_scale"),
                 pickItem("text_size"),
                 .header("hpanels", s.r("section_panels_colour")),
-                .nav("panel_style", s.r("panel_style"), value: SideActions.themeName(prefs.theme, s), to: .theme),
-                .nav("side_buttons", s.r("side_buttons"),
-                     value: prefs.sideButtons.isEmpty ? s.r("none") : s.r("side_buttons_count", "\(prefs.sideButtons.count)", "\(AppModel.sideButtonsMax)"),
-                     subtitle: s.r("side_buttons_sub"), to: .sideButtons),
-                pickItem("panel_width"),
-                pickItem("accent"),
+                .nav("panel_style", s.r("panel_style"), value: SideActions.themeName(prefs.theme, s), subtitle: beside ? SideActions.themeSub(prefs.theme, s) : nil, to: .theme),
             ]
+            if beside { list.append(pickItem("beside_color", subtitle: s.r("beside_background_sub"))) }
+            list.append(.nav("side_buttons", s.r(beside ? "beside_own" : "side_buttons"),
+                             value: prefs.sideButtons.isEmpty ? s.r("none") : s.r("side_buttons_count", "\(prefs.sideButtons.count)", "\(AppModel.sideButtonsMax)"),
+                             subtitle: s.r("side_buttons_sub"), to: .sideButtons))
+            // Ao lado da imagem não há painéis: nem largura, nem vidro, nem contorno.
+            if !beside { list.append(pickItem("panel_width")) }
+            list.append(pickItem("accent"))
             // No tema Sombra não há vidro; e com o foco suave também não há contorno (o seletor branco ainda o usa
             // nas Definições).
-            if prefs.panelLook != Prefs.PanelLook.shadow { list.append(contentsOf: [pickItem("selector_style"), pickItem("outline_color")]) }
-            if prefs.panelStyle == Prefs.PanelLook.glass { list.append(contentsOf: (RealGlass.available ? [pickItem("glass_blur")] : []) + [pickItem("glass_opacity")]) }
+            if !beside, prefs.panelLook != Prefs.PanelLook.shadow { list.append(contentsOf: [pickItem("selector_style"), pickItem("outline_color")]) }
+            if !beside, prefs.panelStyle == Prefs.PanelLook.glass { list.append(contentsOf: (RealGlass.available ? [pickItem("glass_blur")] : []) + [pickItem("glass_opacity")]) }
             // A cor é só do guia com a imagem em cima.
             list.append(pickItem("guide_style"))
             if prefs.guideStyle == Prefs.GuideStyle.stage { list.append(pickItem("guide_color")) }
@@ -1063,11 +1100,9 @@ struct SettingsPanel: View {
             return list
 
         case .theme:
-            // Vidro, Sombra, Sólido (os painéis pretos em dois tons do Modo TV Pro) ou uma das listas pretas.
+            // Vidro, Sombra, Sólido (os painéis pretos em dois tons do Modo TV Pro) ou ao lado da imagem.
             var list: [Item] = Prefs.Themes.all.map { theme in
-                .check("theme_\(theme)", SideActions.themeName(theme, s), prefs.theme == theme, subtitle: SideActions.themeSub(theme, s)) {
-                    for (key, value) in Prefs.Themes.saves(theme) { model.setPref(key, .string(value)) }
-                }
+                .check("theme_\(theme)", SideActions.themeName(theme, s), prefs.theme == theme, subtitle: SideActions.themeSub(theme, s)) { choose(theme: theme) }
             }
             if prefs.theme == Prefs.PanelLook.shadow {
                 list.append(.toggle("white_selector", s.r("panel_style_shadow_white"), prefs.whiteSelector, subtitle: s.r("white_selector_sub")) {
@@ -1507,12 +1542,7 @@ struct SettingsPanel: View {
             return sp.options.indices.map { (i: Int) -> Item in
                 let option = sp.options[i]
                 return .check("o\(i)", option.label, option.value == sp.current, swatch: option.swatch) {
-                    // O AFR são duas chaves: "afr" (o ligado/desligado que as versões antigas leem) e o modo.
-                    if key == "afr" {
-                        model.setPrefs(Prefs.afrModeValues(option.value?.string ?? Prefs.AfrMode.off))
-                    } else {
-                        model.setPref(key, option.value)
-                    }
+                    choose(key, option.value)
                     back()
                 }
             }
@@ -1619,6 +1649,16 @@ struct SettingsPanel: View {
              .backupChannels, .backupChannelPick, .favoriteListName:
             return []
         }
+    }
+
+    /// Escolheu-se um valor de uma definição (ver [spec]), ou um tema.
+    private func choose(_ key: String, _ value: JSON?) {
+        // O AFR são duas chaves: "afr" (o ligado/desligado que as versões antigas leem) e o modo.
+        if key == "afr" { model.setPrefs(Prefs.afrModeValues(value?.string ?? Prefs.AfrMode.off)) } else { model.setPref(key, value) }
+    }
+
+    private func choose(theme: String) {
+        for (key, value) in Prefs.Themes.saves(theme) { model.setPref(key, .string(value)) }
     }
 
     /// "Canal do guia" e "Logótipo do canal" (só com conta), como no Android.
@@ -2022,6 +2062,8 @@ struct SettingsPanel: View {
             return (s.r("guide_color"),
                     [o(.string(Prefs.GuideColor.black), s.r("guide_color_black")), o(.string(Prefs.GuideColor.grey), s.r("guide_color_grey"))],
                     .string(p.guideColor))
+        case "beside_color":
+            return (s.r("beside_background"), [o(.bool(false), s.r("guide_color_black")), o(.bool(true), s.r("beside_color"))], .bool(p.besideColor))
         case "selector_style":
             return (s.r("selector_style"),
                     [o(.string(Prefs.SelectorStyle.rail), s.r("selector_rail")), o(.string(Prefs.SelectorStyle.outline), s.r("selector_outline"))],
@@ -2092,6 +2134,180 @@ struct SettingsPanel: View {
             return (s.t("Time offset", "Desvio horário"), options, n(p.epgOffsetMin))
         default:
             return (key, [], nil)
+        }
+    }
+}
+
+// MARK: Ao lado da imagem
+
+extension SettingsPanel {
+    /// Uma página só de linhas ([items]); as outras têm o seu desenho.
+    fileprivate var isRows: Bool {
+        switch page {
+        case .settingsGate, .parentalGate, .signOutGate, .newPin, .userAgent, .extraEpg, .channelName, .epgSearchOther, .groupsOrder, .channelsOrder, .formField, .report, .backupChannels,
+             .backupChannelPick, .favoriteListName: return false
+        default: return true
+        }
+    }
+
+    /// As teclas são das linhas ao lado da imagem, que não têm uma vista cada uma.
+    fileprivate var wheels: Bool {
+        switch page {
+        case .groupsOrder, .channelsOrder: return aside
+        default: return aside && isRows
+        }
+    }
+
+    fileprivate var besidePage: some View {
+        ZStack(alignment: .topLeading) {
+            Group {
+                switch page {
+                case .groupsOrder: besideOrder(model.allGroups.map { ($0.id, $0.name) }) { id, delta in model.moveGroup(id, delta) }
+                case .channelsOrder(let g): besideOrder(model.groupChannels(g, includeHidden: true).map { ($0.key, $0.name) }) { key, delta in model.moveChannel(g, key, delta) }
+                default:
+                    if isRows {
+                        BesideItems(items: items(page).compactMap(beside), start: pendingFocus ?? focus, root: stack.count < 2,
+                                    // Ligação: o veredicto está sempre à vista.
+                                    below: page == .connection ? AnyView(NetVerdictCard(st: model.net.state)) : nil, onAt: { reached.id = $0 }, onBack: back)
+                    } else {
+                        BesideOther {
+                            VStack(alignment: .leading, spacing: 14) {
+                                heading
+                                content.frame(maxHeight: .infinity, alignment: .top)
+                            }
+                        }
+                    }
+                }
+            }
+            .id(page)
+            .transition(.opacity)
+        }
+        .animation(.easeOut(duration: 0.2), value: stack)
+    }
+
+    /// Pôr por ordem: OK pega numa linha, ↑ e ↓ levam-na, e OK larga-a.
+    private func besideOrder(_ list: [(String, String)], move: @escaping (String, Int) -> Void) -> some View {
+        BesideItems(items: list.map { (id, name) -> BesideItem in
+            let mine = moving == id
+            var row = WheelRow(id: "o:" + id, name: name)
+            if mine {
+                row.more = s.r("moving")
+                row.tile = .sign("arrow.up.arrow.down", brand: true)
+            }
+            return BesideItem(row: row, about: moving != nil ? "↑ ↓ · OK" : "OK · " + s.r("side_button_move"), act: { moving = mine ? nil : id })
+        }, hand: moving.map { id in { (delta: Int) in move(id, delta) } }, onBack: back)
+    }
+
+    /// Uma linha das Definições como linha da roda. (Os títulos das secções ficam de fora, como no Android.)
+    private func beside(_ item: Item) -> BesideItem? {
+        switch item {
+        case .header, .netCard: return nil
+        case .nav(let id, let title, let value, let subtitle, let to):
+            var row = WheelRow(id: id, name: title, more: value.flatMap { $0.isEmpty ? nil : $0 } ?? subtitle, tile: .sign(symbol(id)))
+            if page == .root, id == "current", let channel = model.current { row.tile = .logo(model.logo(for: channel), name: channel.name) }
+            // Os atalhos: pelo nome deles, sem o número do sítio.
+            if page == .sideButtons, let i = Int(id.dropFirst(3)), model.prefs.sideButtons.indices.contains(i) {
+                let action = model.prefs.sideButtons[i]
+                row.name = SideActions.label(action, model)
+                row.tile = .sign(SideActions.symbol(action))
+            }
+            var out = BesideItem(row: row, about: about(id) ?? subtitle, opens: true, act: { push(to, from: id) })
+            if let choices = self.choices(to) {
+                (out.chips, out.chosen, out.pick) = choices
+            }
+            return out
+        case .toggle(let id, let title, let on, let subtitle, let change):
+            return BesideItem(row: WheelRow(id: id, name: title, more: s.r(on ? "on" : "off"), tile: .toggle(on)), about: subtitle, chips: offOn, chosen: on ? 1 : 0, act: { change(!on) })
+        case .eye(let id, let title, let visible, let change):
+            return BesideItem(row: WheelRow(id: id, name: title, more: s.r(visible ? "on" : "off"), tile: .sign(visible ? "eye" : "eye.slash"), faint: !visible), chips: offOn,
+                              chosen: visible ? 1 : 0, act: { change(!visible) })
+        case .check(let id, let title, let checked, let subtitle, let swatch, let pick):
+            var row = WheelRow(id: id, name: title, more: subtitle, signs: checked ? ["checkmark"] : [])
+            if swatch != nil { row.tile = colour(id) } else if case .sideButtonPick = page, id.hasPrefix("a:") { row.tile = .sign(SideActions.symbol(String(id.dropFirst(2)))) }
+            return BesideItem(row: row, about: subtitle, checked: checked, act: pick)
+        case .logoCheck(let id, let title, let checked, let subtitle, let logo, let pick):
+            return BesideItem(row: WheelRow(id: id, name: title, more: subtitle, tile: .logo(logo.flatMap(URL.init(string:)), name: title), signs: checked ? ["checkmark"] : []), about: subtitle,
+                              checked: checked, act: pick)
+        case .action(let id, let title, let subtitle, let perform):
+            let brand = ["update", "add", "sb:add", "new", "save"].contains(id)
+            return BesideItem(row: WheelRow(id: id, name: title, more: subtitle, tile: .sign(symbol(id), brand: brand)), about: id == "sb:add" ? s.r("side_buttons_intro") : subtitle, act: perform)
+        case .info(let id, let title, let value):
+            return BesideItem(row: WheelRow(id: id, name: title, more: value.isEmpty ? nil : value), about: value)
+        case .stat(let id, let title, let value, let subtitle, let icon, _):
+            return BesideItem(row: WheelRow(id: id, name: title, more: value.isEmpty ? subtitle : value, tile: .sign(icon)), about: subtitle)
+        }
+    }
+
+    private var offOn: [Chip] { [Chip(label: s.r("off")), Chip(label: s.r("on"))] }
+
+    /// O que se diz de cada página, em cima da linha que a abre.
+    private func about(_ id: String) -> String? {
+        guard page == .root else { return nil }
+        let pages = ["playback", "picture", "connection", "zapping", "guide", "appearance", "channels", "general", "lists", "parental", "account"]
+        return id == "current" ? s.r("beside_about_channel") : pages.contains(id) ? s.r("beside_about_" + id) : nil
+    }
+
+    /// As escolhas de uma página de escolher, para se verem sem a abrir: quais, a que está a valer, e escolher uma.
+    private func choices(_ to: Page) -> ([Chip], Int, ((Int) -> Void)?)? {
+        switch to {
+        case .pick(let key):
+            let sp = spec(key)
+            return (sp.options.map { Chip(label: $0.label, swatch: $0.swatch) }, sp.options.firstIndex { $0.value == sp.current } ?? -1, { choose(key, sp.options[$0].value) })
+        case .theme:
+            let all = Prefs.Themes.all
+            return (all.map { Chip(label: SideActions.themeName($0, s)) }, all.firstIndex(of: model.prefs.theme) ?? -1, { choose(theme: all[$0]) })
+        case .proLineup:
+            let all = model.proLineupChoices()
+            return ([Chip(label: s.r("off"))] + all.map { Chip(label: ProContent.lineupName($0, s)) }, model.prefs.proLineup.map { (all.firstIndex(of: $0) ?? -2) + 1 } ?? 0,
+                    { model.setProLineup($0 == 0 ? nil : all[$0 - 1]) })
+        case .backupMode(let id):
+            return ([Chip(label: s.r("backup_channel_auto")), Chip(label: s.r("backup_mode_manual"))], model.backupManual(id) ? 1 : 0, { model.setBackupManual(id, $0 == 1) })
+        default: return nil
+        }
+    }
+
+    /// A amostra de uma cor da página de escolher uma (a linha "o3" é a quarta).
+    private func colour(_ id: String) -> WheelTile? {
+        guard case .pick(let key) = page, let i = Int(id.dropFirst()) else { return nil }
+        let options = spec(key).options
+        guard options.indices.contains(i), let name = options[i].value?.string else { return nil }
+        return .colour(UIColor(Theme.accentStart(name)), UIColor(Theme.accentEnd(name)))
+    }
+
+    /// O símbolo de uma linha, que nos outros temas só tem nome.
+    private func symbol(_ id: String) -> String {
+        if let icon = icon(id) { return icon }
+        switch id {
+        case "panel_style", "accent", "outline_color", "guide_color", "subtitle_style": return "paintpalette.fill"
+        case "beside_color": return "drop.halffull"
+        case "language", "audio_language", "subtitle_language", "countries", "epgcountry": return "globe"
+        case "ui_scale", "panel_width", "aspect": return "aspectratio"
+        case "text_size", "subtitle_size": return "textformat.size"
+        case "subtitle_position", "subs": return "captions.bubble.fill"
+        case "side_buttons", FavoriteLists.onKey: return "star.fill"
+        case "guide_style", "epg", "epg_now", "epgextra", "epg_past_hours", "epg_future_hours": return "calendar"
+        case "opening": return "play.circle"
+        case "panel_timeout", "idle_stop", "epg_offset_min", "catchup_offset_min", "reconnect_seconds", "audio_delay_ms", "zap_delay_ms", "history": return "clock"
+        case "epg_refresh_hours", "playlist_refresh_hours", "reload", "version", "resetorder": return "arrow.clockwise"
+        case "buffer": return "square.stack.3d.down.right"
+        case "hls_quality": return "dial.medium"
+        case "audio_level", "audio_voices": return "waveform"
+        case "logo_source", "sort", "logo", "name", "channels", "groups", "backupchannels": return "list.number"
+        case "startup": return "tv"
+        case "back_action", "logout": return "arrow.uturn.backward"
+        case "audio": return "speaker.wave.2.fill"
+        case "info", "licenses", "teletext": return "info.circle"
+        case "net", "probe": return "wifi"
+        case "up_down", "reorder", "up", "down": return "arrow.up.arrow.down"
+        case "setpin", "changepin", "removepin", "locked", "lockedch", "lockch": return "lock.fill"
+        case "add", "sb:add", "new": return "plus"
+        case "save", "use": return "checkmark"
+        case "delete", "remove", "epgextraoff": return "trash"
+        case "edit", "rename", "change": return "pencil"
+        case "pro": return "tv"
+        case "playlist": return "list.bullet"
+        case "group": return "list.bullet.rectangle"
+        default: return id.hasPrefix("p:") || id.hasPrefix("g:") || id.hasPrefix("l:") ? "list.bullet" : "slider.horizontal.3"
         }
     }
 }

@@ -221,6 +221,7 @@ class ListDriver {
         s.alpha = m.alpha(now)
         s.picture = SceneBox(m.pictureX(now), m.pictureY(now), m.pictureWidth(now), m.pictureHeight(now), m.pictureRound(now))
         s.around = m.around(now)
+        s.under = m.underAlpha(now)
         s.guideX = m.guideX(now)
         s.guideAlpha = m.guideAlpha(now) * s.alpha
         if (!m.listed(now)) return@also

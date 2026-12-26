@@ -80,6 +80,8 @@ struct PlayerPopsLayer: View {
     let channel: Channel
     let rows: [HudButton]
     let look: HudLook
+    /// O tema "ao lado da imagem": o segundo canal escolhe-se numa página dele, e não aqui.
+    let beside: Bool
     /// Onde está cada botão, a contar do ecrã.
     let places: [HudButton?: CGRect]
     let screen: CGSize
@@ -185,6 +187,7 @@ struct PlayerPopsLayer: View {
         var items = rows.map { row -> PopItem in
             let into: String? = switch row {
             case .pictureFit, .sleep: row.rawValue
+            case .secondChannel where beside: nil
             case .secondChannel, .addChannel: ChannelPages.root
             case .changeChannel: ChannelPages.change
             case .favorite where model.prefs.favoriteListsOn: ChannelRows.lists

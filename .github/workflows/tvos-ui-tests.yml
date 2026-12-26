@@ -17,11 +17,16 @@ on:
         description: "Com um filme do ecrã (film.mp4 nas capturas; só para testes curtos)"
         type: boolean
         default: false
+      runner:
+        description: "Mac (Intel: when no other is free; slower)"
+        type: choice
+        options: [macos-26, macos-26-intel]
+        default: macos-26
 
 jobs:
   simulator:
-    runs-on: macos-26
-    timeout-minutes: 60
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: tvos
@@ -31,14 +36,20 @@ jobs:
         uses: ./.github/actions/shared-core
         # Só as fatias que este CI usa (ver shared/build.gradle.kts).
         with:
-          slices: "tvossim"
+          slices: ${{ inputs.runner == 'macos-26-intel' && 'tvossimx64' || 'tvossim' }}
       - name: XcodeGen
         run: scripts/fetch-xcodegen.sh
       - name: Gerar o projeto
         run: /tmp/xcodegen/xcodegen/bin/xcodegen generate --spec ${{ inputs.topshelf && 'topshelf.yml' || 'project.yml' }}
+      # Num Mac Intel: a Apple TV pede um processador arm64, que este simulador não tem (sai só do Info.plist gerado aqui).
+      - name: Simulador de um Mac Intel
+        if: ${{ inputs.runner == 'macos-26-intel' }}
+        run: plutil -remove UIRequiredDeviceCapabilities GoatTV/Info.plist
       - name: Lista de demonstração
         run: |
           mkdir -p build/demo && cp -R UITests/Demo/. build/demo/
+          # O simulador de um Mac Intel descodifica no processador, que não aguenta os 1080p a 60 fps da Mux: fica a versão de 720p.
+          if [ "$(uname -m)" = x86_64 ]; then sed -i "" "s|x36xhzz/x36xhzz.m3u8|x36xhzz/url_0/193039199_mp4_h264_aac_hd_7.m3u8|" build/demo/demo.m3u; fi
           python3 UITests/Demo/make-guide.py build/demo
           python3 UITests/Demo/make-long.py build/demo
           cd build/demo && nohup python3 -m http.server 8765 --bind 127.0.0.1 > ../http.log 2>&1 &

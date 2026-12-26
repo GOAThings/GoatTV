@@ -4,7 +4,7 @@ description: GoatShared.xcframework for the Apple apps, kept between runs until 
 # Uma volta só com Swift não espera pelo Kotlin. (Guarda-se logo a seguir a feito, e não no fim: uma compilação que falhe não o perde.)
 inputs:
   slices:
-    description: "Only these (see shared/build.gradle.kts): tvos, tvossim, ios, iossim, macos, macosx64"
+    description: "Only these (see shared/build.gradle.kts): tvos, tvossim, ios, iossim, macos, macosx64, tvossimx64"
     required: true
 
 runs:

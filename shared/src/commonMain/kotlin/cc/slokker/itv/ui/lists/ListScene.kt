@@ -52,6 +52,10 @@ class ListScene {
     var around = 0f
         internal set
 
+    /** Quanto se vê do que se diz, por baixo dela, do escolhido na lista. */
+    var under = 0f
+        internal set
+
     /** Quanto o guia de um canal ainda está para o lado do sítio dele, e quanto se vê. */
     var guideX = 0f
         internal set

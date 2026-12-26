@@ -176,6 +176,8 @@ struct ZapNotice: View {
     @State private var slow = false
     /// O mesmo que [opening], para quem já está à espera dele.
     @State private var busy = false
+    /// O que já se disse até ao fim: fechar o guia, ou escolher outro tema, não o diz outra vez.
+    @State private var told: String?
 
     private static let key = "zap"
 
@@ -203,12 +205,22 @@ struct ZapNotice: View {
             .task(id: "\(model.current?.key ?? "")|\(token)|\(shown)") {
                 let island = model.island
                 guard shown, let part else { return island.finish(Self.key) }
-                island.atOnce()
-                island.restart(.tuning, part)
+                let zap = "\(model.current?.key ?? "")|\(token)"
+                var says = told != zap
+                if says {
+                    island.atOnce()
+                    island.restart(.tuning, part)
+                }
                 // (Logo a seguir a mudar, o player ainda não sabe que vai abrir outro.)
                 try? await Task.sleep(for: .milliseconds(120))
-                while !Task.isCancelled, busy { try? await Task.sleep(for: .milliseconds(100)) }
-                if !Task.isCancelled { island.finish(Self.key, stay: model.failoverConnecting == nil ? Int64(stay * 1000) : IslandRule.handMs) }
+                while !Task.isCancelled, busy {
+                    if !says { island.restart(.tuning, part) }
+                    says = true
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                guard !Task.isCancelled, says else { return }
+                told = zap
+                island.finish(Self.key, stay: model.failoverConnecting == nil ? Int64(stay * 1000) : IslandRule.handMs)
             }
             .onChange(of: part) { _, now in if shown, let now { model.island.change(now) } }
             .onDisappear { model.island.finish(Self.key) }

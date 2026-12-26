@@ -134,7 +134,7 @@ enum SideActions {
     private static func themeText(_ theme: String) -> String {
         switch theme {
         case Prefs.PanelLook.shadow, Prefs.PanelLook.solid: return "panel_style_" + theme
-        case Prefs.ListStyle.island, Prefs.ListStyle.beside, Prefs.ListStyle.top: return "list_style_" + theme
+        case Prefs.ListStyle.beside: return "list_style_beside"
         default: return "panel_style_glass"
         }
     }
