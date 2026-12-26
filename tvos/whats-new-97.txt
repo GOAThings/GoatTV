@@ -1,0 +1,5 @@
+iPhone
+• When you make the player small, it now floats over the page as a small picture, and you can move it to any of the four corners: drag it, or give it a flick. It stays in that corner the next time too.
+• Pause and close are on the picture, and a tap opens the channel again. With two channels open, you see both in it.
+
+Please look at: whether moving the small picture feels right, and whether it ever ends up somewhere it should not.
