@@ -7,9 +7,8 @@ struct ListChannelText: Equatable, Sendable {
     var name: String
     var number: String?
     var programme: String?
-    /// "24 min left", e só o tempo ("24 min"); nada sem guia.
+    /// "24 min left"; nada sem guia.
     var left: String?
-    var minutes: String?
     /// Quanto do programa já passou (0 a 1).
     var done = 0.0
     var favorite = false
@@ -19,23 +18,80 @@ struct ListChannelText: Equatable, Sendable {
     var quality: String?
 }
 
-/// Uma linha de palavras: um grupo, uma lista de canais, uma opção, ou (na lista da ilha) um botão.
+/// Uma linha de palavras: um grupo, uma lista de canais ou uma opção.
 struct ListRow: Equatable, Sendable {
     enum Lock: Sendable { case none, closed, open }
 
     let id: String
     let name: String
-    /// O que se diz no fim da linha ("21"), e por baixo do nome quando ele cresce ("21 channels").
-    var end: String?
+    /// O que se diz por baixo do nome quando ele cresce ("21 channels").
     var more: String?
-    /// O símbolo no lugar do mosaico.
-    var icon = "list.bullet"
     var lock = Lock.none
     var check = false
 }
 
-/// Pinta as imagens das listas novas, com as medidas do desenho do Android (ver ListWords.kt e ListPieces.kt) em [unit] pontos. Não toca em nada do ecrã:
-/// pode-se usar fora da thread principal.
+/// Um atalho, à esquerda dos grupos. [about]: o que se diz dele por baixo da imagem.
+struct ListShortcut: Equatable, Sendable {
+    let id: String
+    let name: String
+    let icon: String
+    var about: String?
+}
+
+/// O que uma linha do guia de um canal ou de uma página das definições tem no lugar do logótipo.
+enum WheelTile: Hashable, @unchecked Sendable {
+    /// Um símbolo numa placa; [brand]: nas cores da app.
+    case sign(String, brand: Bool = false)
+    case toggle(Bool)
+    /// As duas pontas de uma cor.
+    case colour(UIColor, UIColor)
+    case logo(URL?, name: String)
+    /// A imagem de um programa; sem ela, o logótipo do canal.
+    case picture(URL, logo: URL?, name: String)
+}
+
+/// Uma linha do guia de um canal ou de uma página das definições.
+struct WheelRow: Equatable, Sendable {
+    let id: String
+    var name: String
+    /// Antes do nome, mais apagada: a hora de um programa.
+    var number: String?
+    /// Por baixo do nome, quando é a escolhida; e a barra, com quanto falta.
+    var more: String?
+    var left: String?
+    var done = 0.0
+    var tile: WheelTile?
+    /// Os símbolos a seguir ao nome.
+    var signs: [String] = []
+    /// Já passou, ou não se pode escolher.
+    var faint = false
+}
+
+/// As medidas e as cores com que se pinta: [unit], os pontos de uma medida do desenho (1280 na largura do ecrã); [pixels], os píxeis de cada ponto; [text],
+/// quanto cresce a letra.
+struct BesideLook: Equatable {
+    var size = CGSize.zero
+    var unit: CGFloat = 1.5
+    var pixels: CGFloat = 1
+    var text: CGFloat = 1
+    var rtl = false
+    var accent = ""
+    var logos = true
+    var still = false
+
+    /// A largura e a altura do ecrã nas medidas do desenho.
+    var wide: Double { Double(size.width / unit) }
+    var high: Double { Double(size.height / unit) }
+    /// O sítio da imagem do canal.
+    var picture: BesidePicture { BesidePicture(wide: wide, high: high) }
+
+    @MainActor var painter: ListPainter {
+        ListPainter(unit: unit, pixels: pixels, text: text, rtl: rtl, accent: UIColor(Theme.accentStart(accent)), accentEnd: UIColor(Theme.accentEnd(accent)))
+    }
+}
+
+/// Pinta as imagens da lista ao lado da imagem, com as medidas do desenho do Android (ver BesideText.kt) em [unit] pontos. Não toca em nada do ecrã: pode-se
+/// usar fora da thread principal.
 struct ListPainter: Sendable {
     /// Um ponto do desenho (1280 na largura do ecrã) em pontos daqui, e os píxeis de cada um destes.
     let unit: CGFloat
@@ -50,6 +106,8 @@ struct ListPainter: Sendable {
     private static let gold = UIColor(red: 1, green: 0.784, blue: 0.239, alpha: 1)
     private static let live = UIColor(red: 0.949, green: 0.467, blue: 0.494, alpha: 1)
     private static let dark = UIColor(red: 0.043, green: 0.047, blue: 0.063, alpha: 1)
+    /// A placa de um símbolo, e a de um mosaico que ainda não chegou.
+    private static let plate = 0x1B1E26
     private static func white(_ alpha: CGFloat) -> UIColor { UIColor(white: 1, alpha: alpha) }
 
     // MARK: Letras
@@ -191,190 +249,108 @@ struct ListPainter: Sendable {
         context.restoreGState()
     }
 
-    // MARK: As palavras de um canal
+    // MARK: As palavras de uma linha
 
-    /// Na gota da ilha ao lado: o nome, o que está a dar, e a barra com o que falta.
-    func drop(_ info: ListChannelText) -> ListPicture? {
-        let most = CGFloat(ListDriver.dropWords) * unit
-        let name = title(info, 26, 700, 31, -0.7, most: most)
-        let programme = info.programme.map { line($0, 18, 500, 23, -0.15, color: Self.white(0.80), most: most) }
-        let left = info.left.map { line($0, 15.5, 500, 19, color: Self.white(0.62), digits: true) }
-        let gap = 13 * unit * text, apart = 9 * unit * text
-        var width = name.width, second: CGFloat = 0, third: CGFloat = 0
-        if let programme {
-            width = max(width, programme.size.width)
-            second = programme.size.height + unit
-        }
-        if let left {
-            width = max(width, 150 * unit + gap + left.size.width)
-            third = left.size.height + apart
-        }
-        return picture(CGSize(width: width, height: name.height + second + third)) { context in
-            draw(name, info, context, all: width)
-            put(programme, 0, name.height + unit, all: width)
-            guard let left else { return }
-            let top = name.height + second + apart, long = width - left.size.width - gap
-            bar(context, CGRect(x: rtl ? width - long : 0, y: top + left.size.height / 2 - 2 * unit, width: long, height: 4 * unit), info.done)
-            put(left, width - left.size.width, top, all: width)
-        }
-    }
-
-    /// Uma linha da lista na ilha: o nome e o programa, e no fim quanto falta com um anel do que já passou.
-    func strip(_ info: ListChannelText) -> ListPicture? {
-        let width = CGFloat(ListDriver.lineWidth) * unit, edge = CGFloat(ListDriver.lineEnd) * unit, side = 29 * unit
-        let left = info.minutes.map { line($0, 16, 500, 20, color: Self.white(0.66), digits: true) }
-        var most = width - edge
-        if let left { most -= left.size.width + 30 * unit + side }
-        let name = title(info, 21, 670, 26, -0.5, most: most)
-        let programme = info.programme.map { line($0, 16.5, 450, 21, color: Self.white(0.66), most: most) }
-        let height = name.height + (programme?.size.height ?? 0)
-        return picture(CGSize(width: width, height: height)) { context in
-            draw(name, info, context, all: width)
-            put(programme, 0, name.height, all: width)
-            guard let left else { return }
-            ring(context, CGPoint(x: rtl ? edge + side / 2 : width - edge - side / 2, y: height / 2), side, info.done)
-            put(left, width - edge - side - 12 * unit - left.size.width, (height - left.size.height) / 2, all: width)
-        }
-    }
-
-    private func ring(_ context: CGContext, _ centre: CGPoint, _ side: CGFloat, _ done: Double) {
-        let wide = side * 0.12, radius = (side - wide) / 2
-        context.setLineWidth(wide)
-        context.setStrokeColor(Self.white(0.20).cgColor)
-        context.strokeEllipse(in: CGRect(x: centre.x - radius, y: centre.y - radius, width: 2 * radius, height: 2 * radius))
-        guard done > 0 else { return }
-        let turn = 2 * CGFloat.pi * CGFloat(min(done, 1)), start = -CGFloat.pi / 2
-        let arc = UIBezierPath(arcCenter: centre, radius: radius, startAngle: start, endAngle: rtl ? start - turn : start + turn, clockwise: !rtl)
-        arc.lineWidth = wide
-        arc.lineCapStyle = .round
-        accent.setStroke()
-        arc.stroke()
-    }
-
-    /// Um nome que cresce quando é o escolhido: pintado nos dois tamanhos em que fica parado ([fits]: aquele com que cabe quando é o escolhido).
+    /// Um nome que cresce quando é o escolhido, pintado nos dois tamanhos em que fica parado: [least], e [fits], aquele com que cabe quando é o escolhido.
     struct Name: Sendable {
         let small: ListPicture
         let big: ListPicture
+        var least = CGFloat(BesideSize.smallName)
         let fits: CGFloat
     }
 
-    func name(_ info: ListChannelText) -> Name? { grown(info, room: CGFloat(ListDriver.nameWidth) * unit, row: nil) }
+    func name(_ info: ListChannelText) -> Name? { grown(info, room: CGFloat(BesideSize.nameWidth), signs: []) }
 
     func rowName(_ row: ListRow) -> Name? {
-        var room = CGFloat(ListDriver.rowNameWidth)
-        if row.lock != .none { room -= 40 }
-        if row.check { room -= 44 }
-        return grown(ListChannelText(name: row.name), room: room * unit, row: row)
+        var signs: [(String, CGFloat)] = []
+        if row.lock != .none { signs.append((row.lock == .open ? "lock.open.fill" : "lock.fill", 22)) }
+        if row.check { signs.append(("checkmark", 26)) }
+        return grown(ListChannelText(name: row.name), room: CGFloat(BesideSize.rowNameWidth), signs: signs)
     }
 
-    private func grown(_ info: ListChannelText, room: CGFloat, row: ListRow?) -> Name? {
-        let least = CGFloat(ListDriver.smallName)
+    func name(_ row: WheelRow) -> Name? {
+        grown(ListChannelText(name: row.name, number: row.number), room: CGFloat(row.tile == nil ? BesideSize.rowNameWidth : BesideSize.nameWidth), signs: row.signs.map { ($0, 22) })
+    }
+
+    /// [signs]: os símbolos a seguir ao nome, e o lado de cada um quando ele é o escolhido.
+    private func grown(_ info: ListChannelText, room: CGFloat, signs: [(String, CGFloat)]) -> Name? {
+        let least = CGFloat(BesideSize.smallName), after: CGFloat = signs.reduce(0) { $0 + $1.1 + 10 }
+        let room = (room - (after == 0 ? 0 : after + 4)) * unit
         let name = title(info, 31, 660, 40, -0.9, most: room / least)
         let fits = max(min(1, room / name.width), least)
-        // Os sinais de um grupo a seguir ao nome: o cadeado, e a lista que está a uso.
-        var signs: CGFloat = 0
-        if let row, row.lock != .none { signs += 36 * unit }
-        if let row, row.check { signs += 40 * unit }
-        let size = CGSize(width: name.width + signs, height: name.height)
+        let size = CGSize(width: name.width + (after == 0 ? 0 : after + 14) * unit, height: name.height)
         let paint: (CGContext) -> Void = { context in
             draw(name, info, context, all: size.width)
-            guard let row else { return }
             var at = name.width + 14 * unit
-            func sign(_ symbolName: String, _ side: CGFloat) {
-                symbol(symbolName, side, rtl ? size.width - at - side / 2 : at + side / 2, name.height / 2, Self.white(0.74))
-                at += side + 14 * unit
+            for (sign, side) in signs {
+                let side = side * unit
+                symbol(sign, side, rtl ? size.width - at - side / 2 : at + side / 2, name.height / 2, Self.white(0.74))
+                at += side + 10 * unit
             }
-            if row.lock != .none { sign(row.lock == .open ? "lock.open.fill" : "lock.fill", 22 * unit) }
-            if row.check { sign("checkmark", 26 * unit) }
         }
         guard let small = picture(size, scale: least, paint), let big = picture(size, scale: fits, paint) else { return nil }
         return Name(small: small, big: big, fits: fits)
     }
 
+    /// O nome de um atalho: cresce um pouco.
+    func shortcutName(_ name: String) -> Name? {
+        let most: CGFloat = 1.2, line = self.line(name, 22, 660, 28, -0.4, most: CGFloat(BesideSize.shortcutWidth) / most * unit)
+        guard let small = picture(line.size, { _ in line.draw(0, 0) }), let big = picture(line.size, scale: most, { _ in line.draw(0, 0) }) else { return nil }
+        return Name(small: small, big: big, least: 1, fits: most)
+    }
+
     /// Por baixo desse nome: o que está a dar e a barra com o que falta.
-    func more(_ info: ListChannelText) -> ListPicture? {
-        let width = CGFloat(ListDriver.nameWidth) * unit
-        let programme = info.programme.map { line($0, 18, 470, 23, -0.15, color: Self.white(0.82), most: width) }
-        let left = info.left.map { line($0, 15.5, 500, 19, color: Self.white(0.62), digits: true) }
+    func more(_ info: ListChannelText) -> ListPicture? { more(info.programme, info.left, info.done, room: CGFloat(BesideSize.nameWidth)) }
+    func more(_ row: ListRow) -> ListPicture? { more(row.more, nil, 0, room: CGFloat(BesideSize.rowNameWidth)) }
+    func more(_ row: WheelRow) -> ListPicture? { more(row.more, row.left, row.done, room: CGFloat(row.tile == nil ? BesideSize.rowNameWidth : BesideSize.nameWidth)) }
+
+    private func more(_ text: String?, _ left: String?, _ done: Double, room: CGFloat) -> ListPicture? {
+        let width = room * unit
+        let first = text.map { line($0, 18, 470, 23, -0.15, color: Self.white(0.82), digits: true, most: width) }
+        let left = left.map { line($0, 15.5, 500, 19, color: Self.white(0.62), digits: true) }
         var top: CGFloat = 0
-        if let programme { top = programme.size.height + 9 * unit * text }
-        let height = top + (left?.size.height ?? 0)
+        if let first { top = first.size.height + 9 * unit * self.text }
+        let height = left.map { top + $0.size.height } ?? first?.size.height ?? 0
         guard height > 0 else { return nil }
         return picture(CGSize(width: width, height: height)) { context in
-            put(programme, 0, 0, all: width)
+            put(first, 0, 0, all: width)
             guard let left else { return }
             let long = 150 * unit
-            bar(context, CGRect(x: rtl ? width - long : 0, y: top + left.size.height / 2 - 2 * unit, width: long, height: 4 * unit), info.done)
+            bar(context, CGRect(x: rtl ? width - long : 0, y: top + left.size.height / 2 - 2 * unit, width: long, height: 4 * unit), done)
             put(left, long + 13 * unit, top, all: width)
         }
     }
 
-    // MARK: As linhas de palavras
-
-    /// Na cápsula: o nome, os sinais, e no fim quantos canais tem.
-    func row(_ row: ListRow) -> ListPicture? {
-        let width = CGFloat(ListDriver.rowWidth) * unit
-        let end = row.end.map { line($0, 15.5, 500, 20, color: Self.white(0.70), digits: true) }
-        var taken: CGFloat = 0
-        if let end { taken = end.size.width + 12 * unit }
-        let signs = (row.lock == .none ? 0 : 26 * unit) + (row.check ? 28 * unit : 0)
-        let name = line(row.name, 22, 600, 28, -0.45, most: width - taken - 2 * unit - signs)
-        let height = name.size.height
-        return picture(CGSize(width: width, height: height)) { _ in
-            put(name, 0, 0, all: width)
-            if let end { put(end, width - end.size.width, (height - end.size.height) / 2, all: width) }
-            marks(row, from: width - taken, middle: height / 2, all: width, lock: 17, check: 20, gap: 9, lockFirst: true)
-        }
-    }
-
-    /// Na linha da ilha: o nome, e por baixo quantos canais tem.
-    func rowStrip(_ row: ListRow) -> ListPicture? {
-        let width = CGFloat(ListDriver.lineWidth) * unit, edge = CGFloat(ListDriver.lineEnd) * unit
-        let signs = (row.lock == .none ? 0 : 40 * unit) + (row.check ? 44 * unit : 0)
-        let name = line(row.name, 21, 670, 26, -0.5, most: width - edge - signs)
-        let more = row.more.map { line($0, 16.5, 450, 21, color: Self.white(0.66), digits: true, most: width - edge) }
-        let height = name.size.height + (more?.size.height ?? 0)
-        return picture(CGSize(width: width, height: height)) { _ in
-            put(name, 0, 0, all: width)
-            put(more, 0, name.size.height, all: width)
-            marks(row, from: width - edge - 4 * unit, middle: height / 2, all: width, lock: 20, check: 24, gap: 14, lockFirst: false)
-        }
-    }
-
-    /// O cadeado e o visto de uma linha, para trás a partir de [from].
-    private func marks(_ row: ListRow, from: CGFloat, middle: CGFloat, all: CGFloat, lock: CGFloat, check: CGFloat, gap: CGFloat, lockFirst: Bool) {
-        var at = from
-        func mark(_ name: String, _ size: CGFloat) {
-            let side = size * unit
-            at -= side
-            symbol(name, side, rtl ? all - at - side / 2 : at + side / 2, middle, Self.white(0.80))
-            at -= gap * unit
-        }
-        let padlock = row.lock == .open ? "lock.open.fill" : "lock.fill"
-        if lockFirst, row.lock != .none { mark(padlock, lock) }
-        if row.check { mark("checkmark", check) }
-        if !lockFirst, row.lock != .none { mark(padlock, lock) }
-    }
-
-    func rowMore(_ row: ListRow) -> ListPicture? {
-        guard let more = row.more else { return nil }
-        return only(line(more, 18, 470, 23, -0.15, color: Self.white(0.82), digits: true, most: CGFloat(ListDriver.rowNameWidth) * unit))
-    }
-
     private func only(_ line: Line) -> ListPicture? { picture(line.size) { _ in line.draw(0, 0) } }
-    func caption(_ string: String) -> ListPicture? { only(line(string, 16, 600, 20, -0.2, most: 292 * unit)) }
+    /// O título dos atalhos escolhidos nas definições.
+    func own(_ string: String) -> ListPicture? { only(line(string, 15, 600, 19, most: 292 * unit)) }
     func heading(_ string: String) -> ListPicture? { only(line(string, 16, 600, 20, most: 272 * unit)) }
     func hint(_ string: String) -> ListPicture? { only(line(string, 14.5, 500, 18, most: 272 * unit, lines: 2)) }
 
     // MARK: Mosaicos
 
+    /// O tamanho de um mosaico (medidas do desenho), e o maior a que chega.
+    struct Shape: Sendable {
+        var width = CGFloat(BesideSize.tileWidth), height = CGFloat(BesideSize.tileHeight), radius = CGFloat(BesideSize.tileRadius), largest = CGFloat(BesideSize.largest)
+
+        /// Num canto da imagem de um programa.
+        static let badge = Shape(width: 46, height: 32, radius: 9, largest: 1)
+    }
+
+    /// O mosaico de um canal, e a cor dele (0xRRGGBB).
+    struct Tile: Sendable {
+        let picture: ListPicture?
+        let color: Int
+    }
+
     /// O mosaico de um canal ([logo]: nil sem logótipo) no maior tamanho a que chega; com os logótipos desligados ([logos]), o nome no lugar dele.
-    func tile(_ style: String, logo: CGImage?, name: String, logos: Bool) -> ListPicture? {
-        let tile = logo.flatMap(Self.measure)
-        return box(style, color: tile?.color ?? LogoTile.graphite) { context, size, k in
+    func tile(_ shape: Shape = Shape(), logo: CGImage?, name: String, logos: Bool) -> Tile {
+        let tile = logo.flatMap(Self.measure), color = tile?.color ?? LogoTile.graphite
+        let picture = box(shape, color: color) { context, size in
+            let most = shape.largest * shape.width / CGFloat(BesideSize.tileWidth)
             if let logo, let tile { return draw(logo, tile, context, size) }
             // (Os mosaicos não crescem com o tamanho do texto.)
-            let k = k / text, room = size.width * 0.84
+            let k = most / text, room = size.width * 0.84
             let words = logos
                 ? line(LogoTile.initials(name), 25 * k, 700, 28 * k, -0.4, color: Self.white(0.90), middle: true)
                 : line(name, 15.5 * k, 600, 18 * k, -0.2, color: Self.white(0.94), most: room, lines: 2, middle: true)
@@ -384,46 +360,81 @@ struct ListPainter: Sendable {
             context.scaleBy(x: fit, y: fit)
             words.draw(0, 0)
         }
+        return Tile(picture: picture, color: color)
     }
 
-    /// O de um grupo, com um símbolo.
-    func rowTile(_ style: String, _ icon: String) -> ListPicture? {
-        box(style, color: LogoTile.graphite) { _, size, _ in symbol(icon, 26 * unit, size.width / 2, size.height / 2, Self.white(0.92)) }
+    /// Um mosaico que não é de um canal nem de um programa.
+    func plate(_ tile: WheelTile) -> ListPicture? {
+        let k = CGFloat(BesideSize.largest) * unit
+        switch tile {
+        case .sign(let icon, let brand):
+            return box(Shape(), color: Self.plate, edge: false) { context, size in
+                if brand { gradient(context, CGRect(origin: .zero, size: size), accent, accentEnd) }
+                symbol(icon, 27 * k, size.width / 2, size.height / 2, Self.white(0.92))
+            }
+        case .toggle(let on):
+            return box(Shape(), color: Self.plate, edge: false) { context, size in
+                let place = CGRect(x: size.width / 2 - 21 * k, y: size.height / 2 - 12 * k, width: 42 * k, height: 24 * k), round = place.height / 2, knob = round - 3 * k
+                context.saveGState()
+                UIBezierPath(roundedRect: place, cornerRadius: round).addClip()
+                if on { gradient(context, place, accent, accentEnd) } else {
+                    Self.white(0.22).setFill()
+                    context.fill(place)
+                }
+                context.restoreGState()
+                UIColor.white.setFill()
+                context.fillEllipse(in: CGRect(x: (on != rtl ? place.maxX - round : place.minX + round) - knob, y: place.midY - knob, width: 2 * knob, height: 2 * knob))
+            }
+        case .colour(let start, let end):
+            return box(Shape(), color: Self.plate, edge: false) { context, size in
+                let dot = CGRect(x: size.width / 2 - 13 * k, y: size.height / 2 - 13 * k, width: 26 * k, height: 26 * k)
+                context.addEllipse(in: dot)
+                context.clip()
+                gradient(context, dot, start, end)
+            }
+        default: return nil
+        }
     }
 
-    /// Um botão redondo: branco com o símbolo escuro quando é o escolhido.
-    func button(_ icon: String, on: Bool) -> ListPicture? {
-        let side = 50 * unit
+    /// A imagem de um programa: enche o mosaico.
+    func photo(_ image: CGImage) -> ListPicture? {
+        box(Shape(), color: Self.plate, edge: false) { _, size in
+            let wide = CGFloat(image.width), high = CGFloat(image.height), k = max(size.width / wide, size.height / high)
+            UIImage(cgImage: image).draw(in: CGRect(x: (size.width - wide * k) / 2, y: (size.height - high * k) / 2, width: wide * k, height: high * k))
+        }
+    }
+
+    /// O círculo de um atalho, no maior tamanho a que chega: branco com o símbolo escuro quando é o escolhido.
+    func shortcut(_ icon: String, on: Bool) -> ListPicture? {
+        let k = Self.shortcutMost * unit, side = CGFloat(BesideSize.shortcutSide) * k
         return picture(CGSize(width: side, height: side)) { context in
             Self.white(on ? 1 : 0.13).setFill()
             context.fillEllipse(in: CGRect(x: 0, y: 0, width: side, height: side))
-            symbol(icon, 25 * unit, side / 2, side / 2, on ? Self.dark : Self.white(0.88))
+            symbol(icon, 25 * k, side / 2, side / 2, on ? Self.dark : .white)
         }
     }
 
-    /// O ponto do canal que está a dar.
-    func dot() -> ListPicture? {
-        let side = 6.4 * unit
-        return picture(CGSize(width: side, height: side)) { context in
-            Self.live.setFill()
-            context.fillEllipse(in: CGRect(x: 0, y: 0, width: side, height: side))
-        }
+    static let shortcutMost: CGFloat = 1.12
+
+    private func gradient(_ context: CGContext, _ rect: CGRect, _ start: UIColor, _ end: UIColor) {
+        guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: [start.cgColor, end.cgColor] as CFArray, locations: nil) else { return }
+        context.drawLinearGradient(gradient, start: CGPoint(x: rect.minX, y: 0), end: CGPoint(x: rect.maxX, y: 0), options: [])
     }
 
-    private func box(_ style: String, color: Int, _ paint: (CGContext, CGSize, CGFloat) -> Void) -> ListPicture? {
-        let shape = ListDriver.tile(style), k = CGFloat(shape.largest), round = CGFloat(shape.radius) * unit * k
-        let size = CGSize(width: CGFloat(shape.width) * unit * k, height: CGFloat(shape.height) * unit * k)
+    private func box(_ shape: Shape, color: Int, edge: Bool = true, _ paint: (CGContext, CGSize) -> Void) -> ListPicture? {
+        let k = unit * shape.largest, round = shape.radius * k, size = CGSize(width: shape.width * k, height: shape.height * k)
         return picture(size) { context in
             context.saveGState()
             UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: round).addClip()
             UIColor(red: CGFloat(color >> 16 & 255) / 255, green: CGFloat(color >> 8 & 255) / 255, blue: CGFloat(color & 255) / 255, alpha: 1).setFill()
             context.fill(CGRect(origin: .zero, size: size))
-            paint(context, size, k)
+            paint(context, size)
             context.restoreGState()
-            let edge = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: unit / 2, dy: unit / 2), cornerRadius: round - unit / 2)
-            edge.lineWidth = unit
+            guard edge else { return }
+            let line = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size).insetBy(dx: unit / 2, dy: unit / 2), cornerRadius: round - unit / 2)
+            line.lineWidth = unit
             Self.white(0.10).setStroke()
-            edge.stroke()
+            line.stroke()
         }
     }
 
@@ -469,48 +480,16 @@ struct ListPainter: Sendable {
         return LogoTile.of(pixels, width: width, height: height)
     }
 
-    // MARK: As peças
-
-    /// O escurecer do ecrã: uma tira de um píxel, que se estica ([tall]: ao alto). [stops]: em cada sítio (0 a 1), quanto escurece.
-    static func shade(_ stops: [(CGFloat, CGFloat)], tall: Bool) -> CGImage? {
+    /// Preto por fora de um quarto de círculo (o de cima à esquerda) com [radius] pontos: os cantos da imagem do canal.
+    static func corner(_ radius: CGFloat) -> CGImage? {
         let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
+        format.scale = 2
         format.opaque = false
-        let size = tall ? CGSize(width: 1, height: 256) : CGSize(width: 256, height: 1)
-        return UIGraphicsImageRenderer(size: size, format: format).image { renderer in
-            let colors = stops.map { UIColor(red: 0.016, green: 0.02, blue: 0.031, alpha: $0.1).cgColor }, places = stops.map { $0.0 }
-            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: places) else { return }
-            renderer.cgContext.drawLinearGradient(gradient, start: .zero, end: tall ? CGPoint(x: 0, y: 256) : CGPoint(x: 256, y: 0), options: [])
-        }.cgImage
-    }
-
-    /// Até onde chega uma sombra, para fora da forma.
-    var shadowReach: CGFloat { 44 * unit }
-
-    /// A sombra de uma forma preta com cantos de [radius] pontos; estica-se pelo meio.
-    func shadow(_ radius: CGFloat) -> CGImage? {
-        let reach = shadowReach, side = (2 * (radius + reach)).rounded() + 2
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = false
-        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { renderer in
-            let form = UIBezierPath(roundedRect: CGRect(x: reach, y: reach, width: side - 2 * reach, height: side - 2 * reach), cornerRadius: radius)
-            renderer.cgContext.setShadow(offset: CGSize(width: 0, height: 14 * unit), blur: 38 * unit, color: UIColor(white: 0, alpha: 0.46).cgColor)
+        return UIGraphicsImageRenderer(size: CGSize(width: radius, height: radius), format: format).image { renderer in
             UIColor.black.setFill()
-            form.fill()
-        }.cgImage
-    }
-
-    /// A ponta de cima da cápsula: preta na ponta, até nada em baixo.
-    static func cap(_ width: CGFloat, _ height: CGFloat) -> CGImage? {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = false
-        return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { renderer in
-            UIBezierPath(roundedRect: CGRect(x: 0, y: 0, width: width, height: height + width), cornerRadius: width / 2).addClip()
-            let colors = [UIColor.black.cgColor, UIColor.black.cgColor, UIColor(white: 0, alpha: 0).cgColor]
-            guard let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors as CFArray, locations: [0, 0.216, 1]) else { return }
-            renderer.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: 0, y: height), options: [])
+            renderer.cgContext.fill(CGRect(x: 0, y: 0, width: radius, height: radius))
+            renderer.cgContext.setBlendMode(.clear)
+            renderer.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: 2 * radius, height: 2 * radius))
         }.cgImage
     }
 }

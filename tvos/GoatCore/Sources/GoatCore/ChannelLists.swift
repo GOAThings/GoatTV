@@ -89,6 +89,20 @@ public enum BesideSize {
     public static let shortcutSide = Double(GoatShared.Beside.companion.SHORTCUT_SIDE), shortcutWidth = Double(GoatShared.Beside.companion.SHORTCUT_WIDTH)
 }
 
+/// O sítio da imagem do canal num ecrã destas medidas: a largura dela, e onde começam por baixo as imagens dos programas e as palavras.
+public struct BesidePicture: Equatable, Sendable {
+    public let width, cardsTop, wordsTop: Double
+
+    public init(wide: Double, high: Double) {
+        let lines = GoatShared.BesideWheel()
+        lines.wide = Float(wide)
+        lines.screen = Float(high)
+        width = Double(lines.pictureWide)
+        cardsTop = Double(lines.cardsTop)
+        wordsTop = Double(lines.wordsTop)
+    }
+}
+
 /// A cor de um canal à volta da lista (uma opção do tema): de quanto se vê dela a meio da margem até onde chega.
 public enum BesideGlow {
     public static let strength = Double(GoatShared.BesideGlow.shared.STRENGTH), wide = Double(GoatShared.BesideGlow.shared.WIDE)
@@ -183,11 +197,6 @@ public final class BesideWheel {
     public func jump(_ index: Int) { wheel.jump(index: Int32(clamping: index)) }
     public func to(_ index: Int, run: Bool, now: Double) { wheel.to(index: Int32(clamping: index), now: now, run: run) }
     public func rests(now: Double) -> Bool { wheel.rests(now: now) }
-
-    /// A imagem do canal: a largura dela, e onde começam por baixo as imagens dos programas e as palavras.
-    public var pictureWide: Double { Double(wheel.pictureWide) }
-    public var cardsTop: Double { Double(wheel.cardsTop) }
-    public var wordsTop: Double { Double(wheel.wordsTop) }
 
     /// O que se vê de [rows] linhas a esta hora. [tile]: a linha tem mosaico; [faint]: vê-se menos (já passou, ou não se pode escolher).
     public func scene(rows: Int, now: Double, tile: (Int) -> Bool, faint: (Int) -> Bool) -> ListScene {
