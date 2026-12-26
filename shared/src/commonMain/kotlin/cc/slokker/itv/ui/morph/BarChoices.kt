@@ -3,7 +3,6 @@ package cc.slokker.itv.ui.morph
 import cc.slokker.itv.ui.lists.Moving
 import cc.slokker.itv.ui.lists.Moving.Companion.mix
 import cc.slokker.itv.ui.lists.Moving.Companion.ramp
-import cc.slokker.itv.ui.lists.SideIsland
 import kotlin.math.abs
 import kotlin.math.sign
 
@@ -241,7 +240,7 @@ class BarChoices(private val look: Look) {
     /** Quanto ainda há escondido no princípio e no fim. */
     fun hidden(end: Boolean, now: Double): Float = shift.value(now).let { if (end) most - it else it }.coerceAtLeast(0f)
 
-    private fun sunk(now: Double) = SideIsland.bump(now - pressedAt) * PRESS
+    private fun sunk(now: Double) = Moving.bump(now - pressedAt) * PRESS
 
     fun pillX(now: Double): Float = pillX.value(now) - shift.value(now) + pillWide.value(now) * sunk(now) / 2
     fun pillWidth(now: Double): Float = (pillWide.value(now) * (1 - sunk(now))).coerceAtLeast(0f)

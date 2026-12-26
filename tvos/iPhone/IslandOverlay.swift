@@ -26,6 +26,9 @@ final class IslandOverlay: UIWindow {
 
     @available(*, unavailable) required init?(coder: NSCoder) { nil }
 
+    /// As horas e a bateria saem da frente enquanto a ilha diz alguma coisa no sítio delas.
+    static func cover(_ on: Bool) { (shown?.rootViewController as? IslandController)?.covered = on }
+
     /// O teclado e as teclas continuam a ser da janela da app.
     override var canBecomeKey: Bool { false }
 
@@ -37,14 +40,45 @@ final class IslandOverlay: UIWindow {
 private struct IslandRoot: View {
     @Environment(AppModel.self) private var model
 
-    var body: some View { TouchIsland().environment(\.layoutDirection, model.strings.lang == "ar" ? .rightToLeft : .leftToRight) }
+    var body: some View {
+        TouchIsland()
+            #if DEBUG
+            .background { IslandStill() }
+            #endif
+            .environment(\.layoutDirection, model.strings.lang == "ar" ? .rightToLeft : .leftToRight)
+            .onChange(of: model.island.covers) { _, on in IslandOverlay.cover(on) }
+    }
 }
+
+#if DEBUG
+/// ("-UITestIslandStill /pasta/imagem.png": uma imagem parada da app por baixo da ilha, para um filme dela muito devagar. As horas são as do sistema.)
+private struct IslandStill: View {
+    private static let image = UserDefaults.standard.string(forKey: "UITestIslandStill").flatMap(UIImage.init(contentsOfFile:))
+
+    var body: some View {
+        if let image = Self.image {
+            GeometryReader { geo in
+                Image(uiImage: image).resizable().overlay(alignment: .top) { Color(red: 0.02, green: 0.027, blue: 0.047).frame(height: geo.safeAreaInsets.top) }
+                    .frame(width: geo.size.width, height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom)
+                    .offset(y: -geo.safeAreaInsets.top)
+            }
+            .allowsHitTesting(false)
+        }
+    }
+}
+#endif
 
 /// A barra das horas e a do fundo são como a janela da app as quer.
 private final class IslandController: UIHostingController<AnyView> {
     private var app: UIViewController? { view.window?.windowScene?.windows.first { !($0 is IslandOverlay) }?.rootViewController }
 
-    override var childForStatusBarHidden: UIViewController? { app }
+    var covered = false {
+        didSet { if covered != oldValue { UIView.animate(withDuration: 0.2 * IslandTime.slow, delay: covered ? 0 : 0.25 * IslandTime.slow) { self.setNeedsStatusBarAppearanceUpdate() } } }
+    }
+
+    override var childForStatusBarHidden: UIViewController? { covered ? nil : app }
+    override var prefersStatusBarHidden: Bool { covered }
+    override var preferredStatusBarUpdateAnimation: UIStatusBarAnimation { .fade }
     override var childForStatusBarStyle: UIViewController? { app }
     override var childForHomeIndicatorAutoHidden: UIViewController? { app }
 }

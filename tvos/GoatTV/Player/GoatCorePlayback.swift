@@ -2175,6 +2175,28 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         }
     }
 
+    #if DEBUG
+    /// (Com o LogShown, nas versões de testes: quatro vezes por segundo, quantas imagens mostrou desde a última vez e o que tinha à espera. Parada com a fila
+    /// cheia, é a camada ou o sistema; com ela vazia, é a ligação ou o que tira as imagens do stream.)
+    private var countedShown = 0
+    private var countedHanded = 0
+
+    private func logQueue(_ lead: Double) {
+        guard logsShown, #available(iOS 17.4, tvOS 17.4, macOS 14.4, *) else { return }
+        let given = handed - countedHanded, rate = synchronizer.rate, ready = display.isReadyForMoreMediaData, status = display.status.rawValue
+        countedHanded = handed
+        display.sampleBufferRenderer.loadVideoPerformanceMetrics { [weak self] m in
+            self?.queue.async {
+                guard let self else { return }
+                let shown = m.map { $0.totalNumberOfFrames - $0.numberOfDroppedFrames } ?? -1
+                DebugLog.add("Shown: \(shown < 0 ? "?" : "\(shown - self.countedShown)") pictures, \(m?.numberOfDroppedFrames ?? 0) dropped so far; got \(given), "
+                             + "\(String(format: "%.2f", lead)) s waiting, rate \(rate), \(ready ? "wants more" : "full"), status \(status)")
+                self.countedShown = max(0, shown)
+            }
+        }
+    }
+    #endif
+
     private func checkBuffer() {
         checkNetwork()
         guard running, !cancelled else { return }
@@ -2185,6 +2207,9 @@ private final class StreamSession: NSObject, URLSessionDataDelegate {
         let ahead = hasVideo && !videoOff ? (heldLast.isValid && (!lastVideo.isValid || heldLast > lastVideo) ? heldLast : lastVideo) : lastAudio
         guard ahead.isValid, now.isValid else { return }
         let lead = (ahead - now).seconds
+        #if DEBUG
+        logQueue(lead)
+        #endif
         let concealed = pipeline.concealedFrames
         // Até onde chegou o que se vê e o que se ouve: o relógio, ou o último que chegou se esse ficou para trás.
         func reached(_ last: CMTime) -> Int64 {

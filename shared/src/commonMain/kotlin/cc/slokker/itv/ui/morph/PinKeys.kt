@@ -3,7 +3,6 @@ package cc.slokker.itv.ui.morph
 import cc.slokker.itv.ui.lists.Moving
 import cc.slokker.itv.ui.lists.Moving.Companion.mix
 import cc.slokker.itv.ui.lists.Moving.Companion.ramp
-import cc.slokker.itv.ui.lists.SideIsland
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.sin
@@ -129,7 +128,7 @@ class PinKeys {
     fun circleColumn(now: Double): Float = column.value(now)
     fun circleRow(now: Double): Float = row.value(now)
     fun circleSeen(now: Double): Float = circle.value(now) * (if (right) 1 - ramp(rightAt, rightAt + 0.15, now) else 1f)
-    fun sunk(now: Double): Float = SideIsland.bump(now - pressedAt) * 0.15f
+    fun sunk(now: Double): Float = Moving.bump(now - pressedAt) * 0.15f
 
     /** A bola [k] do PIN: cheia ou por encher, e o tamanho (salta quando se enche). */
     fun full(k: Int, now: Double): Boolean = right || red(now) || k < digits.length

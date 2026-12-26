@@ -184,7 +184,7 @@ internal fun IslandLayer(host: IslandHost, logos: Boolean, modifier: Modifier = 
             {
                 CompositionLocalProvider(LocalIslandTiles provides tiles) {
                     // (O que está à espera fica na mesma lista: quando for a sua vez, não se escreve outra vez.)
-                    (host.slots + host.ahead).forEach { slot -> key(slot.id) { SlotContent(slot, host, logos, fit) } }
+                    (host.slots + host.ahead).forEach { slot -> key(slot.id) { SlotContent(slot, host, logos, fit, motion::wide) } }
                 }
                 drawn.forEach { small -> key(small.key) { IslandSmallContent(small) } }
             },
@@ -194,7 +194,7 @@ internal fun IslandLayer(host: IslandHost, logos: Boolean, modifier: Modifier = 
             if (tall != constraints.maxHeight) tall = constraints.maxHeight
             val slots = host.slots + host.ahead
             val parts = measurables.map { it.measure(loose) }
-            slots.forEachIndexed { i, slot -> parts.getOrNull(i)?.let { slot.size = IntSize(it.width, it.height) } }
+            slots.forEachIndexed { i, slot -> parts.getOrNull(i)?.let { slot.measured(it.width, it.height) } }
             drawn.forEachIndexed { i, small -> parts.getOrNull(slots.size + i)?.let { if (widths[small.key] != it.width) widths[small.key] = it.width } }
             layout(constraints.maxWidth, constraints.maxHeight) {
                 val rtl = layoutDirection == LayoutDirection.Rtl
@@ -207,14 +207,16 @@ internal fun IslandLayer(host: IslandHost, logos: Boolean, modifier: Modifier = 
                         val size = if (said < 0) 0.84f + 0.16f * slot.grown.value else 1.10f - 0.10f * said
                         val top = if (said < 0) motion.top + motion.down.value else at.main.center.y - slot.size.height / 2
                         alpha = if (said < 0) slot.alpha.value else if (slot.leaving) 0f else said
-                        translationX = at.main.center.x - slot.size.width / 2
+                        // O que mudou no sítio fica encostado ao princípio da forma, que ainda vem a caminho: o logótipo não dá um salto.
+                        val aside = slot.aside(at.main.width) * (if (rtl) -1 else 1)
+                        translationX = at.main.center.x - slot.size.width / 2 + aside
                         translationY = top
                         scaleX = size
                         scaleY = size
                         transformOrigin = TransformOrigin(0.5f, 0.4f)
                         clip = true
                         // A forma da ilha, vista de dentro do que ela diz.
-                        val cx = slot.size.width / 2f
+                        val cx = slot.size.width / 2f - aside / size
                         val cy = slot.size.height * 0.4f
                         val half = at.main.width / 2 / size
                         shape = Window(cx - half, cy + (at.main.top - top - cy) / size, cx + half, cy + (at.main.bottom - top - cy) / size, at.r / size)
@@ -273,7 +275,7 @@ private fun Behind(panel: IslandPanel) {
 
 /** O que está em grande: entra depois de a ilha começar a abrir, e sai antes de ela mudar. */
 @Composable
-private fun SlotContent(slot: IslandHost.Slot, host: IslandHost, logos: Boolean, fit: IslandFit) {
+private fun SlotContent(slot: IslandHost.Slot, host: IslandHost, logos: Boolean, fit: IslandFit, wide: () -> Float) {
     if (!slot.stand.alive) {
         // À espera só se escreve quando o que está à vista já parou. (O lugar dela na lista fica guardado.)
         var calm by remember(slot) { mutableStateOf(false) }
@@ -284,11 +286,11 @@ private fun SlotContent(slot: IslandHost.Slot, host: IslandHost, logos: Boolean,
         if (!calm) return Spacer(Modifier)
         Prepares(slot.stand, null) { 0 }
     }
-    Slot(slot, host, logos, fit)
+    Slot(slot, host, logos, fit, wide)
 }
 
 @Composable
-private fun Slot(slot: IslandHost.Slot, host: IslandHost, logos: Boolean, fit: IslandFit) {
+private fun Slot(slot: IslandHost.Slot, host: IslandHost, logos: Boolean, fit: IslandFit, wide: () -> Float) {
     val still = OpeningChoice.reduceMotion(LocalContext.current)
     // Nada se vê nos primeiros 120 ms: os textos primeiro, e o canal e o sinal nos dois frames seguintes.
     var step by remember(slot) { mutableIntStateOf(0) }
@@ -309,6 +311,7 @@ private fun Slot(slot: IslandHost.Slot, host: IslandHost, logos: Boolean, fit: I
         IslandBig(
             slot.part, logos, fit, step, choice = { if (fit.touch) 0 else if (host.hasKeys) host.choice else -1 },
             onPlaced = { button, x, y -> if (!slot.leaving) host.place(button, x, y) }, onLogo = { slot.logo = it }, pop = { slot.pop.value },
+            pull = { slot.pull(wide()) },
         )
     }
     // Entrar e sair são o mesmo trabalho: o que só esteve um instante não fica a meio de entrar.
@@ -379,6 +382,9 @@ private class IslandMotion(private val density: Density, private val scope: Coro
     private val w = Animatable(0f)
     private val h = Animatable(0f)
     private val r = Animatable(0f)
+
+    /** A largura que a forma principal tem agora. */
+    fun wide(): Float = w.value
 
     /** Quanto desceu do sítio dela. */
     val down = Animatable(0f)

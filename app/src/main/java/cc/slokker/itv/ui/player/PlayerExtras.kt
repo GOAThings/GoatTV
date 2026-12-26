@@ -83,7 +83,11 @@ import cc.slokker.itv.ui.common.formatDuration
 
 /** Pesquisa de canais e programas, encostada à esquerda (como os painéis). */
 @Composable
-internal fun SearchPanel(vm: AppViewModel, width: Dp, onPick: (AppViewModel.SearchHit) -> Unit, modifier: Modifier = Modifier) {
+internal fun SearchPanel(
+    vm: AppViewModel, width: Dp, onPick: (AppViewModel.SearchHit) -> Unit, modifier: Modifier = Modifier,
+    /** Sem painel: já se está no preto (tema "ao lado da imagem"). */
+    bare: Boolean = false,
+) {
     val s = LocalStrings.current
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
@@ -131,7 +135,7 @@ internal fun SearchPanel(vm: AppViewModel, width: Dp, onPick: (AppViewModel.Sear
             .padding(start = 24.dp, top = 24.dp, bottom = 24.dp)
             .width(width)
             .fillMaxHeight()
-            .glass(ItvShapes.Side.Panel)
+            .then(if (bare) Modifier else Modifier.glass(ItvShapes.Side.Panel))
             // A tecla de pesquisa (ou a do assistente) com a pesquisa aberta: ouvir.
             .onPreviewKeyEvent { e ->
                 val code = e.key.nativeKeyCode

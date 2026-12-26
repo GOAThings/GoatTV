@@ -6,19 +6,42 @@ struct SearchPanel: View {
     @Environment(\.panelActivity) private var panelActivity
     @Environment(AppModel.self) private var model
     let onPick: (AppModel.SearchHit) -> Void
+    /// Sem painel, com esta largura: já se está no preto (o tema "ao lado da imagem").
+    let bare: CGFloat?
 
     @State private var query = ""
     @State private var hits: [AppModel.SearchHit] = []
     @State private var now = nowMs()
     @FocusState private var focus: String?
 
-    init(onPick: @escaping (AppModel.SearchHit) -> Void) {
+    init(bare: CGFloat? = nil, onPick: @escaping (AppModel.SearchHit) -> Void) {
+        self.bare = bare
         self.onPick = onPick
     }
 
     var body: some View {
+        Group { if bare == nil { panel.glass() } else { panel } }
+            .focusSection()
+            .onChange(of: focus) { _, now in panelActivity(now == "field") }
+            .onChange(of: query) { _, _ in panelActivity(focus == "field") }
+            // Pesquisa enquanto se escreve, com uma pequena pausa.
+            .task(id: query) {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard !Task.isCancelled else { return }
+                let found = await model.search(query)
+                guard !Task.isCancelled else { return }
+                now = nowMs()
+                hits = found
+            }
+            .task {
+                try? await Task.sleep(for: .milliseconds(80))
+                focus = "field"
+            }
+    }
+
+    private var panel: some View {
         let s = model.strings
-        VStack(alignment: .leading, spacing: 16) {
+        return VStack(alignment: .leading, spacing: 16) {
             Text(s.t("Search", "Pesquisar")).font(Fonts.panelTitle).padding(.horizontal, 16)
             TextField(s.t("Channel or programme", "Canal ou programa"), text: $query)
                 .font(Fonts.rowTitle)
@@ -58,25 +81,8 @@ struct SearchPanel: View {
         }
         .padding(.vertical, 28)
         .padding(.horizontal, 16)
-        .frame(width: model.panelPoints(model.prefs.panelWidth + 60))
+        .frame(width: bare ?? model.panelPoints(model.prefs.panelWidth + 60))
         .frame(maxHeight: .infinity, alignment: .top)
-        .glass()
-        .focusSection()
-        .onChange(of: focus) { _, now in panelActivity(now == "field") }
-        .onChange(of: query) { _, _ in panelActivity(focus == "field") }
-        // Pesquisa enquanto se escreve, com uma pequena pausa.
-        .task(id: query) {
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            let found = await model.search(query)
-            guard !Task.isCancelled else { return }
-            now = nowMs()
-            hits = found
-        }
-        .task {
-            try? await Task.sleep(for: .milliseconds(80))
-            focus = "field"
-        }
     }
 
     private func subtitle(_ hit: AppModel.SearchHit) -> String? {

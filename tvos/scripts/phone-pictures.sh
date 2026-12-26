@@ -51,6 +51,8 @@ helper() {
                 # Um filme do que se passa no aparelho, até "cut".
                 *-film) xcrun simctl io booted recordVideo --codec h264 --force "$OUT/film-$(date +%H%M%S).mp4" >> build/helper.log 2>&1 & echo $! > build/film.pid; sleep 2 ;;
                 *-cut) kill -INT "$(cat build/film.pid)"; sleep 3 ;;
+                # O Mac ocupado com outra coisa, durante quase dois minutos.
+                *-busy) for _ in 1 2 3; do perl -e 'alarm 110; exec "yes"' > /dev/null & done ;;
                 # O que a app faz nos próximos segundos, para se saber o que a prende.
                 *-sample) sample "$(pgrep -x GoatTV | tail -1)" 9 -file "$OUT/sample-$(date +%H%M%S).txt" >/dev/null 2>&1 & ;;
             esac
@@ -153,7 +155,9 @@ pages() { # <app> <pasta>
 }
 
 run ipad '^ *iPad (Air 11|Pro 11|\(A16\))' PadTests
-run iphone '^ *iPhone 1[67]' PhoneTests
+# ("phone=iPhone_16e" em PARTS: outro iPhone.)
+for one in ${PARTS:-}; do case $one in phone=*) PHONE="^ *$(echo "${one#phone=}" | tr _ ' ') \(" ;; esac; done
+run iphone "${PHONE:-^ *iPhone 1[67]}" PhoneTests
 if part compare && [ -n "$BEFORE" ] && device '^ *iPhone 1[67]'; then
     note "iPhone pages, before and now"
     pages "$BEFORE" iphone-before

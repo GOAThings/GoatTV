@@ -80,6 +80,9 @@ class Island {
     private var held = false
     private var arrivesUntil = Long.MIN_VALUE
 
+    /** O que estava à frente já era de se estar a ligar: a ilha está aberta, e o que vem a seguir não espera (senão ela fechava-se e abria-se outra vez). */
+    private var follows = false
+
     /** O que está à frente é uma pergunta. */
     val asks: Boolean get() = front?.kind == IslandKind.QUESTION
 
@@ -148,6 +151,7 @@ class Island {
 
     fun look(now: Long): IslandLook {
         val before = front
+        follows = before?.kind?.connecting == true
         // O que acabou sai à hora dele, ou assim que outra coisa lhe passar à frente: já não volta.
         lasting.removeAll { thing -> thing.endsAt?.let { it <= now || thing !== front } == true }
         notices.removeAll { if (it === front) it.doneAt() <= now else now - it.since > STALE_MS && !hushed && !held }
@@ -211,7 +215,7 @@ class Island {
 
     /** O que se está a ligar só se mostra se demorar: passar canais depressa não pisca. */
     private fun Thing.ready(now: Long) =
-        !kind.connecting || this === front || now - since >= DELAY_MS || kind == IslandKind.TUNING && now < arrivesUntil
+        !kind.connecting || this === front || follows || now - since >= DELAY_MS || kind == IslandKind.TUNING && now < arrivesUntil
 
     private fun Thing.doneAt() = (frontAt ?: since) + OPEN_MS + stay
 
@@ -236,6 +240,9 @@ class Island {
 
         /** As pequenas saem ao fim disto sem se mexer em nada: nada fica por cima da imagem horas a fio. */
         const val SMALL_MS = 10_000L
+
+        /** Quanto o nome do canal ainda espera pelo que se vai dizer da ligação dele (outra fonte): a ilha passa de um ao outro sem fechar. */
+        const val HAND_MS = 200L
 
         /** Quanto fica o visto de que o canal voltou, e o anel cheio de que abriu. */
         const val BACK_MS = 1_400L

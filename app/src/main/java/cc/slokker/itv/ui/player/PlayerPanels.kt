@@ -54,6 +54,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.text.font.FontWeight
 import cc.slokker.itv.data.ChannelMatch
 import cc.slokker.itv.data.FavoriteLists
@@ -65,13 +66,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -241,10 +245,6 @@ private val ShadowFocus = cc.slokker.itv.ui.glass.ShadowFocusFill
 /** No estilo Sombra o texto fica por cima do vídeo: uma sombra leve por baixo das letras mantém-no legível. */
 @Composable
 private fun ShadowText(on: Boolean, content: @Composable () -> Unit) {
-    if (!on) {
-        content()
-        return
-    }
     val t = MaterialTheme.typography
     val typography = remember(t) {
         val s = Shadow(Color.Black.copy(alpha = 0.5f), Offset(0f, 1.5f), 4f)
@@ -255,7 +255,8 @@ private fun ShadowText(on: Boolean, content: @Composable () -> Unit) {
             labelMedium = t.labelMedium.copy(shadow = s),
         )
     }
-    MaterialTheme(colorScheme = MaterialTheme.colorScheme, shapes = MaterialTheme.shapes, typography = typography, content = content)
+    // (Sempre com o mesmo à volta: a página das Definições que muda de tema fica onde está, com a linha escolhida.)
+    MaterialTheme(colorScheme = MaterialTheme.colorScheme, shapes = MaterialTheme.shapes, typography = if (on) typography else t, content = content)
 }
 
 /**
@@ -293,7 +294,7 @@ private fun List<EpgEntry>.current(): EpgEntry? {
 
 /** Aplica o "Tamanho do texto" das definições só dentro dos painéis. */
 @Composable
-private fun PanelScale(scale: Float, content: @Composable () -> Unit) {
+internal fun PanelScale(scale: Float, content: @Composable () -> Unit) {
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * scale), content = content)
 }
@@ -694,7 +695,12 @@ private fun GroupList(
         },
     ) {
         // Por cima dos grupos: o nome de um botão lateral com foco aparece ao lado dele, sobre a lista.
-        Column(Modifier.zIndex(1f).padding(start = 4.dp, top = 4.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // (↑ no primeiro botão e ↓ no último ficam.)
+        Column(
+            Modifier.zIndex(1f).padding(start = 4.dp, top = 4.dp, end = 12.dp)
+                .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange() } }.focusGroup(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             if (pickList) {
                 GlassIconButton(
                     ItvIcons.SwapPlaylist,
@@ -972,7 +978,7 @@ internal fun sideButtonLabel(
     val value = when (action) {
         Prefs.SideButtons.AUDIO_LEVEL -> SideActions.audioLevelName(prefs.audioLevel, s)
         Prefs.SideButtons.DEINTERLACE -> SideActions.deinterlaceName(prefs.deinterlace, s)
-        Prefs.SideButtons.NEXT_THEME -> s.panelStyleName(prefs.panelStyle)
+        Prefs.SideButtons.NEXT_THEME -> s.themeName(prefs.theme)
         Prefs.SideButtons.HLS_QUALITY -> quality ?: return name
         else -> return name
     }
@@ -1060,23 +1066,38 @@ internal fun SettingsSheet(
     startAtConnection: Boolean = false,
     startAtNewPlaylist: Boolean = false,
     onManualTrack: OnManualTrack = { _, _, _ -> },
+    /** O tema "ao lado da imagem": sem painel, no ecrã todo. */
+    beside: Boolean = false,
 ) {
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     // À esquerda em todos os temas, com a margem das listas (ver PlayerScreen); no Sombra sem painel, por cima da
     // sombra delas.
-    val shadow = Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
+    val shadow = !beside && Prefs.PanelStyles.isShadow(LocalPanelStyle.current)
+    val now by rememberUpdatedState(playing)
+    val close by rememberUpdatedState(onClose)
+    val track by rememberUpdatedState(onManualTrack)
+    val wide by rememberUpdatedState(beside)
+    // (Mudar o buffer ou o descodificador faz outro leitor: lê-se o de agora.)
+    val engine by rememberUpdatedState(player)
+    // Escolher outro tema muda o que está à volta, mas fica-se na mesma página.
+    val pages = remember(vm) {
+        movableContentOf {
+            SettingsContent(
+                vm, engine, now, { close() }, startAtEpgFor = now.takeIf { startAtEpg }, startAtConnection = startAtConnection, startAtNewPlaylist = startAtNewPlaylist,
+                onManualTrack = { type, group, index -> track(type, group, index) }, beside = wide,
+            )
+        }
+    }
     PanelScale(prefs.textScale) {
     ShadowText(shadow) {
     Box(
-        Modifier
+        if (beside) Modifier.fillMaxSize() else Modifier
             .padding(start = 32.dp, top = 27.dp, bottom = 27.dp)
             .width((prefs.panelWidth + 40).dp)
             .fillMaxHeight()
             .then(if (shadow) Modifier else Modifier.glass(ItvShapes.Side.Panel))
             .padding(horizontal = 8.dp, vertical = 12.dp),
-    ) {
-        SettingsContent(vm, player, playing, onClose, startAtEpgFor = playing.takeIf { startAtEpg }, startAtConnection = startAtConnection, startAtNewPlaylist = startAtNewPlaylist, onManualTrack = onManualTrack)
-    }
+    ) { pages() }
     }
     }
 }

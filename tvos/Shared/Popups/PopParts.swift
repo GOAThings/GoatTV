@@ -1,4 +1,5 @@
 import GoatCore
+import QuartzCore
 import SwiftUI
 #if os(macOS)
 import AppKit
@@ -330,24 +331,86 @@ struct PopPlace: ViewModifier {
 }
 
 #if !os(tvOS)
-/// Deslizar o que não cabe num popup, com o dedo ou com a roda do rato.
+/// O dedo num popup que desliza. A linha vai atrás do dedo, e por isso o botão dela achava que se tinha carregado nele: largar depois de deslizar não escolhe
+/// nada. E as linhas ainda andam um bocado depois de se largar, como numa lista; pousar o dedo pára-as.
+@MainActor
+final class PopFinger {
+    private let clock = PopClock()
+    /// Quanto as linhas ainda andam por segundo, depois de o dedo sair.
+    private var speed: CGFloat = 0
+    private var slid = false
+    private var caught = false
+    private var turns = 0
+
+    func down() {
+        caught = speed != 0
+        speed = 0
+    }
+
+    func drag() {
+        if !slid { turns += 1 }
+        (slid, speed) = (true, 0)
+    }
+
+    /// Largou-se a [speed] pontos por segundo; [slide] diz se as linhas ainda andaram.
+    func up(_ speed: CGFloat, _ slide: @escaping (CGFloat) -> Bool) {
+        // (O botão da linha também só agora sabe que o dedo saiu: ainda tem de o encontrar a deslizar.)
+        let turn = turns
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(100))
+            if let self, self.turns == turn { self.slid = false }
+        }
+        guard abs(speed) > 80 else { return }
+        self.speed = speed
+        var last = clock.start()
+        clock.tick = { [weak self] now in
+            guard let self, self.speed != 0 else { return false }
+            let time = min(now - last, 0.05)
+            last = now
+            // (A travagem de uma lista do sistema.)
+            if !slide(self.speed * CGFloat(time)) && time > 0 { self.speed = 0 }
+            self.speed *= CGFloat(pow(0.998, time * 1000))
+            if abs(self.speed) < 20 { self.speed = 0 }
+            return self.speed != 0
+        }
+    }
+
+    /// Carregou-se mesmo na linha, e não foi só o fim de um movimento.
+    func tapped() -> Bool {
+        defer { caught = false }
+        return !slid && !caught
+    }
+}
+
+/// Deslizar o que não cabe num popup, com o dedo ou com a roda do rato. [slide]: devolve se alguma coisa andou.
 struct PopSlides: ViewModifier {
     let on: Bool
     /// Onde a forma está: só conta em cima dela.
     let box: CGRect
     var across = false
-    let slide: (CGFloat) -> Void
+    let finger: PopFinger
+    let slide: (CGFloat) -> Bool
+    @GestureState private var dragging = false
     @State private var last: CGFloat = 0
+    @State private var speed: CGFloat = 0
+    @State private var moved = 0.0
 
     func body(content: Content) -> some View {
         content
-            .simultaneousGesture(DragGesture(minimumDistance: 12).onChanged { drag in
+            .simultaneousGesture(DragGesture(minimumDistance: 12).updating($dragging) { _, on, _ in on = true }.onChanged { drag in
+                finger.drag()
                 let to = across ? drag.translation.width : drag.translation.height
-                slide(to - last)
-                last = to
-            }.onEnded { _ in last = 0 }, including: on ? .all : .subviews)
+                _ = slide(to - last)
+                (last, speed, moved) = (to, across ? drag.velocity.width : drag.velocity.height, CACurrentMediaTime())
+            }, including: on ? .all : .subviews)
+            // (Assim também acaba se o sistema ficar com o gesto. Parado antes de largar, não há balanço.)
+            .onChange(of: dragging) { _, on in
+                guard !on else { return }
+                finger.up(CACurrentMediaTime() - moved < 0.08 ? speed : 0, slide)
+                (last, speed) = (0, 0)
+            }
             #if os(macOS)
-            .background { if on { PopWheel(box: box, across: across, slide: slide) } }
+            .background { if on { PopWheel(box: box, across: across) { _ = slide($0) } } }
             #endif
     }
 }

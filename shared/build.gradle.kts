@@ -31,9 +31,11 @@ kotlin {
         if (wanted("ios")) iosArm64() else null,
         if (wanted("iossim")) iosSimulatorArm64() else null,
         if (wanted("macos")) macosArm64() else null,
-        // Os Macs com Intel: só quando pedidos pelo nome (o CI da app do Mac, ver .github/workflows/macos.yml).
+        // Os Macs com Intel: só quando pedidos pelo nome (o CI da app do Mac, ver .github/workflows/macos.yml, e o simulador da Apple TV num deles).
         @Suppress("DEPRECATION")
         if (asked("macosx64")) macosX64() else null,
+        @Suppress("DEPRECATION")
+        if (asked("tvossimx64")) tvosX64() else null,
     ).forEach { target ->
         target.binaries.framework {
             baseName = "GoatShared"

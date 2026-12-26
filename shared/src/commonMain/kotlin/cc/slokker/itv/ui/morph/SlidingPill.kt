@@ -1,7 +1,6 @@
 package cc.slokker.itv.ui.morph
 
 import cc.slokker.itv.ui.lists.Moving
-import cc.slokker.itv.ui.lists.SideIsland
 
 /** A pílula branca a passar de um botão para outro, onde quer que eles estejam. Só os sítios e os movimentos, com as horas em segundos. */
 class SlidingPill {
@@ -48,7 +47,7 @@ class SlidingPill {
 
     /** O sítio dela, já com o que afundou ([deep]: quanto afunda, parte do tamanho). */
     fun spot(now: Double, deep: Float = DEEP): Spot {
-        val sunk = SideIsland.bump(now - pressedAt) * deep
+        val sunk = Moving.bump(now - pressedAt) * deep
         val w = width.value(now)
         val h = height.value(now)
         return Spot(left.value(now) + w * sunk / 2, top.value(now) + h * sunk / 2, w * (1 - sunk), h * (1 - sunk))

@@ -2,7 +2,6 @@ package cc.slokker.itv.ui.morph
 
 import cc.slokker.itv.ui.lists.Moving
 import cc.slokker.itv.ui.lists.Moving.Companion.mix
-import cc.slokker.itv.ui.lists.SideIsland
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -89,7 +88,7 @@ class LiftList {
         if (!still) pressedAt = now
     }
 
-    fun sunk(now: Double): Float = SideIsland.bump(now - pressedAt) * 0.03f
+    fun sunk(now: Double): Float = Moving.bump(now - pressedAt) * 0.03f
 
     /** Onde está a linha [key], e onde está a pílula. */
     fun place(key: String, now: Double): Float {

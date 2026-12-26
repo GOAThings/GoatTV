@@ -45,6 +45,9 @@ final class PadPull {
     var justLeft: Bool { finger != nil || Date().timeIntervalSince(leftAt) < 0.25 }
 
     init() {
+        #if DEBUG
+        MainWatch.start()
+        #endif
         clock.tick = { [weak self] now in
             guard let self, self.way != nil, !self.held else { return false }
             guard self.flight.rests(now) else { return true }
@@ -117,6 +120,9 @@ final class PadPull {
     }
 
     private func grab(_ way: Way) {
+        #if DEBUG
+        DebugLog.add("Pull: the finger took it")
+        #endif
         (by, held, end, arrived) = (.zero, true, nil, false)
         self.way = way
         _ = clock.start()
@@ -146,6 +152,9 @@ final class PadPull {
         }
         self.landed = landed
         held = false
+        #if DEBUG
+        DebugLog.add("Pull: let go, \(drop)")
+        #endif
         if still {
             finish()
         } else {
@@ -156,11 +165,17 @@ final class PadPull {
 
     private func finish() {
         (way, held, end, arrived) = (nil, false, nil, true)
+        #if DEBUG
+        DebugLog.add("Pull: in its place")
+        #endif
         landed()
         landed = {}
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(120))
             if way == nil { arrived = false }
+            #if DEBUG
+            DebugLog.add("Pull: settled")
+            #endif
         }
     }
 
@@ -177,6 +192,33 @@ final class PadPull {
     }
     #endif
 }
+
+#if DEBUG
+/// Com "-LogShown YES": quando a thread principal ficou presa, e quanto tempo.
+enum MainWatch {
+    private static let queue = DispatchQueue(label: "main-watch", qos: .userInteractive)
+    private static let timer = DispatchSource.makeTimerSource(queue: queue)
+    nonisolated(unsafe) private static var started = false
+    nonisolated(unsafe) private static var asked = false
+
+    @MainActor static func start() {
+        guard !started, UserDefaults.standard.bool(forKey: "LogShown") else { return }
+        started = true
+        timer.schedule(deadline: .now(), repeating: 0.05)
+        timer.setEventHandler {
+            guard !asked else { return }
+            asked = true
+            let began = Date()
+            DispatchQueue.main.async {
+                let held = Int(Date().timeIntervalSince(began) * 1000)
+                if held > 150 { DebugLog.add("Pull: the main thread was held for \(held) ms") }
+                queue.async { asked = false }
+            }
+        }
+        timer.resume()
+    }
+}
+#endif
 
 /// Os sítios da imagem, a contar do canto do ecrã: na página do canal, a enchê-lo, e nos dois cantos de baixo; e de onde até onde vai a página.
 struct PadPlaces: Equatable {

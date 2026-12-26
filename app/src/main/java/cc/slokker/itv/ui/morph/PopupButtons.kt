@@ -122,7 +122,7 @@ internal fun PopupButtons(buttons: List<PopupButton>, choice: PopupChoice, modif
         {
             buttons.forEachIndexed { i, button ->
                 Box(
-                    Modifier.clickable(null, null) { choice.pick(i) }.focusProperties { canFocus = false }.semantics {
+                    Modifier.focusProperties { canFocus = false }.clickable(null, null) { choice.pick(i) }.semantics {
                         role = Role.Button
                         contentDescription = button.label
                     }.pointerInput(i) {

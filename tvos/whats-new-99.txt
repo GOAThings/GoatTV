@@ -1,0 +1,9 @@
+Mac
+• The small black notice at the top is calmer: it keeps its size while a channel opens, and it no longer closes and opens again while GoatTV tries another source.
+• "Back on" is only said when the channel had really stopped.
+• Long menus can be scrolled without opening the row under the pointer.
+• Settings, recordings and lists have the same repairs as on the other devices.
+
+It needs macOS 14 or newer, with an Apple chip or Intel.
+
+Please look at: changing channels, full screen, the small player, and how it behaves after the Mac was asleep.

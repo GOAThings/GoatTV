@@ -93,6 +93,7 @@ ui/mobile/MobileGuide.kt
 ui/mobile/MobileHome.kt
 ui/mobile/MobileLists.kt
 ui/mobile/MobileIsland.kt
+ui/mobile/MobileMini.kt
 ui/mobile/MobileOnboarding.kt
 ui/mobile/MobilePlayback.kt
 ui/mobile/MobilePlayerControls.kt

@@ -13,6 +13,8 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 /**
  * Trata a tecla Voltar antes do Compose. Sem isto, a primeira pressão só tira o foco do
@@ -28,18 +30,25 @@ fun Modifier.onBackKey(onBack: () -> Boolean): Modifier = onPreviewKeyEvent { e 
 /**
  * Numa subpágina, ← faz de Voltar quando não há para onde ir à esquerda dentro dela. O que trata ← por si
  * (teclado do PIN, campos de texto, escolhas lado a lado) fica com a tecla; o foco nunca sai da página por ←.
- * Manter a tecla carregada não recua várias páginas.
+ * Manter a tecla carregada não recua várias páginas. [mirrored]: nas línguas da direita para a esquerda, → também (o tema "ao lado da imagem" está virado).
  */
 @Composable
-fun Modifier.leftGoesBack(enabled: Boolean, onBack: () -> Unit): Modifier {
+fun Modifier.leftGoesBack(enabled: Boolean, mirrored: Boolean = false, onBack: () -> Unit): Modifier {
     if (!enabled) return this
     val focusManager = LocalFocusManager.current
+    val right = mirrored && LocalLayoutDirection.current == LayoutDirection.Rtl
+    fun mine(direction: FocusDirection) = direction == FocusDirection.Left || right && direction == FocusDirection.Right
     return this
-        .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Left) cancelFocusChange() } }
+        .focusProperties { onExit = { if (mine(requestedFocusDirection)) cancelFocusChange() } }
         .focusGroup()
         .onKeyEvent { e ->
-            if (e.key.nativeKeyCode != AndroidKeyEvent.KEYCODE_DPAD_LEFT || e.type != KeyEventType.KeyDown) return@onKeyEvent false
-            if (!focusManager.moveFocus(FocusDirection.Left) && e.repeats == 0) onBack()
+            val to = when (e.key.nativeKeyCode) {
+                AndroidKeyEvent.KEYCODE_DPAD_LEFT -> FocusDirection.Left
+                AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> FocusDirection.Right
+                else -> return@onKeyEvent false
+            }
+            if (!mine(to) || e.type != KeyEventType.KeyDown) return@onKeyEvent false
+            if (!focusManager.moveFocus(to) && e.repeats == 0) onBack()
             true
         }
 }

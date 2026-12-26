@@ -18,7 +18,7 @@ struct SearchStrip: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            // (Só isto: por fora de tudo, punha à vista de um leitor de ecrã o botão escondido do ⌘K.)
+            // (Só o campo: o botão do ⌘K já está escondido por si.)
             field.accessibilityHidden(hidden)
             Spacer(minLength: 40)
         }

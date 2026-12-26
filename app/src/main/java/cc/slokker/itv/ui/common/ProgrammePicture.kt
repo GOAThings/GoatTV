@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.ScaleFactor
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import cc.slokker.itv.data.EpgInfoRules
 import coil3.compose.AsyncImage
@@ -29,8 +30,10 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun ProgrammePicture(url: String, film: Boolean, modifier: Modifier = Modifier, align: Alignment = Alignment.Center, onError: () -> Unit = {}) {
-    // A forma só se sabe quando chega: até lá não se mostra nada.
-    var ratio by remember(url, film) { mutableStateOf<Float?>(null) }
+    // A forma só se sabe quando chega: até lá não se mostra nada. (O tamanho é da imagem, seja filme ou não: a mesma imagem noutro programa não se vai
+    // buscar outra vez, e à espera disso o cartão ficava vazio.)
+    var size by remember(url) { mutableStateOf<IntSize?>(null) }
+    val ratio = size?.let { EpgInfoRules.pictureRatio(it.width, it.height, film) }
     Box(modifier.clipToBounds()) {
         if ((ratio ?: 1f) < 1f) {
             AsyncImage(
@@ -43,7 +46,7 @@ fun ProgrammePicture(url: String, film: Boolean, modifier: Modifier = Modifier, 
         }
         AsyncImage(
             url, contentDescription = null, contentScale = remember(film) { TrueShape(film) }, alignment = align,
-            onSuccess = { ratio = EpgInfoRules.pictureRatio(it.result.image.width, it.result.image.height, film) },
+            onSuccess = { size = IntSize(it.result.image.width, it.result.image.height) },
             onError = { onError() },
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (ratio == null) 0f else 1f },
         )

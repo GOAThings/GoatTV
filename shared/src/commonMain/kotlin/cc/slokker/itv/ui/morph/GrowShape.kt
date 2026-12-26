@@ -3,7 +3,6 @@ package cc.slokker.itv.ui.morph
 import cc.slokker.itv.ui.lists.Moving
 import cc.slokker.itv.ui.lists.Moving.Companion.mix
 import cc.slokker.itv.ui.lists.Moving.Companion.ramp
-import cc.slokker.itv.ui.lists.SideIsland
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.min
@@ -411,7 +410,7 @@ class GrowShape(private val look: Look) {
 
     // ---- A pílula ----
 
-    private fun sunk(now: Double) = SideIsland.bump(now - pressedAt) * PRESS
+    private fun sunk(now: Double) = Moving.bump(now - pressedAt) * PRESS
 
     private fun pillHome(now: Double) = mix(middle, rowTop(at.value(now), now), climb.value(now))
 

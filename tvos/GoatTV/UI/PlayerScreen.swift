@@ -17,6 +17,8 @@ struct PlayerScreen: View {
         case channelPin
         case search
         case recordings
+        /// Escolher um segundo canal, no tema "ao lado da imagem" (nos outros é uma página do "Mais").
+        case second
         /// O canal de reserva do canal a ver (ver BackupChannelPanel).
         case backup
         /// Os números do canal, no canto da imagem (ver ChannelNumbers).
@@ -28,7 +30,7 @@ struct PlayerScreen: View {
 
     enum Focus: Hashable {
         case surface
-        /// Uma das listas de canais novas (as teclas são todas dela).
+        /// A lista ao lado da imagem (as teclas são todas dela).
         case list
         case channel(Int)
         case group(String)
@@ -48,7 +50,6 @@ struct PlayerScreen: View {
         case programme(Int64)
     }
 
-    @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.layoutDirection) private var direction
     /// O tema dos painéis (ver Prefs.PanelLook).
     @Environment(\.panelLook) private var look
@@ -69,7 +70,7 @@ struct PlayerScreen: View {
     @State private var noPause: String?
     @State private var zapCard = false
     @State private var zapToken = 0
-    /// Uma das listas de canais novas (Definições → Aspeto → Lista de canais); nil com a clássica. Prepara-se assim que o primeiro canal dá.
+    /// A lista do tema "ao lado da imagem"; nil com a clássica. Prepara-se assim que o primeiro canal dá.
     @State private var newList: ListController?
     @State private var newListReady = false
     /// Com uma delas, o canal para onde se muda diz-se na ilha: de quem ela fala, e a mudança em que isso se decidiu.
@@ -371,7 +372,7 @@ struct PlayerScreen: View {
                 .zIndex(0.85)
 
             // Tema Sombra: sem painel, as listas e as Definições ficam à esquerda por cima de uma sombra.
-            if shadowTheme, listOpen && newList == nil || isSettings {
+            if shadowTheme, listOpen && newList == nil || isSettings && !beside {
                 Theme.panelShadow
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
@@ -385,7 +386,8 @@ struct PlayerScreen: View {
                 }
             }
 
-            if let list = newList, newListReady || listOpen { newListView(list) }
+            // (Aberta antes de haver canal, fica até acabar de se fechar: é ela que leva a imagem de volta ao sítio.)
+            if let list = newList, newListReady || listOpen || besidePages || list.shown { newListView(list) }
 
             if listOpen && newList == nil {
                 HStack(alignment: .top, spacing: 20) {
@@ -410,7 +412,9 @@ struct PlayerScreen: View {
                 .transition(.move(edge: .leading).combined(with: .opacity))
             }
 
-            if panel == .search {
+            if panel == .search, beside {
+                BesidePlain { SearchPanel(bare: $0, onPick: pickSearch).onExitCommand(perform: closePanel) }.transition(.opacity)
+            } else if panel == .search {
                 HStack {
                     SearchPanel(onPick: pickSearch)
                         .onExitCommand(perform: closePanel)
@@ -427,14 +431,21 @@ struct PlayerScreen: View {
                 SourcesNotice(channel: channel, onTry: { model.tryBackup($0) }, onAddPlaylist: { panel = .settings(.newPlaylistType) }, onClose: { if panel == .backup { closePanel() } })
             }
 
-            if panel == .recordings {
+            if panel == .second {
+                BesideSecond(onPick: { content, channel, group in
+                    closePanel()
+                    model.openExtra(content, channel, groupId: group)
+                    // O canal novo fica com o foco (e o som).
+                    focusTile = model.extras.count
+                }, onClose: closePanel).transition(.opacity)
+            }
+
+            if panel == .recordings, beside {
+                BesideRecordings(onPlay: playRecording, onClose: closePanel).transition(.opacity)
+            } else if panel == .recordings {
                 HStack {
-                    RecordingsPanel(onPlay: { info in
-                        closePanel()
-                        model.playRecording(info)
-                        showCatchupBar()
-                    })
-                    .onExitCommand(perform: closePanel)
+                    RecordingsPanel(onPlay: playRecording)
+                        .onExitCommand(perform: closePanel)
                     Spacer(minLength: 0)
                 }
                 .padding(.leading, 40)
@@ -459,16 +470,16 @@ struct PlayerScreen: View {
             }
 
             if case .settings(let page) = panel {
-                // À esquerda, como as listas, em todos os temas.
+                // À esquerda, como as listas, em todos os temas; ao lado da imagem, sem painel. (São sempre as mesmas: mudar de tema nelas não as fecha.)
                 HStack {
-                    SettingsPanel(start: page, onClose: closePanel)
+                    SettingsPanel(start: page, aside: beside, onClose: closePanel)
                         .id(page)
                     Spacer(minLength: 0)
                 }
-                .padding(.leading, 40)
-                .padding(.vertical, 40)
+                .padding(.leading, beside ? 0 : 40)
+                .padding(.vertical, beside ? 0 : 40)
                 .ignoresSafeArea()
-                .transition(.move(edge: .leading).combined(with: .opacity))
+                .transition(beside ? AnyTransition.opacity : AnyTransition.move(edge: .leading).combined(with: .opacity))
             }
         }
         .animation(.easeOut(duration: 0.18), value: panel)
@@ -655,12 +666,13 @@ struct PlayerScreen: View {
             zapSeen = count
             guard panel == .none, !hud, model.prefs.infoSeconds > 0 else { return zapSaid = nil }
             zapToken += 1
-            // Com uma das listas novas, di-lo a ilha.
-            if newList != nil { zapSaid = model.current?.key } else { zapCard = true }
+            // No tema "ao lado da imagem", di-lo a ilha.
+            zapSaid = newList == nil ? nil : model.current?.key
+            if newList == nil { zapCard = true }
         }
         .onChange(of: listStyle, initial: true) { _, style in makeList(style) }
         // A lista prepara-se assim que o primeiro canal dá: na tecla só se mexe.
-        .task(id: newList?.style) {
+        .task(id: newList != nil) {
             newListReady = false
             guard newList != nil else { return }
             while !Task.isCancelled, model.player.state != .playing { try? await Task.sleep(for: .milliseconds(200)) }
@@ -1059,7 +1071,7 @@ struct PlayerScreen: View {
 
     /// Os popups que saem dos botões, por cima do ecrã todo.
     private func popsLayer(_ channel: Channel, _ places: [HudButton?: CGRect], _ screen: CGSize) -> some View {
-        PlayerPopsLayer(pops: pops, channel: channel, rows: HudRules.more(hudState(channel)), look: hudLook(channel), places: places, screen: screen,
+        PlayerPopsLayer(pops: pops, channel: channel, rows: HudRules.more(hudState(channel)), look: hudLook(channel), beside: beside, places: places, screen: screen,
                         act: { runHud($0, channel) }, refocus: { if hud { refocus(.hud(pops.from)) } },
                         extra: { model.extras.isEmpty ? nil : focusTile > 0 ? focusTile - 1 : model.extras.count - 1 }) { slot in
             // O canal novo fica com o foco (e o som); mudar um deixa o foco nele.
@@ -1136,6 +1148,7 @@ struct PlayerScreen: View {
         case .closeChannel: closeFocusedExtra()
         // O primeiro canal extra, mais um, ou mudar o canal com foco (com o foco no principal, o último aberto).
         // (No "Mais" estes são páginas dele: ver PlayerPops.)
+        case .secondChannel where beside: openPanel(.second)
         case .secondChannel, .addChannel: pops.ask(.add)
         case .changeChannel: pops.ask(.change)
         case .search: openPanel(.search)
@@ -1162,14 +1175,17 @@ struct PlayerScreen: View {
         menus.open(icon: "moon.fill", page: { [model] _ in PopPages.sleep(model) })
     }
 
-    // MARK: As listas de canais novas
+    // MARK: O tema "ao lado da imagem"
 
     /// A lista escolhida; com vários canais ao mesmo tempo abre a clássica.
     private var listStyle: String { tileCount > 1 ? Prefs.ListStyle.classic : model.prefs.listStyle }
     /// Os canais ou os grupos abertos.
     private var listOpen: Bool { panel == .channels || panel == .groups }
-    /// A imagem do canal está encolhida ao lado da lista.
-    private var besideOpen: Bool { newList?.style == Prefs.ListStyle.beside && (listOpen || newList?.shown == true) }
+    private var beside: Bool { listStyle == Prefs.ListStyle.beside }
+    /// As páginas dele que não são a lista: a imagem do canal fica ao lado também para elas.
+    private var besidePages: Bool { beside && (isSettings || [.recordings, .search, .second].contains(panel)) }
+    /// A imagem do canal está encolhida ao lado.
+    private var besideOpen: Bool { newList.map { listOpen || besidePages || $0.shown } ?? false }
     private var zapInIsland: Bool {
         guard newList != nil else { return false }
         // Acabou de mudar, e o ecrã ainda não deu por isso (ver o onChange de zapCount): já conta, senão a ilha começava por dizer outra coisa.
@@ -1181,15 +1197,13 @@ struct PlayerScreen: View {
         newList?.stop()
         Self.shrink(model.player.view, to: nil)
         let island = model.island
-        island.lend(false)
         guard style != Prefs.ListStyle.classic else {
             newList = nil
             island.tileOf = nil
             return
         }
-        let list = ListController(style: style), video = model.player.view
+        let list = ListController(), video = model.player.view
         list.onPicture = { [weak video] rect in if let video { Self.shrink(video, to: rect) } }
-        list.onFly = { island.receive($0) }
         island.tileOf = { [weak list] channel in list?.tile(channel) }
         newList = list
     }
@@ -1203,8 +1217,9 @@ struct PlayerScreen: View {
 
     private func newListView(_ list: ListController) -> some View {
         let level: ListDriver.Level? = panel == .channels ? .channels : panel == .groups ? (playlistMenu ? .playlists : .groups) : nil
-        return NewChannelList(controller: list, level: level, group: model.openGroup(listOpen ? browseGroup : model.groupId), guide: panel == .channels && showGuide ? guideChannel : nil, now: now,
-                              focus: $focus, buttons: listButtons, run: { runList($0, list) }, back: listBack, touch: touch, onPlay: { channel in
+        let shortcuts = listShortcuts
+        return NewChannelList(controller: list, level: level, aside: besidePages, group: model.openGroup(listOpen ? browseGroup : model.groupId), guide: panel == .channels && showGuide ? guideChannel : nil,
+                              now: now, focus: $focus, shortcuts: shortcuts.all, own: shortcuts.own, run: { runList($0, list) }, back: listBack, touch: touch, onPlay: { channel in
             model.play(channel, from: browseGroup)
             closePanel()
         }, onCatchup: { channel, entry in
@@ -1212,20 +1227,19 @@ struct PlayerScreen: View {
             model.playCatchup(channel, entry)
             showCatchupBar()
         }, onGuideBack: closeChannelGuide)
-            // A lista na ilha está no lugar dos avisos: eles esperam que ela feche.
-            .onChange(of: level != nil) { _, open in if list.style == Prefs.ListStyle.top { model.island.lend(open) } }
     }
 
-    /// Os botões da coluna dos grupos da lista clássica: as listas, as gravações, os desportos e as Definições; e os laterais escolhidos nelas.
-    private var listButtons: [[ListRow]] {
+    /// Os atalhos à esquerda dos grupos: os botões da coluna da lista clássica (as listas, as gravações, os desportos e as Definições) e, a partir de [own], os
+    /// escolhidos nelas.
+    private var listShortcuts: (all: [ListShortcut], own: Int) {
         let s = model.strings
-        var main: [ListRow] = []
-        if model.playlists.count > 1, !model.proMode { main.append(ListRow(id: "swap", name: s.r("playlists"), icon: "arrow.left.arrow.right")) }
-        main.append(ListRow(id: "recordings", name: s.r("recordings"), icon: "record.circle"))
-        if SportsEngine.enabled { main.append(ListRow(id: "sports", name: s.r("sports_hub"), icon: "sportscourt")) }
-        main.append(ListRow(id: "gear", name: s.r("settings"), icon: "gearshape.fill"))
-        let side = model.sideButtons.map { ListRow(id: "side:" + $0, name: sideLabel($0), icon: SideActions.symbol($0)) }
-        return side.isEmpty ? [main] : [main, side]
+        var all: [ListShortcut] = []
+        if model.playlists.count > 1, !model.proMode { all.append(ListShortcut(id: "swap", name: s.r("playlists"), icon: "arrow.left.arrow.right", about: s.r("beside_about_change"))) }
+        all.append(ListShortcut(id: "recordings", name: s.r("recordings"), icon: "record.circle", about: s.r("beside_about_recordings")))
+        if SportsEngine.enabled { all.append(ListShortcut(id: "sports", name: s.r("sports_hub"), icon: "sportscourt")) }
+        all.append(ListShortcut(id: "gear", name: s.r("settings"), icon: "gearshape.fill", about: s.r("beside_about_settings")))
+        let own = all.count, about = s.r("beside_about_own", "\(AppModel.sideButtonsMax)")
+        return (all + model.sideButtons.map { ListShortcut(id: "side:" + $0, name: sideLabel($0), icon: SideActions.symbol($0), about: about) }, own)
     }
 
     private func listBack() {
@@ -1247,14 +1261,11 @@ struct PlayerScreen: View {
             guideChannel = channel
             showGuide = true
         case .play(let channel):
-            // O canal escolhido voa para a ilha dos avisos, se ela o puder receber; senão a lista fecha-se.
-            let flies = list.driver.flies && !still && channel.uid != model.current?.uid && !model.hasPadlock(channel) && model.prefs.infoSeconds > 0
-            if list.style == Prefs.ListStyle.top { model.island.lend(false) }
-            list.leave(with: channel, fly: flies && model.island.expect())
+            list.choose()
             model.play(channel, from: browseGroup)
             closePanel()
         case .pick(let row): pickRow(row)
-        case .button(let row): runListButton(row.id)
+        case .shortcut(let it): runShortcut(it.id)
         }
     }
 
@@ -1273,7 +1284,7 @@ struct PlayerScreen: View {
         }
     }
 
-    private func runListButton(_ id: String) {
+    private func runShortcut(_ id: String) {
         switch id {
         case "swap": playlistMenu = true
         case "recordings": panel = .recordings
@@ -1283,6 +1294,12 @@ struct PlayerScreen: View {
         case "gear": panel = .settings(.root)
         default: runSideButton(String(id.dropFirst("side:".count)))
         }
+    }
+
+    private func playRecording(_ info: RecordingInfo) {
+        closePanel()
+        model.playRecording(info)
+        showCatchupBar()
     }
 
     // MARK: Painéis
@@ -1512,16 +1529,15 @@ struct PlayerScreen: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 0) {
                     if channels.isEmpty, !model.switching {
-                        Text(browseGroup == SpecialCategory.favorites
-                             ? model.strings.t("No favourites yet.\nHold OK on a channel to add it.", "Ainda não tens favoritos.\nMantém OK num canal para o juntar.")
-                             : model.strings.noChannels)
+                        Text(model.strings.nothing(in: browseGroup))
                             .font(Fonts.rowSubtitle)
                             .foregroundStyle(Theme.textDim)
                             .multilineTextAlignment(.leading)
                             .padding(30)
                     }
                     LongList(items: channels, centre: focused ?? lastRows.channel ?? start(),
-                             height: ChannelRow.height(model.prefs) + (plates ? FillRowStyle.edge : RowButtonStyle.edge) * 2, spacing: 6) { channel in
+                             height: ChannelRow.height(model.prefs) + (plates ? FillRowStyle.edge : RowButtonStyle.edge) * 2, spacing: 6,
+                             onStop: { stopped(.channel($0.uid)) }) { channel in
                         ChannelListRow(channel: channel, now: now, guideVersion: guideVersion, playing: channel.uid == playing?.uid,
                                        plates: plates, outline: outline) {
                             menus.tap {
@@ -1683,7 +1699,7 @@ struct PlayerScreen: View {
         switch action {
         case SideActions.audioLevel: return name + ": " + SideActions.valueName(action, model.prefs.audioLevel, s)
         case SideActions.deinterlace: return name + ": " + SideActions.valueName(action, model.prefs.deinterlace, s)
-        case SideActions.nextTheme: return name + ": " + SideActions.valueName(action, model.prefs.panelStyle, s)
+        case SideActions.nextTheme: return name + ": " + SideActions.themeName(model.prefs.theme, s)
         case SideActions.hlsQuality:
             guard let q = model.player.hlsQuality, q.options.count > 1 else { return name }
             let chosen = q.selected < 0 ? s.r("auto") : (q.options.first { $0.index == q.selected }?.label ?? s.r("auto"))
@@ -1700,7 +1716,7 @@ struct PlayerScreen: View {
         func cycle(_ key: String, _ order: [String], _ current: String) {
             let next = SideActions.next(order, after: current)
             model.setPref(key, .string(next))
-            let mark: NoticeMark = action == SideActions.audioLevel ? .sound : action == SideActions.nextTheme ? .theme : .picture
+            let mark: NoticeMark = action == SideActions.audioLevel ? .sound : .picture
             model.notify(.value(s.r(key), SideActions.valueName(action, next, s), mark))
         }
         switch action {
@@ -1715,7 +1731,10 @@ struct PlayerScreen: View {
             model.notify(.value(s.r("aspect"), SideActions.valueName(action, next, s), .aspect))
         case SideActions.audioLevel: cycle("audio_level", SideActions.audioLevels, model.prefs.audioLevel)
         case SideActions.deinterlace: cycle("deinterlace", SideActions.deinterlaces, model.prefs.deinterlace)
-        case SideActions.nextTheme: cycle("panel_style", SideActions.themes, model.prefs.panelStyle)
+        case SideActions.nextTheme:
+            let next = SideActions.next(SideActions.themes, after: model.prefs.theme)
+            for (key, value) in Prefs.Themes.saves(next) { model.setPref(key, .string(value)) }
+            model.notify(.value(s.r("panel_style"), SideActions.themeName(next, s), .theme))
         case SideActions.lockAgain: model.lockAgain()
         // Automático → cada qualidade do stream a dar → Automático; com uma só, diz que não há por onde escolher.
         case SideActions.hlsQuality:
@@ -1896,6 +1915,17 @@ struct PlayerScreen: View {
         }
     }
 
+    /// A lista andou sozinha, com um deslizar depressa no comando, e o foco perdeu-se pelo caminho, ou ficou numa linha que já não se vê: passa para [target], que
+    /// está à vista.
+    private func stopped(_ target: Focus) {
+        switch (focus, target) {
+        case (nil, _), (.group, .group), (.channel, .channel): break
+        default: return
+        }
+        guard !pops.open, !menus.menu.open, !playlistMenu, !showGuide else { return }
+        refocus(target)
+    }
+
     private var groupList: some View {
         let groups = model.groups
         let focused = { () -> Int? in
@@ -1904,7 +1934,8 @@ struct PlayerScreen: View {
         }()
         return ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
-                LongList(items: groups, centre: focused ?? lastRows.group ?? groups.firstIndex { $0.id == browseGroup } ?? 0, height: Fonts.rowTitleHeight + FillRowStyle.edge * 2, spacing: 6) { group in
+                LongList(items: groups, centre: focused ?? lastRows.group ?? groups.firstIndex { $0.id == browseGroup } ?? 0, height: Fonts.rowTitleHeight + FillRowStyle.edge * 2, spacing: 6,
+                         onStop: { stopped(.group($0.id)) }) { group in
                     GroupRow(name: group.name, count: model.channels(in: group.id).count,
                              lock: model.isGroupLockable(group.id) ? (model.isGroupLocked(group.id) ? "🔒" : "🔓") : nil,
                              open: group.id == browseGroup) {

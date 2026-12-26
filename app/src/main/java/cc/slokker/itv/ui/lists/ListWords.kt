@@ -60,8 +60,6 @@ internal data class ChannelInfo(
     val live: Boolean,
     /** Modo TV Pro: a melhor qualidade que ele tem ("FHD"). */
     val quality: String?,
-    /** Quanto falta, só o tempo ("67 min"). */
-    val minutes: String? = null,
 )
 
 /**
@@ -228,70 +226,12 @@ internal fun DrawScope.programmeBar(from: Offset, w: Float, h: Float, done: Floa
     drawRoundRect(Brush.horizontalGradient(colors, from.x, from.x + w), Offset(if (rtl) from.x + w - long else from.x, from.y), Size(long, h), round, alpha = alpha)
 }
 
-/**
- * As palavras de um canal na gota da ilha ao lado: em cima o nome dele; por baixo o que está a dar; e a barra com o que falta. Medem-se fora da
- * thread do ecrã, para os canais à volta do escolhido, e depois só se pintam.
- */
-internal class ChannelWords(type: ListType, private val info: ChannelInfo, most: Float) : ListText() {
-    private val u = type.unit
-    private val k = type.scale
-    private val title = TitleLine(type, info, 26f, 700, 31f, -0.7f, most)
-    private val programme = info.programme?.let { type.line(it, type.style(18f, 500, 23f, -0.15f), most) }
-    private val left = info.left?.let { type.line(it, type.style(15.5f, 500, 19f).tabular) }
-    override val width = maxOf(title.width, (programme?.size?.width ?: 0) / u, left?.let { BAR + 13 * k + it.size.width / u } ?: 0f)
-
-    /** Só o nome: a largura dele e a altura da linha. */
-    val nameWidth = title.width
-    val line1 = title.height
-    private val line2 = programme?.let { it.size.height / u + 1 } ?: 0f
-    private val line3 = left?.let { it.size.height / u + 9 * k } ?: 0f
-    override val height = line1 + line2 + line3
-
-    @Volatile private var picture: ImageBitmap? = null
-    override fun bake(with: WordPaint) {
-        if (picture == null) picture = picture(with, width, height) { letters(0f, 0f, 1f, with.accent, with.icons) }
-    }
-
-    /** Pinta-as com o canto em [x], [y] (píxeis), a começar do lado de onde se lê. */
-    fun DrawScope.paint(x: Float, y: Float, alpha: Float, accent: Accent, icons: WordIcons) {
-        if (alpha < 0.01f) return
-        picture?.let { paste(it, x, y, u, alpha) } ?: letters(x, y, alpha, accent, icons)
-    }
-
-    private fun DrawScope.letters(x: Float, y: Float, alpha: Float, accent: Accent, icons: WordIcons) {
-        val rtl = layoutDirection == LayoutDirection.Rtl
-        val all = width * u
-        fun put(at: Float, w: Float) = if (rtl) x + all - at - w else x + at
-        title.run { paint(x, y, all, alpha, icons) }
-        programme?.let { drawText(it, Said, Offset(put(0f, it.size.width.toFloat()), y + (line1 + 1) * u), alpha) }
-        left?.let {
-            val top = y + (line1 + line2 + 9 * k) * u
-            val w = all - it.size.width - 13 * k * u
-            val h = 4 * u
-            programmeBar(Offset(put(0f, w), top + it.size.height / 2f - h / 2), w, h, info.done, accent, alpha)
-            drawText(it, Quiet, Offset(put(all - it.size.width, it.size.width.toFloat()), top), alpha)
-        }
-    }
-
-    companion object {
-        /** A barra tem pelo menos isto. */
-        private const val BAR = 150f
-        val Said = Color.White.copy(alpha = 0.80f)
-        private val Quiet = Color.White.copy(alpha = 0.62f)
-    }
-}
-
-/** Uma linha de palavras em vez de um canal: um grupo, uma lista de canais, uma opção dela ou um botão. */
+/** Uma linha de palavras em vez de um canal: um grupo, uma lista de canais ou uma opção dela. */
 internal class WordRow(
     val id: String,
     val name: String,
-    /** À direita: quantos canais tem, ou de que tipo é. */
-    val end: () -> String?,
-    /** O mesmo por extenso, para as listas em que fica por baixo do nome ("21 canais"). */
-    val more: () -> String? = end,
-    val icon: Painter? = null,
-    /** É um dos botões ao pé dos grupos (ver [ListFace.buttonsInRows]). */
-    val button: Boolean = false,
+    /** Por baixo do nome: quantos canais tem ("21 canais"), ou de que tipo é. */
+    val more: () -> String? = { null },
     val lock: Lock = Lock.NONE,
     /** É a que está a uso. */
     val check: Boolean = false,
@@ -299,34 +239,6 @@ internal class WordRow(
     val onPick: () -> Unit,
 ) {
     enum class Lock { NONE, CLOSED, OPEN }
-}
-
-/** Uma [WordRow] já medida, para caber em [room] (medidas do desenho). */
-internal class RowWords(type: ListType, val row: WordRow, room: Float) : ListText() {
-    private val u = type.unit
-    private val end = row.end()?.let { type.line(it, type.style(15.5f, 500, 20f).tabular) }
-
-    /** O que o fim da linha ocupa (os sinais ficam antes disso). */
-    val taken = end?.let { it.size.width / u + 12 } ?: 0f
-    private val name = type.line(row.name, type.style(22f, 600, 28f, -0.45f), room - taken - 2 - (if (row.lock != WordRow.Lock.NONE) 26 else 0) - (if (row.check) 28 else 0))
-    override val width = room
-    override val height = name.size.height / u
-
-    @Volatile private var picture: ImageBitmap? = null
-    override fun bake(with: WordPaint) {
-        if (picture == null) picture = picture(with, width, height) { letters(0f, 0f, 1f) }
-    }
-
-    fun DrawScope.paint(x: Float, y: Float, alpha: Float) {
-        picture?.let { paste(it, x, y, u, alpha) } ?: letters(x, y, alpha)
-    }
-
-    private fun DrawScope.letters(x: Float, y: Float, alpha: Float) {
-        val rtl = layoutDirection == LayoutDirection.Rtl
-        val all = width * u
-        drawText(name, Color.White, Offset(if (rtl) x + all - name.size.width else x, y), alpha)
-        end?.let { drawText(it, Color.White, Offset(if (rtl) x else x + all - it.size.width, y + (name.size.height - it.size.height) / 2f), alpha * 0.7f) }
-    }
 }
 
 /** Um símbolo branco com [side] píxeis de lado, com o canto em [x], [y]. */

@@ -17,10 +17,25 @@ struct TouchIsland: View {
 
     /// Logo por baixo da barra do sistema. O texto fica do tamanho do dos menus de cada aparelho.
     private static func fit(width: CGFloat, height: CGFloat, top: CGFloat) -> IslandFit {
-        let narrow = width < 600, size: CGFloat = Desktop.on ? 0.52 : (narrow ? 0.46 : 0.5)
+        let narrow = width < 600, size: CGFloat = Desktop.on ? 0.52 : (narrow ? 0.46 : 0.5), below = (Desktop.on ? 0 : top) + 8
+        // Num iPhone com a ilha verdadeira, ao alto, a nossa sai dela, com as medidas das do sistema.
+        if let camera = camera(width: width, height: height, top: top) {
+            return IslandFit(size: size, top: camera.minY, side: 11, line: width - 2 * 52, card: width - 22, button: 40, screen: width, tall: height, touch: true, camera: camera, below: below)
+        }
         // Num iPhone ao alto, uma linha deixa ver os botões nas pontas do vídeo.
-        return IslandFit(size: size, top: (Desktop.on ? 0 : top) + 8, side: 12, line: narrow ? width - 2 * 52 : 1120 * size, card: min(840 * size, width - 24),
+        return IslandFit(size: size, top: below, side: 12, line: narrow ? width - 2 * 52 : 1120 * size, card: min(840 * size, width - 24),
                          button: Desktop.touch(34), screen: width - (narrow ? 2 * 40 : 0), tall: height, touch: true)
+    }
+
+    /// Onde está a ilha verdadeira. (O sistema não o diz a uma app: conhece-se pela altura da barra das horas, que nesses iPhones é de 59 para cima, e começa
+    /// 48 antes do fim dela. Com o ecrã em "zoom" as contas são outras, e fica tudo como nos que não a têm. Deitado, ela está de lado.)
+    private static func camera(width: CGFloat, height: CGFloat, top: CGFloat) -> CGRect? {
+        #if os(iOS)
+        guard UIDevice.current.userInterfaceIdiom == .phone, width < 500, width < height, (59...70).contains(top) else { return nil }
+        return CGRect(x: (width - 126) / 2, y: top - 48, width: 126, height: 37)
+        #else
+        return nil
+        #endif
     }
 }
 

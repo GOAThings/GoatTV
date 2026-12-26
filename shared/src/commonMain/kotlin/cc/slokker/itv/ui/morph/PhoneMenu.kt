@@ -6,8 +6,8 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * O menu do telemóvel: uma barra de vidro a flutuar por cima da página, com o leitor pequeno por cima dela. A ler a página para baixo encolhe para um botão
- * redondo, e o leitor desce para o lado dele; para cima volta. O separador em que se está tem uma cápsula mais clara, que escorrega para outro; com o dedo
+ * O menu do telemóvel: uma barra de vidro a flutuar por cima da página, e os cantos onde fica o canal em pequeno ([MiniWindow]). A ler a página para baixo
+ * encolhe para um botão redondo, e quem está por cima dele desce; para cima volta. O separador em que se está tem uma cápsula mais clara, que escorrega para outro; com o dedo
  * parado nela cresce, vira uma lente e vai com ele.
  *
  * Aqui estão só os sítios, os movimentos e o que o dedo quer dizer, iguais nos dois telemóveis: nas medidas de quem desenha (pt, dp), a contar do canto da
@@ -209,15 +209,15 @@ class PhoneMenu(private val count: Int = 5) {
         return turned(SIDE - more, bottom - height, mix(full, BUTTON, k) + 2 * more, height)
     }
 
-    /** O leitor pequeno: por cima da barra, ou ao lado do botão. */
-    fun player(now: Double): Spot {
+    /**
+     * Onde fica uma janela com [width] por [height] num dos cantos da página: em cima, a [head] do cimo dela; em baixo, por cima da barra ou, encolhida, por
+     * cima do botão ou ao lado dele.
+     */
+    fun corner(left: Boolean, top: Boolean, width: Float, height: Float, head: Float, now: Double): Spot {
         val k = shrunk(now)
-        val aside = SIDE + BUTTON + BESIDE
-        val height = mix(PLAYER, BUTTON, k)
-        return turned(mix(SIDE, aside, k), mix(bottom - HEIGHT - GAP - PLAYER, bottom - BUTTON, k), mix(full, width - SIDE - aside, k), height)
+        val over = if (left != rtl) mix(HEIGHT, BUTTON, k) + GAP else mix(HEIGHT + GAP, 0f, k)
+        return Spot(if (left) SIDE else this.width - SIDE - width, if (top) head else bottom - over - height, width, height)
     }
-
-    fun playerRound(now: Double): Float = mix(PLAYER_ROUND, BUTTON / 2, shrunk(now))
 
     /** O lugar do separador [i]; encolhida, todos vão para o meio do botão. */
     fun tab(i: Int, now: Double): Spot {
@@ -258,17 +258,18 @@ class PhoneMenu(private val count: Int = 5) {
         /** O fim dela, acima do fim do ecrã. */
         const val BOTTOM = 20f
 
-        /** Encolhida; e o que fica entre o botão e o leitor pequeno. */
+        /** Encolhida; e o que fica entre ela e o canal em pequeno. */
         const val BUTTON = 54f
-        const val BESIDE = 8f
-
-        /** O leitor pequeno: a altura, os cantos, e o que fica entre ele e a barra. */
-        const val PLAYER = 60f
-        const val PLAYER_ROUND = 24f
         const val GAP = 10f
 
-        /** O que a página tem de deixar livre no fim: a barra, e o leitor pequeno quando há um. (O mesmo, encolhida ou não: senão a página saltava.) */
-        fun room(player: Boolean): Float = BOTTOM + HEIGHT + GAP + if (player) PLAYER + GAP else 0f
+        /** Os cantos de cima: por baixo do que as páginas têm no cimo (o título, os botões, a procura, as horas do guia). */
+        const val HEAD = 104f
+
+        /**
+         * O que a página tem de deixar livre no fim: a barra, e o canal em pequeno, com [window] de altura, quando está num canto de baixo (0: não está). (O
+         * mesmo, encolhida ou não: senão a página saltava.)
+         */
+        fun room(window: Float): Float = BOTTOM + HEIGHT + GAP + if (window > 0f) window + GAP else 0f
 
         /** Quanto a lente cresce para cada lado, e para cima e para baixo (como a do iPhone); e a barra, em cada ponta, com ela. */
         const val LENS_SIDE = 10f

@@ -299,7 +299,7 @@ private fun Pad(ask: PinAsk, size: Dp, modifier: Modifier) {
                             }
                         }
                     }
-                }.clickable(null, null, role = Role.Button) { ask.press(key) }.focusProperties { canFocus = false }
+                }.focusProperties { canFocus = false }.clickable(null, null, role = Role.Button) { ask.press(key) }
                     .semantics { contentDescription = digit?.toString() ?: s.recordingDelete }
                     .graphicsLayer {
                         val now = clock.now

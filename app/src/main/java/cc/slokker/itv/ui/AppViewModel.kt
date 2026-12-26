@@ -3111,7 +3111,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Diz-se logo, e por extenso fica nas Definições. */
     private fun updateFailed(reason: String) {
         _update.value = UpdateState.Failed(reason)
-        notify(AppNotice.of(I18n.s.updateFailed(reason), reason, NoticeMark.WARNING, key = "update-failed"))
+        val text = I18n.s.updateFailed(reason)
+        notify(if (reason.isBlank()) AppNotice(text, NoticeMark.WARNING, key = "update-failed") else AppNotice.of(text, reason, NoticeMark.WARNING, key = "update-failed"))
     }
 
     // ---- PIN das Definições ------------------------------------------------------------------

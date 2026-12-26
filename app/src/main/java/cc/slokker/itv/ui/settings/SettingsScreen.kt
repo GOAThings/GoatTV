@@ -96,7 +96,7 @@ internal class PageNav(
     val popToCurrent: () -> Unit,
 ) {
     fun pick(key: String, title: String, options: List<Pair<Any?, String>>, selected: Any?, onPick: (Any?) -> Unit) =
-        Item.Nav(key, title, options.firstOrNull { it.first == selected }?.second) {
+        Item.Nav(key, title, options.firstOrNull { it.first == selected }?.second, choices = Item.Choices(options, selected, pick = onPick)) {
             push(
                 Route.Pick(title, options, selected) { v ->
                     onPick(v)
@@ -115,9 +115,11 @@ internal class PageNav(
         val limit = setting.limit?.invoke(values.prefs, s)
         val options = setting.options(s).filter { limit == null || it.first in limit.options }
         val selected = setting.read(values)
-        return Item.Nav(setting.key, title, options.firstOrNull { it.first == selected }?.second, limit?.why ?: subtitle) {
+        val swatches = setting.swatches?.invoke(values.prefs).orEmpty()
+        val choices = Item.Choices(options, selected, swatches) { vm.saveSetting(setting, it) }
+        return Item.Nav(setting.key, title, options.firstOrNull { it.first == selected }?.second, limit?.why ?: subtitle, choices = choices) {
             push(
-                Route.Pick(title, options, selected, swatches = setting.swatches?.invoke(values.prefs).orEmpty()) { v ->
+                Route.Pick(title, options, selected, swatches = swatches) { v ->
                     vm.saveSetting(setting, v)
                     pop()
                 },
@@ -243,7 +245,7 @@ private fun updateItem(updateState: UpdateState, vm: AppViewModel, s: Strings, k
     is UpdateState.Ready -> Item.Action(key, s.updateTo(u.release.version), s.updateReadyLabel, icon) { vm.installUpdate() }
     is UpdateState.Installing -> Item.Action(key, s.updateTo(u.release.version), s.installing, icon) {}
     // Falhou: o motivo por extenso; carregar procura outra vez e volta a oferecer a atualização.
-    is UpdateState.Failed -> Item.Action(key, s.updateFailedTitle, u.message, icon) { vm.checkForUpdate(manual = true) }
+    is UpdateState.Failed -> Item.Action(key, s.updateFailedTitle, u.message.ifBlank { null }, icon) { vm.checkForUpdate(manual = true) }
     else -> null
 }
 
@@ -739,13 +741,18 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
 
         Route.Zapping -> nav.catalogItems(TvPage.ZAPPING, values, s)
 
-        Route.Appearance -> nav.catalogItems(TvPage.APPEARANCE, values, s) { setting ->
+        Route.Appearance -> {
+            val beside = prefs.theme == Prefs.Themes.BESIDE
+            nav.catalogItems(TvPage.APPEARANCE, values, s) { setting ->
             when (setting) {
-                SettingsCatalog.PANEL_STYLE -> Item.Nav(Prefs.Key.PANEL_STYLE, s.panelStyle, value = s.panelStyleName(prefs.panelStyle)) {
+                SettingsCatalog.PANEL_STYLE -> Item.Nav(
+                    Prefs.Key.PANEL_STYLE, s.panelStyle, value = s.themeName(prefs.theme), subtitle = s.themeSub(prefs.theme).takeIf { beside },
+                    choices = Item.Choices(Prefs.Themes.IDS.map { it to s.themeName(it) }, prefs.theme) { vm.setPrefs(Prefs.Themes.saves(it as String).toMap()) },
+                ) {
                     push(Route.Theme, Prefs.Key.PANEL_STYLE)
                 }
                 SettingsCatalog.SIDE_BUTTONS -> Item.Nav(
-                    Prefs.Key.SIDE_BUTTONS, s.sideButtons,
+                    Prefs.Key.SIDE_BUTTONS, if (beside) s.besideOwn else s.sideButtons,
                     value = if (prefs.sideButtons.isEmpty()) s.none else s.sideButtonsCount(prefs.sideButtons.size, Prefs.SideButtons.MAX),
                     subtitle = s.sideButtonsSub,
                 ) { push(Route.SideButtons(), Prefs.Key.SIDE_BUTTONS) }
@@ -755,28 +762,28 @@ private fun prefPageItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
             // No tema Sombra não há vidro; e com o foco suave também não há contorno (o seletor branco ainda o usa
             // nas Definições).
             when (item.key) {
-                Prefs.Key.GLASS_OPACITY -> prefs.panelStyle == Prefs.PanelStyles.SHADOW || prefs.panelStyle == Prefs.PanelStyles.SOLID
+                Prefs.Key.BESIDE_COLOR -> !beside
+                // Ao lado da imagem não há painéis: nem vidro, nem contorno, nem largura.
+                Prefs.Key.PANEL_WIDTH -> beside
+                Prefs.Key.GLASS_OPACITY -> beside || prefs.panelStyle == Prefs.PanelStyles.SHADOW || prefs.panelStyle == Prefs.PanelStyles.SOLID
                 // Sem vidro a sério neste aparelho não há nada a escolher: é sempre o limpo.
-                Prefs.Key.GLASS_BLUR -> prefs.panelStyle == Prefs.PanelStyles.SHADOW || prefs.panelStyle == Prefs.PanelStyles.SOLID || !realGlass
-                Prefs.Key.OUTLINE_COLOR -> prefs.panelLook == Prefs.PanelStyles.SHADOW
-                Prefs.Key.SELECTOR_STYLE -> Prefs.PanelStyles.isShadow(prefs.panelLook)
+                Prefs.Key.GLASS_BLUR -> beside || prefs.panelStyle == Prefs.PanelStyles.SHADOW || prefs.panelStyle == Prefs.PanelStyles.SOLID || !realGlass
+                Prefs.Key.OUTLINE_COLOR -> beside || prefs.panelLook == Prefs.PanelStyles.SHADOW
+                Prefs.Key.SELECTOR_STYLE -> beside || Prefs.PanelStyles.isShadow(prefs.panelLook)
                 Prefs.Key.GUIDE_COLOR -> prefs.guideStyle != Prefs.GuideStyles.STAGE
                 else -> false
             }
         }
+        }
 
-        // O tema: Vidro (o original), Sombra ou Sólido (o do Modo TV Pro); só no Sombra aparece o seletor branco.
+        // O tema: Vidro (o original), Sombra, Sólido (o do Modo TV Pro) ou ao lado da imagem; só no Sombra aparece o seletor branco.
         Route.Theme -> buildList {
-            add(Item.Check("theme_glass", s.panelStyleName(Prefs.PanelStyles.GLASS), prefs.panelStyle == Prefs.PanelStyles.GLASS, s.panelStyleGlassSub) {
-                vm.setPref(Prefs.Key.PANEL_STYLE, Prefs.PanelStyles.GLASS)
-            })
-            add(Item.Check("theme_shadow", s.panelStyleName(Prefs.PanelStyles.SHADOW), prefs.panelStyle == Prefs.PanelStyles.SHADOW, s.panelStyleShadowSub) {
-                vm.setPref(Prefs.Key.PANEL_STYLE, Prefs.PanelStyles.SHADOW)
-            })
-            add(Item.Check("theme_solid", s.panelStyleName(Prefs.PanelStyles.SOLID), prefs.panelStyle == Prefs.PanelStyles.SOLID, s.panelStyleSolidSub) {
-                vm.setPref(Prefs.Key.PANEL_STYLE, Prefs.PanelStyles.SOLID)
-            })
-            if (prefs.panelStyle == Prefs.PanelStyles.SHADOW) {
+            for (theme in Prefs.Themes.IDS) {
+                add(Item.Check("theme_$theme", s.themeName(theme), prefs.theme == theme, s.themeSub(theme)) {
+                    vm.setPrefs(Prefs.Themes.saves(theme).toMap())
+                })
+            }
+            if (prefs.theme == Prefs.PanelStyles.SHADOW) {
                 add(Item.Toggle(Prefs.Key.WHITE_SELECTOR, s.whiteSelector, prefs.whiteSelector, s.whiteSelectorSub) { vm.setPref(Prefs.Key.WHITE_SELECTOR, it) })
             }
         }
