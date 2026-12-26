@@ -948,12 +948,14 @@ final class PhoneTests: TouchTests {
         tap("News"); tap("Static 99", wait: 9); shot("r7-does-not-open")
     }
 
-    /// Um filme dela com os movimentos seis vezes mais devagar (depois acelera-se): um aviso e uma pergunta, duas vezes.
+    /// Um filme dela com os movimentos vinte vezes mais devagar (depois acelera-se), por cima de uma imagem parada: um aviso e uma pergunta.
     func testRealIslandFilm() {
-        open(["-IslandSlow", "6", "-UITestIsland", "1", "-UITestIslandEvery", "15", "-UITestIslandOnly", "2 4"], until: nil)
+        watch(); shot("still")
+        let still = URL(fileURLWithPath: folder).appendingPathComponent("still.png").path
+        open(["-IslandSlow", "20", "-UITestIsland", "1", "-UITestIslandEvery", "44", "-UITestIslandOnly", "2 4", "-UITestIslandStill", still], until: nil)
         touch(0.45, 0.28, wait: 1)
         ask("film")
-        pause(112)
+        pause(250)
         ask("cut")
     }
 
