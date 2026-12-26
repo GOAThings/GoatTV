@@ -1,0 +1,9 @@
+Apple TV
+• New theme: Beside the picture. The channel moves aside and everything stands next to it on a calm black page: channels, groups, the guide, recordings, search and all of the settings. You find it in Settings, Appearance, Theme, next to Glass, Shadow and Solid. Glass stays the default.
+• If you like, the page takes the colour of the channel you are on. It is off at first: Settings, Appearance, Background.
+• "Channel list" is gone from the settings, because the list is part of the theme now. Island at the side and In the island no longer exist: if you used one of them, you now have Beside the picture.
+
+iPhone, iPad and Apple TV
+• The small black notice at the top is calmer: it keeps its size while a channel opens, and it no longer closes and opens again while GoatTV tries another source.
+
+Please look at: the new theme on the Apple TV, above all how smoothly it moves, and its settings.
