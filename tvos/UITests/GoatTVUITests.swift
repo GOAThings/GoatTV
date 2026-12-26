@@ -110,7 +110,9 @@ final class GoatTVUITests: XCTestCase {
     func testLongList() {
         app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
         app.launch()
-        pause(25); shot("long-playing")
+        pause(25); openAll()
+        for _ in 0..<8 where !app.buttons["channel:c1"].hasFocus { press(.up, wait: 0.4) }
+        press(.select, wait: 6); shot("long-playing")
         // ↑ dá a volta: do primeiro canal para o último.
         press(.up, wait: 6)
         press(.left, wait: 2); shot("long-last")
@@ -123,6 +125,15 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// Os canais todos, do ecrã do canal.
+    private func openAll() {
+        press(.left, wait: 1.5); press(.left, wait: 1.5)
+        let all = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'group:' AND label BEGINSWITH 'All'")).firstMatch
+        for _ in 0..<8 where !all.hasFocus { press(.up, wait: 0.4) }
+        XCTAssertTrue(all.hasFocus, "the group All was not reached")
+        press(.right, wait: 1.5)
+    }
+
     /// As linhas que se podem tocar no ecrã, dos grupos ou dos canais.
     private func seen(_ kind: String) -> [String] {
         let screen = app.frame.insetBy(dx: 0, dy: 80)
@@ -133,14 +144,14 @@ final class GoatTVUITests: XCTestCase {
     /// fechar.) E com o dedo parado em ↓.
     func testListsRunAhead() {
         for (kind, name) in [("group", "groups"), ("channel", "channels")] {
-            app.launchArguments = arguments() + ["-ListRun", "6000"]
+            // (O painel não se fecha sozinho a meio.)
+            app.launchArguments = arguments("panel_timeout=0") + ["-ListRun", "6000"]
             app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
             app.launch()
             pause(25)
-            press(.left, wait: 0.5)
-            if kind == "group" { press(.left, wait: 0.5) }
-            pause(2); shot("\(name)-before")
-            pause(6); shot("\(name)-ran-ahead")
+            if kind == "group" { press(.left, wait: 0.5); press(.left, wait: 0.5) } else { openAll() }
+            shot("\(name)-before")
+            pause(9); shot("\(name)-ran-ahead")
             var there = seen(kind)
             print("== \(name) after running ahead: \(there)")
             XCTAssertGreaterThan(there.count, 5, "\(name): the list is empty where it ran to")
@@ -150,7 +161,7 @@ final class GoatTVUITests: XCTestCase {
             XCTAssertGreaterThan(there.count, 5, "\(name): the list is empty after two presses")
             XCTAssertTrue(there.contains { app.buttons[$0].hasFocus }, "\(name): the selection is not on the screen")
         }
-        app.launchArguments = arguments()
+        app.launchArguments = arguments("panel_timeout=0")
         app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
         app.launch()
         pause(25); press(.left, wait: 1); press(.left, wait: 2)

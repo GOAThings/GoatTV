@@ -1915,9 +1915,14 @@ struct PlayerScreen: View {
         }
     }
 
-    /// A lista andou sozinha, com um deslizar depressa no comando, e o foco perdeu-se pelo caminho: fica em [target], que está à vista.
+    /// A lista andou sozinha, com um deslizar depressa no comando, e o foco perdeu-se pelo caminho, ou ficou numa linha que já não se vê: passa para [target], que
+    /// está à vista.
     private func stopped(_ target: Focus) {
-        guard focus == nil, !pops.open, !menus.menu.open, !playlistMenu, !showGuide else { return }
+        switch (focus, target) {
+        case (nil, _), (.group, .group), (.channel, .channel): break
+        default: return
+        }
+        guard !pops.open, !menus.menu.open, !playlistMenu, !showGuide else { return }
         refocus(target)
     }
 

@@ -108,8 +108,9 @@ private struct ListRun: UIViewRepresentable {
                 while let view = up, !(view is UIScrollView) { up = view.superview }
                 guard let list = up as? UIScrollView else { return DebugLog.add("ListRun: no scroll view") }
                 DebugLog.add("ListRun: from \(list.contentOffset.y) by \(far)")
-                for _ in 0..<40 {
-                    list.contentOffset.y += far / 40
+                let end = min(list.contentOffset.y + far, list.contentSize.height - list.bounds.height)
+                for _ in 0..<40 where list.contentOffset.y < end {
+                    list.contentOffset.y = min(end, list.contentOffset.y + far / 40)
                     try? await Task.sleep(for: .milliseconds(16))
                 }
                 DebugLog.add("ListRun: at \(list.contentOffset.y) of \(list.contentSize.height)")
