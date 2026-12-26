@@ -340,7 +340,10 @@ private fun Item.row(s: Strings, hand: Boolean): WheelRow {
 }
 
 /** O símbolo de uma definição que só tem nome nos outros temas. */
-private fun settingIcon(key: String): ImageVector? = when (key) {
+private fun settingIcon(key: String): ImageVector? = when (if (key.startsWith("p:")) "playlist" else key) {
+    "playlist" -> ItvIcons.Playlist
+    "add" -> ItvIcons.Add
+    "pro" -> ItvIcons.Tv
     Prefs.Key.PANEL_STYLE, Prefs.Key.ACCENT, Prefs.Key.OUTLINE_COLOR, Prefs.Key.GUIDE_COLOR, Prefs.Key.BESIDE_COLOR, Prefs.Key.SUBTITLE_STYLE -> ItvIcons.Palette
     Prefs.Key.LANGUAGE, Prefs.Key.AUDIO_LANGUAGE, Prefs.Key.SUBTITLE_LANGUAGE -> ItvIcons.Globe
     Prefs.Key.UI_SCALE, Prefs.Key.PANEL_WIDTH, Prefs.Key.ASPECT -> ItvIcons.Aspect
