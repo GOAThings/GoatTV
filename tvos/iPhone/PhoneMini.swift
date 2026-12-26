@@ -39,9 +39,8 @@ struct PhoneMini: View {
         .gesture(DragGesture(minimumDistance: PlayerPull.slop, coordinateSpace: .global)
             .updating($carried) { _, on, _ in on = true }
             .onChanged { pull.carry($0) }
-            .onEnded { pull.settle($0.velocity) })
-        // (O sistema ficou com o dedo.)
-        .onChange(of: carried) { _, on in if !on { pull.settle(.zero) } }
+            .onEnded { pull.settle($0) })
+        .onChange(of: carried) { _, on in if !on { pull.gone() } }
         .onDisappear { pull.settle(.zero) }
         .allowsHitTesting(!open)
         .accessibilityElement(children: .contain)

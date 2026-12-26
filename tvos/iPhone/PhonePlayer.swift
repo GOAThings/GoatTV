@@ -85,7 +85,7 @@ struct VideoPane: View {
         .contentShape(Rectangle())
         .onTapGesture(coordinateSpace: .named(Self.space)) { tapped($0) }
         .gesture(finger)
-        .onChange(of: touching) { _, on in if !on { pull.cancelled() } }
+        .onChange(of: touching) { _, on in if !on { pull.gone() } }
         .background { if pad { PlayerKeys(on: !pull.small || model.island.modal, pop: hud.busy || model.island.hasKeys, digits: model.island.modal) { pressed($0) } } }
         .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
         .modifier(RoomSubtitles(room: hud.room, player: tiles.player, sample: model.strings.r("subtitles")))

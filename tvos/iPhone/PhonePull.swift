@@ -133,6 +133,8 @@ final class PhonePull {
     @discardableResult
     func moved(_ drag: DragGesture.Value, may: (Bool) -> Bool) -> Bool {
         if finger == nil {
+            touches += 1
+            steps = []
             finger = !PlayerPull.upright(drag.translation) ? .sideways : may(drag.translation.height > 0) ? .pulling : .nothing
             // (Sem o bocado que ele andou até se perceber o que queria: senão ela dava um salto.)
             start = drag.translation
@@ -144,6 +146,7 @@ final class PhonePull {
                 pull.grab(now)
             }
         }
+        step(drag)
         guard finger == .pulling else { return false }
         let now = clock.start(), by = drag.translation - start
         pull.drag(by.height, way: way)
@@ -162,17 +165,47 @@ final class PhonePull {
             if held { held = false }
         }
         guard finger == .pulling else {
-            let to = finger == .sideways ? PlayerPull.channel(drag.translation.width, speed: drag.velocity.width, width: width, rtl: rtl) : 0
+            let to = finger == .sideways ? PlayerPull.channel(drag.translation.width, speed: speed(drag).width, width: width, rtl: rtl) : 0
             if to != 0 { onSide(to) }
             return nil
         }
-        small = pull.drop(drag.velocity.height, way: way, now: clock.start())
+        small = pull.drop(speed(drag).height, way: way, now: clock.start())
         if places?.lying == false { if small { keep() } else { turn(left: stays.left, top: stays.top) } }
         return small
     }
 
+    /// O dedo saiu, segundo o sistema. Se ninguém disser entretanto que a largou (nem sempre é a primeira coisa que se sabe), foi ele que ficou com o dedo.
+    func gone() {
+        let touch = touches
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(80))
+            guard touch == touches else { return }
+            if window.held { settle(.zero) } else { cancelled() }
+        }
+    }
+
+    /// Quantas vezes o dedo já lhe pegou; e por onde andou da última.
+    @ObservationIgnored private var touches = 0
+    @ObservationIgnored private var steps: [(time: Date, by: CGSize)] = []
+
+    private func step(_ drag: DragGesture.Value) {
+        steps.append((drag.time, drag.translation))
+        if steps.count > 12 { steps.removeFirst() }
+    }
+
+    /// A velocidade com que a largou. (Num piparote muito curto o sistema às vezes diz que é zero: conta-se pelo que o dedo andou no último instante.)
+    private func speed(_ drag: DragGesture.Value) -> CGSize {
+        let told = drag.velocity
+        guard hypot(told.width, told.height) < 60, let from = steps.first(where: { drag.time.timeIntervalSince($0.time) < 0.12 }) else { return told }
+        let time = max(0.016, drag.time.timeIntervalSince(from.time)), by = drag.translation - from.by
+        #if DEBUG
+        DebugLog.add("Pull: let go at \(told), counted \(by) in \(time)")
+        #endif
+        return CGSize(width: by.width / time, height: by.height / time)
+    }
+
     /// O sistema ficou com o dedo (um aviso, um gesto dele): ela volta para onde estava.
-    func cancelled() {
+    private func cancelled() {
         guard finger != nil else { return }
         let pulled = finger == .pulling
         free()
@@ -186,10 +219,20 @@ final class PhonePull {
     func carry(_ drag: DragGesture.Value) {
         let now = clock.start()
         if !window.held {
+            touches += 1
+            steps = []
             start = drag.translation
             window.grab(now)
         }
+        step(drag)
         window.drag(drag.translation - start)
+    }
+
+    func settle(_ drag: DragGesture.Value) {
+        #if DEBUG
+        if !window.held { DebugLog.add("Pull: let go too late") }
+        #endif
+        settle(speed(drag))
     }
 
     /// O dedo largou-a, a andar a [speed]: fica no canto para onde ia.
