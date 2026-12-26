@@ -21,6 +21,9 @@ struct LongList<Item: Identifiable, Row: View>: View {
         }
         // As linhas novas nascem fora do ecrã: sem animação, para as que saem não ficarem à espera dela.
         .transaction(value: shown) { $0.animation = nil }
+        #if DEBUG
+        .background(alignment: .top) { ListRun().frame(width: 1, height: 1) }
+        #endif
     }
 
     /// As linhas a montar, cada uma a ocupar [pitch]: um painel inteiro para cada lado do centro, porque a linha com foco
@@ -51,3 +54,31 @@ private struct LongListSlots: Layout {
         }
     }
 }
+
+#if DEBUG
+/// ("-ListRun 6000": uns segundos depois de abrir, a lista anda sozinha este tanto sem levar o foco, como quando se desliza depressa no comando.)
+private struct ListRun: UIViewRepresentable {
+    func makeUIView(context: Context) -> Runner { Runner() }
+    func updateUIView(_ view: Runner, context: Context) {}
+
+    final class Runner: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            let far = UserDefaults.standard.double(forKey: "ListRun")
+            guard window != nil, far > 0 else { return }
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(5))
+                var up: UIView? = self
+                while let view = up, !(view is UIScrollView) { up = view.superview }
+                guard let list = up as? UIScrollView else { return DebugLog.add("ListRun: no scroll view") }
+                DebugLog.add("ListRun: from \(list.contentOffset.y) by \(far)")
+                for _ in 0..<40 {
+                    list.contentOffset.y += far / 40
+                    try? await Task.sleep(for: .milliseconds(16))
+                }
+                DebugLog.add("ListRun: at \(list.contentOffset.y) of \(list.contentSize.height)")
+            }
+        }
+    }
+}
+#endif
