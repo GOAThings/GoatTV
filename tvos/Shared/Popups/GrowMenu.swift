@@ -417,10 +417,8 @@ private struct GrowInk<Face: View>: View {
         #else
         if hit {
             Button { if menu.finger.tapped() { menu.pick(i) } } label: { row }
-                .buttonStyle(PopTouch {
-                    menu.finger.down()
-                    menu.point(i)
-                })
+                // (A pílula só vai para a linha em que se toca: pousar o dedo pode ser só para deslizar.)
+                .buttonStyle(PopTouch { menu.finger.down() })
                 .onHover { if $0 { menu.point(i) } }
                 .accessibilityLabel(item.spoken ?? item.title)
                 .accessibilityValue(item.value ?? "")

@@ -878,7 +878,7 @@ private fun BackArrow(sizes: GrowSizes, rtl: Boolean) =
 /** Com mais linhas do que isto não se escrevem todas. */
 private const val MANY = 40
 
-/** Aberto, tocar fora recolhe-o, a pílula vai atrás do rato e do dedo, e as teclas são dele. */
+/** Aberto, tocar fora recolhe-o, a pílula vai atrás do rato, e as teclas são dele. (O dedo pode vir só deslizar: a pílula só vai para a linha em que se toca.) */
 private fun Modifier.holds(menu: GrowMenu, rtl: Boolean): Modifier =
     pointerInput(menu) {
         awaitEachGesture {
@@ -888,8 +888,6 @@ private fun Modifier.holds(menu: GrowMenu, rtl: Boolean): Modifier =
             if (down.x !in shape.left(now)..shape.right(now) || down.y !in shape.top(now)..shape.bottom(now)) {
                 currentEvent.changes.forEach { it.consume() }
                 menu.close()
-            } else {
-                menu.point(shape.rowAt(down.y, now))
             }
         }
     }.pointerInput(menu) {
