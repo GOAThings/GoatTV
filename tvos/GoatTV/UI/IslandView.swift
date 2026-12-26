@@ -59,7 +59,7 @@ private struct Moving {
 }
 
 /// A hora dos movimentos da ilha.
-private enum IslandTime {
+enum IslandTime {
     #if DEBUG
     /// ("-IslandSlow 6": seis vezes mais devagar, para um filme num Mac que não desenha todas as imagens; depois acelera-se.)
     static let slow = max(1, UserDefaults.standard.double(forKey: "IslandSlow"))

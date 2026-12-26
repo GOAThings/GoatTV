@@ -947,11 +947,13 @@ final class PhoneTests: TouchTests {
         tap("Stop recording and switch", wait: 8)
         swipe((0.9, 0.515), (0.1, 0.515))
         tap("News"); tap("Static 99", wait: 9); shot("r7-does-not-open")
-        touch(0.5, 0.75)
+        // (O último canal é por onde o filme começa.)
+        swipe((0.1, 0.515), (0.9, 0.515))
+        tap("All"); tap("Lumen Cinema", wait: 6)
         open(["-IslandSlow", "6", "-UITestIsland", "1", "-UITestIslandEvery", "15", "-UITestIslandOnly", "1 2 4"], until: nil)
-        touch(0.45, 0.28, wait: 9)
+        touch(0.45, 0.28, wait: 1)
         ask("film")
-        pause(80)
+        pause(88)
         ask("cut")
     }
 

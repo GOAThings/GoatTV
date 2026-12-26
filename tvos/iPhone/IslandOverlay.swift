@@ -51,7 +51,7 @@ private final class IslandController: UIHostingController<AnyView> {
     private var app: UIViewController? { view.window?.windowScene?.windows.first { !($0 is IslandOverlay) }?.rootViewController }
 
     var covered = false {
-        didSet { if covered != oldValue { UIView.animate(withDuration: 0.2, delay: covered ? 0 : 0.25) { self.setNeedsStatusBarAppearanceUpdate() } } }
+        didSet { if covered != oldValue { UIView.animate(withDuration: 0.2 * IslandTime.slow, delay: covered ? 0 : 0.25 * IslandTime.slow) { self.setNeedsStatusBarAppearanceUpdate() } } }
     }
 
     override var childForStatusBarHidden: UIViewController? { covered ? nil : app }
