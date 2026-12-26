@@ -335,7 +335,7 @@ fun SettingsContent(
     /** Voltar dentro da página de cima, se ela tiver para onde. */
     val inner = remember { InnerBack() }
     fun back() {
-        if (inner.step?.invoke() != true) pop()
+        if (!inner.step()) pop()
     }
     BackHandler { back() }
 

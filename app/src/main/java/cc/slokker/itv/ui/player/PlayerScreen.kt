@@ -1012,7 +1012,7 @@ fun PlayerScreen(vm: AppViewModel) {
             TvBack.SECOND_PICKER -> if (!secondPicker.back()) showSecondPicker = false
             TvBack.CLOSE_SEARCH -> showSearch = false
             TvBack.CLOSE_BACKUP -> showBackup = false
-            TvBack.CLOSE_RECORDINGS -> if (recordingsBack.step?.invoke() != true) showRecordings = false
+            TvBack.CLOSE_RECORDINGS -> if (!recordingsBack.step()) showRecordings = false
             TvBack.CLOSE_SPORTS -> showSports = false
             TvBack.CLOSE_GUIDE -> {
                 showGuide = false

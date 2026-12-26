@@ -491,12 +491,24 @@ internal fun ZapNotice(
     val latest by rememberUpdatedState(part)
     val busy by rememberUpdatedState(opening)
     val stay by rememberUpdatedState(if (other) Island.HAND_MS else stayMs)
+    // O que já se disse até ao fim: fechar o guia, ou escolher outro tema, não o diz outra vez.
+    val told = remember { arrayOfNulls<Pair<String, Int>>(1) }
     LaunchedEffect(channel.key, token, shown) {
         if (!shown) return@LaunchedEffect island.finish(ZAP)
-        island.atOnce()
-        island.put(latest, IslandKind.TUNING)
+        val zap = channel.key to token
+        if (told[0] != zap) {
+            island.atOnce()
+            island.put(latest, IslandKind.TUNING)
+        }
         // (Logo a seguir a mudar, o player ainda não sabe que vai abrir outro.)
-        snapshotFlow { busy }.collect { if (it) island.put(latest, IslandKind.TUNING) else island.finish(ZAP, stay) }
+        snapshotFlow { busy }.collect {
+            if (it) {
+                island.put(latest, IslandKind.TUNING)
+            } else {
+                told[0] = zap
+                island.finish(ZAP, stay)
+            }
+        }
     }
     LaunchedEffect(part) { island.update(part) }
     DisposableEffect(island) { onDispose { island.finish(ZAP) } }

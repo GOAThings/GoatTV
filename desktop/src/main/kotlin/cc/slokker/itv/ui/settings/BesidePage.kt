@@ -12,7 +12,7 @@ import cc.slokker.itv.ui.i18n.Strings
  */
 
 internal class InnerBack {
-    var step: (() -> Boolean)? = null
+    fun step() = false
 }
 
 internal val LocalInnerBack = staticCompositionLocalOf { InnerBack() }

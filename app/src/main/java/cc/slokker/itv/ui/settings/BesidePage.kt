@@ -68,7 +68,14 @@ import cc.slokker.itv.ui.theme.LocalRail
 /** Voltar dentro de uma página (sair das escolhas de uma linha) antes de sair dela. */
 @Stable
 internal class InnerBack {
-    var step: (() -> Boolean)? = null
+    private val steps = ArrayList<() -> Boolean>()
+
+    /** Uma página que se fecha não pode levar com ela o que é da de baixo: cada uma tira só o seu. */
+    fun add(step: () -> Boolean) = steps.add(step)
+    fun remove(step: () -> Boolean) = steps.remove(step)
+
+    /** Recuou-se dentro da página; false: é com quem a mostra. */
+    fun step(): Boolean = steps.asReversed().any { it() }
 }
 
 internal val LocalInnerBack = staticCompositionLocalOf { InnerBack() }
@@ -131,8 +138,8 @@ internal fun BesideItems(
     val back = LocalInnerBack.current
     DisposableEffect(back) {
         val step = { (chip >= 0).also { chip = -1 } }
-        back.step = step
-        onDispose { if (back.step === step) back.step = null }
+        back.add(step)
+        onDispose { back.remove(step) }
     }
     val focus = remember { FocusRequester() }
     LaunchedEffect(page.count) { focusWithRetry(focus) }
