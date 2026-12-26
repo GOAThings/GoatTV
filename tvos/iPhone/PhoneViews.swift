@@ -368,6 +368,8 @@ struct PhoneMain: View {
         // (Das Definições não se vem: lá o canal fecha-se.)
         from = tab == .menu ? Place() : Place(tab: tab, group: homeGroup)
         (tab, home) = (.tv, false)
+        // (O que se estava a escrever na procura acaba: a página dela continua lá, por trás.)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     /// Sai do ecrã inteiro; ao alto, o canal fica pequeno, por cima da página de onde se veio.

@@ -142,7 +142,8 @@ internal fun PhoneStage(
         layout(width, height) {
             val near = pull.near
             pages.forEach { it.place(0, 0) }
-            menuBar.forEach { it.place(0, 0) }
+            // (Numa camada só dele: na da página, o vidro a refazer-se refazia-a a ela, e ela a ele, 60 vezes por segundo e para sempre.)
+            menuBar.forEach { it.placeWithLayer(0, 0) }
             if (video) {
                 val barSeen = if (near) pull.barSeen else !big
                 if (barSeen) {

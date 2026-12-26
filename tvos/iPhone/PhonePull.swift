@@ -74,6 +74,7 @@ final class PhonePull {
             let kept = UserDefaults.standard
             window.snap(left: kept.object(forKey: Self.leftKey) as? Bool ?? places.rtl, top: kept.bool(forKey: Self.topKey))
             top = window.top
+            stays = (window.left, window.top)
         }
         (self.places, self.menu) = (places, menu)
         // (Desenha-se outra vez, já nos sítios novos.)
@@ -82,15 +83,29 @@ final class PhonePull {
 
     private static let leftKey = "phone_mini_left", topKey = "phone_mini_top"
 
+    /// O canto de que ela se lembra: para onde um botão a leva, também depois de um puxão que não deu em nada.
+    @ObservationIgnored private var stays = (left: false, top: false)
+
+    /// Passa a ser desse canto, e vai para lá de onde está, sem um salto.
+    private func turn(left: Bool, top: Bool) {
+        guard places?.lying == false else { return window.snap(left: left, top: top) }
+        guard window.left != left || window.top != top else { return }
+        let now = clock.start(), from = little(now)
+        window.snap(left: left, top: top)
+        window.go(from, to: home, now: now)
+    }
+
     /// Mudou de canto.
     private func keep() {
         if top != window.top { top = window.top }
+        stays = (window.left, window.top)
         UserDefaults.standard.set(window.left, forKey: Self.leftKey)
         UserDefaults.standard.set(window.top, forKey: Self.topKey)
     }
 
     /// Com um botão, um toque, ou por se ter aberto um canal.
     func go(small: Bool) {
+        free()
         guard small != self.small || pull.held else { return }
         (self.small, moving) = (small, true)
         if top != window.top { top = window.top }
@@ -99,9 +114,17 @@ final class PhonePull {
 
     /// Já lá está, sem se mexer.
     func snap(small: Bool) {
+        free()
         pull.snap(small: small)
         (self.small, moving) = (small, false)
         _ = clock.start()
+    }
+
+    /// O dedo já não é dela, mesmo que ninguém o tenha dito.
+    private func free() {
+        finger = nil
+        if held { held = false }
+        if window.held { window.snap(left: window.left, top: window.top) }
     }
 
     // MARK: O dedo
@@ -116,11 +139,7 @@ final class PhonePull {
             if finger == .pulling {
                 let now = clock.start()
                 // Puxada para baixo vai para um dos cantos de baixo, venha de onde vier.
-                if window.top, places?.lying == false {
-                    let from = little(now)
-                    window.snap(left: window.left, top: false)
-                    if moving { window.go(from, to: home, now: now) }
-                }
+                if places?.lying == false { if moving { turn(left: window.left, top: false) } else { window.snap(left: window.left, top: false) } }
                 (moving, held) = (true, true)
                 pull.grab(now)
             }
@@ -148,8 +167,19 @@ final class PhonePull {
             return nil
         }
         small = pull.drop(drag.velocity.height, way: way, now: clock.start())
-        if small, places?.lying == false { keep() }
+        if places?.lying == false { if small { keep() } else { turn(left: stays.left, top: stays.top) } }
         return small
+    }
+
+    /// O sistema ficou com o dedo (um aviso, um gesto dele): ela volta para onde estava.
+    func cancelled() {
+        guard finger != nil else { return }
+        let pulled = finger == .pulling
+        free()
+        left = Date()
+        guard pulled else { return }
+        pull.go(small: small, now: clock.start())
+        turn(left: stays.left, top: stays.top)
     }
 
     /// Pequena, vai com o dedo para qualquer lado.

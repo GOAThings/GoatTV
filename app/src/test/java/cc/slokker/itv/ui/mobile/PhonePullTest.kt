@@ -166,6 +166,70 @@ class PhonePullTest {
     }
 
     @Test
+    fun `a pull that comes to nothing does not forget the corner`() = playing(small = true) {
+        assertTrue(finger(-500f, on = low))
+        drop()
+        wait(1.5)
+        for (taken in listOf(false, true)) {
+            pull.follow(video = true, small = false)
+            wait(1.5)
+            assertTrue(finger(60f, aside = -120f))
+            if (taken) pull.lift() else drop()
+            wait(1.5)
+            assertEquals(1f, pull.page)
+            pull.follow(video = true, small = true)
+            wait(1.5)
+            assertAt(left = false, top = true)
+        }
+        assertTrue(arrived.isEmpty())
+    }
+
+    @Test
+    fun `opened lying down and turned upright, it is big`() = playing(small = true) {
+        pull.follow(video = true, small = false)
+        pull.lay(lying)
+        wait(1.0)
+        pull.lay(upright)
+        wait(0.5)
+        assertEquals(upright.big.top, pull.picture.top, 0.01f)
+        assertEquals(upright.big.width, pull.picture.width, 0.01f)
+        assertEquals(listOf(1f, 0f), listOf(pull.page, pull.bar))
+        assertFalse(pull.near)
+    }
+
+    @Test
+    fun `touched while it is still landing, and the app did not follow, it says again that it is small`() = playing {
+        finger(300f)
+        drop()
+        wait(0.1)
+        // O toque: a app muda e volta a mudar antes de a imagem saber.
+        pull.settle { arrived += it }
+        assertTrue(pull.touch(pull.picture.center, 32f))
+        pull.lift()
+        assertEquals(listOf(true), arrived)
+        wait(1.5)
+        assertEquals(listOf(true, true), arrived)
+        pull.follow(video = true, small = true)
+        wait(0.5)
+        assertAt(left = false, top = false)
+    }
+
+    @Test
+    fun `a finger that rests on the picture while it opens still finds the page behind it`() = playing(small = true) {
+        pull.follow(video = true, small = false)
+        wait(0.3)
+        assertTrue(pull.touch(onPicture, 32f))
+        wait(1.5)
+        assertTrue(pull.near)
+        pull.grab()
+        pull.drag(Offset(0f, 200f))
+        assertTrue(pull.near)
+        pull.lift()
+        wait(1.5)
+        assertFalse(pull.near)
+    }
+
+    @Test
     fun `where letting go is enough the words of the page are gone, before the next page can be read`() = playing {
         assertEquals(1f, pull.words)
         val way = 798f - 56f - 140f

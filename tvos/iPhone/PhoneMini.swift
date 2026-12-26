@@ -15,6 +15,8 @@ struct PhoneMini: View {
     var body: some View {
         let s = model.strings, player = model.player, shape = RoundedRectangle(cornerRadius: PulledCorners.small, style: .continuous)
         ZStack {
+            // (Para quem ouve o ecrã: o canal, que se abre.)
+            Color.clear.accessibilityElement().accessibilityLabel(model.channelShown?.name ?? "").accessibilityAddTraits(.isButton).accessibilityAction { onOpen() }
             LinearGradient(stops: [.init(color: .black.opacity(0.55), location: 0), .init(color: .clear, location: 0.5)], startPoint: .top, endPoint: .bottom)
             if player.state == .failed {
                 Image(systemName: "exclamationmark.triangle.fill").font(.title2).foregroundStyle(.yellow)
@@ -40,9 +42,9 @@ struct PhoneMini: View {
             .onEnded { pull.settle($0.velocity) })
         // (O sistema ficou com o dedo.)
         .onChange(of: carried) { _, on in if !on { pull.settle(.zero) } }
+        .onDisappear { pull.settle(.zero) }
         .allowsHitTesting(!open)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(model.channelShown?.name ?? "")
         .accessibilityIdentifier("mini:player")
         .accessibilityHidden(open)
     }

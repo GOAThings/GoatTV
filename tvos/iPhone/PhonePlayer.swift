@@ -24,6 +24,7 @@ struct VideoPane: View {
     @AppStorage("pad_multi_big") private var big = false
 
     private static let space = "pane"
+    @GestureState private var touching = false
 
     /// Num iPad cabem até quatro canais, cada um com o nome e o X dele; no iPhone são dois.
     private var pad: Bool { !Looks.phone }
@@ -84,6 +85,7 @@ struct VideoPane: View {
         .contentShape(Rectangle())
         .onTapGesture(coordinateSpace: .named(Self.space)) { tapped($0) }
         .gesture(finger)
+        .onChange(of: touching) { _, on in if !on { pull.cancelled() } }
         .background { if pad { PlayerKeys(on: !pull.small || model.island.modal, pop: hud.busy || model.island.hasKeys, digits: model.island.modal) { pressed($0) } } }
         .onChange(of: hud.shown) { _, shown in if shown { model.island.stir() } }
         .modifier(RoomSubtitles(room: hud.room, player: tiles.player, sample: model.strings.r("subtitles")))
@@ -123,6 +125,7 @@ struct VideoPane: View {
     /// Para baixo puxa a imagem; para um lado muda de canal. (Nos coordenados do ecrã: os da imagem vão com ela.)
     private var finger: some Gesture {
         DragGesture(minimumDistance: PlayerPull.slop, coordinateSpace: .global)
+            .updating($touching) { _, on, _ in on = true }
             .onChanged { drag in
                 guard !hud.busy, !model.island.modal else { return }
                 if pull.moved(drag, may: { down in down }), hud.shown { hud.close() }

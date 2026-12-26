@@ -108,9 +108,16 @@ internal class PhoneMenuState {
 
     /** Onde: numa página com [width] píxeis de largura, com o fim da barra em [bottom]. */
     fun place(width: Int, bottom: Float, rtl: Boolean, density: Density) {
+        val now = listOf(width, bottom, rtl, density.density)
+        if (now == here) return
+        here = now
         this.density = density.density
         menu.place(width / this.density, bottom / this.density, rtl)
+        // (Quem já estava desenhado tem de o saber: ao rodar, os ícones ficavam no sítio de antes.)
+        moved++
     }
+
+    private var here: List<Any>? = null
 
     fun reduce(still: Boolean) {
         menu.still = still
@@ -366,7 +373,8 @@ internal fun PhoneMenuBar(menu: PhoneMenuState, glass: MenuGlass, tab: PhoneTab,
             val row = bar.first().measure(Constraints.fixed(at.width.roundToInt(), at.height.roundToInt()))
             layout(here.maxWidth, here.maxHeight) { row.place(at.left.roundToInt(), at.top.roundToInt()) }
         }
-        if (menu.lensed) Spacer(Modifier.fillMaxSize().drawBehind { menu.rolled; glass.run { lens(menu.lens, menu.held) } })
+        // (Numa camada à parte, como a barra toda: ver PhoneStage.)
+        if (menu.lensed) Spacer(Modifier.fillMaxSize().graphicsLayer { }.drawBehind { menu.rolled; glass.run { lens(menu.lens, menu.held) } })
     }
 }
 

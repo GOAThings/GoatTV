@@ -54,17 +54,31 @@ internal class PhonePull {
         private set
     private var kept: (left: Boolean, top: Boolean) -> Unit = { _, _ -> }
 
+    /** O canto de que ela se lembra: para onde um botão a leva, também depois de um puxão que não deu em nada. */
+    private var stays = false to false
+
     /** O canto onde ficou da última vez; e [keep] guarda os outros. */
     fun start(left: Boolean, top: Boolean, keep: (left: Boolean, top: Boolean) -> Unit) {
         window.snap(left, top)
         this.top = top
+        stays = left to top
         kept = keep
     }
 
     /** Mudou de canto. */
     private fun keep() {
         top = window.top
+        stays = window.left to window.top
         kept(window.left, window.top)
+    }
+
+    /** Passa a ser desse canto, e vai para lá de onde está, sem um salto. */
+    private fun turn(left: Boolean, top: Boolean) {
+        val here = places?.takeUnless { it.full } ?: return window.snap(left, top)
+        if (window.left == left && window.top == top) return
+        val from = here.small(clock.time)
+        window.snap(left, top)
+        window.go(from, here.home(), clock.start(), 0f, 0f)
     }
 
     private fun Places.home(): Spot = corner(window.left, window.top, mini).spot()
@@ -101,7 +115,11 @@ internal class PhonePull {
 
     fun lay(at: Places) {
         if (places == at) return
-        if (places?.full != at.full) lying.snap(false)
+        if (places?.full != at.full) {
+            // (O que ficou a meio do outro lado já lá está: aqui ninguém o acabava.)
+            lying.snap(false)
+            upright.snap(isSmall)
+        }
         places = at
     }
 
@@ -136,7 +154,7 @@ internal class PhonePull {
     suspend fun moves(arrived: (small: Boolean) -> Unit) = clock.run { now ->
         val goes = !rules.held && !rules.rests(now)
         see(now)
-        if (!goes && !rules.held) if (rules === upright && upright.small != isSmall) tell(arrived) else rest()
+        if (!goes && !rules.held) if (rules === upright && upright.small != isSmall) tell(arrived) else if (!touched || floats) rest()
         goes || !window.held && !window.rests(now)
     }
 
@@ -193,6 +211,7 @@ internal class PhonePull {
         loose = free()
         if (!loose) return zaps()
         touched = true
+        told = false
         if (floats) return true
         near = true
         pageGone = false
@@ -202,7 +221,10 @@ internal class PhonePull {
     /** O dedo já não está lá. (Se o sistema ficou com ele, como no Voltar, ela volta para onde estava.) */
     fun lift() {
         touched = false
-        if (rules.held) rules.go(rules.small, clock.start())
+        if (rules.held) {
+            rules.go(rules.small, clock.start())
+            if (rules === upright) turn(stays.first, stays.second)
+        }
         if (window.held) settle(Offset.Zero)
     }
 
@@ -211,15 +233,8 @@ internal class PhonePull {
 
     fun grab() {
         if (floats) return window.grab(clock.time)
-        val here = places
         // Puxada para baixo vai para um dos cantos de baixo, venha de onde vier.
-        if (window.top && here?.full == false) {
-            val now = clock.time
-            val from = here.small(now)
-            window.snap(window.left, top = false)
-            if (!upright.rests(now)) window.go(from, here.home(), now, 0f, 0f)
-        }
-        told = false
+        if (rules === upright) if (upright.rests(clock.time)) window.snap(window.left, top = false) else turn(window.left, top = false)
         rules.grab(clock.time)
     }
 
@@ -247,7 +262,7 @@ internal class PhonePull {
         if (window.held) return settle(speed * MotionTime.scale)
         val now = clock.start()
         val small = rules.drop(speed.y * MotionTime.scale, way, now)
-        if (rules === upright && small) keep()
+        if (rules === upright) if (small) keep() else turn(stays.first, stays.second)
         if (rules === lying && small) {
             // O ecrã inteiro sai já; se não puder (a janela é que é deitada), ela volta para o sítio.
             rules.go(false, now)
