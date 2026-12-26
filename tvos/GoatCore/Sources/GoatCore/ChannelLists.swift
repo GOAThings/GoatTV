@@ -18,15 +18,14 @@ public struct SceneBox: Equatable, Sendable {
 public struct SceneSprite: Sendable {
     /// O que é (os nomes são os do Kotlin, ver SpriteKind).
     public enum Kind: String, CaseIterable, Sendable {
-        case tile = "TILE", words = "WORDS", leftWords = "LEFT_WORDS", name = "NAME", more = "MORE", row = "ROW", rowName = "ROW_NAME", rowMore = "ROW_MORE"
-        case rowTile = "ROW_TILE", dot = "DOT", button = "BUTTON", caption = "CAPTION", captionMiddle = "CAPTION_MIDDLE", title = "TITLE", hint = "HINT"
+        case tile = "TILE", name = "NAME", more = "MORE", rowName = "ROW_NAME", rowMore = "ROW_MORE"
+        case shortcut = "SHORTCUT", shortcutName = "SHORTCUT_NAME", own = "OWN", title = "TITLE", hint = "HINT"
     }
 
     public let kind: Kind
     public let index: Int
+    /// [scale]: o tamanho ou, num nome e num atalho, quanto ele é o escolhido (0 a 1).
     public let x, y, scale, alpha: Double
-    /// 0: inteira; senão só o que está dentro de clips[clip - 1].
-    public let clip: Int
 
     /// Pela ordem do Kotlin: em cada frame só se passa o número.
     private static let kinds: [Kind?] = GoatShared.SpriteKind.entries.map { Kind(rawValue: $0.name) }
@@ -34,68 +33,78 @@ public struct SceneSprite: Sendable {
     init?(_ sprite: GoatShared.Sprite) {
         let ordinal = Int(sprite.kind.ordinal)
         guard Self.kinds.indices.contains(ordinal), let kind = Self.kinds[ordinal] else { return nil }
-        self.kind = kind
-        index = Int(sprite.index)
-        x = Double(sprite.x)
-        y = Double(sprite.y)
-        scale = Double(sprite.scale)
-        alpha = Double(sprite.alpha)
-        clip = Int(sprite.clip)
+        self.init(kind, Int(sprite.index), Double(sprite.x), Double(sprite.y), Double(sprite.alpha), scale: Double(sprite.scale))
+    }
+
+    init(_ kind: Kind, _ index: Int, _ x: Double, _ y: Double, _ alpha: Double, scale: Double = 1) {
+        (self.kind, self.index, self.x, self.y, self.scale, self.alpha) = (kind, index, x, y, scale, alpha)
     }
 
     /// Todos os do Kotlin têm nome aqui (ver os testes).
     static var allKnown: Bool { !kinds.contains(nil) && kinds.count == Kind.allCases.count }
 }
 
-/// O que se pinta de uma das listas novas a uma hora (ver ListScene.kt): só números, já por ordem.
+/// O que se pinta da lista ao lado da imagem a uma hora (ver ListScene.kt): só números, já por ordem.
 public struct ListScene {
-    public var alpha = 1.0, shade = 0.0
-    public var boxes: [SceneBox] = []
-    /// A sombra da segunda forma só se vê daqui para o lado dela.
-    public var joinedAt = 0.0
-    /// As duas têm a mesma altura e fazem uma sombra só.
-    public var folded = false
-    /// Os cantos macios entre as duas: o meio do círculo de cima, o raio, o arco (graus) e o meio das formas.
-    public var corner: [Double] = []
-    public var plate: SceneBox?
-    public var plateAlpha = 0.0, capAlpha = 0.0
-    public var clips: [SceneBox] = []
+    public var alpha = 1.0
     public var sprites: [SceneSprite] = []
+    /// Onde está a imagem do canal; nil: em todo o ecrã.
     public var picture: SceneBox?
-    public var guide: SceneBox?
-    public var guideAlpha = 0.0
+    /// Quanto se vê da cor à volta da lista, e do que se diz por baixo da imagem.
+    public var around = 0.0, under = 0.0
+    /// Quanto o guia de um canal ainda está para o lado do sítio dele, e quanto se vê.
+    public var guideX = 0.0, guideAlpha = 0.0
 
     public init() {}
 
+    /// Só as linhas de uma página ([BesideWheel]).
+    public init(sprites: [SceneSprite]) { self.sprites = sprites }
+
     init(_ s: GoatShared.ListScene) {
         alpha = Double(s.alpha)
-        shade = Double(s.shade)
-        boxes = s.boxes.map(SceneBox.init)
-        joinedAt = Double(s.joinedAt)
-        folded = s.folded
-        corner = s.corner.map(\.doubleValue)
-        plate = s.plate.map(SceneBox.init)
-        plateAlpha = Double(s.plateAlpha)
-        capAlpha = Double(s.capAlpha)
-        clips = s.clips.map(SceneBox.init)
         sprites = s.sprites.compactMap(SceneSprite.init)
         picture = s.picture.map(SceneBox.init)
-        guide = s.guide.map(SceneBox.init)
+        around = Double(s.around)
+        under = Double(s.under)
+        guideX = Double(s.guideX)
         guideAlpha = Double(s.guideAlpha)
     }
 }
 
-/// Uma forma preta que uma lista entrega à ilha dos avisos: onde está (medidas do desenho), e o mosaico do canal dentro dela.
-public struct FlyingShape: Equatable, Sendable {
-    public let left, top, width, height, radius, tileX, tileWidth: Double
+/// As medidas do tema "ao lado da imagem" (shared/…/ui/lists/Beside.kt), nas do desenho.
+public enum BesideSize {
+    private static let lines = GoatShared.BesideLines.companion
+
+    /// A imagem do canal: onde começa.
+    public static let left = Double(lines.LEFT)
+    /// O mosaico de uma linha, e o maior tamanho a que chega.
+    public static let tileLeft = Double(lines.TILE_LEFT), tileWidth = Double(lines.TILE_WIDTH), tileHeight = Double(lines.TILE_HEIGHT), tileRadius = Double(lines.TILE_RADIUS)
+    public static let largest = Double(lines.LARGE)
+    /// O nome: o tamanho dos que não são o escolhido, e a largura que há para ele com e sem mosaico ao lado.
+    public static let smallName = Double(lines.SMALL), nameLeft = Double(lines.NAME_LEFT), nameWidth = Double(lines.NAME_WIDTH)
+    public static let rowNameWidth = nameWidth + nameLeft - tileLeft
+    /// As imagens dos programas por baixo da do canal: quantas, e o espaço entre elas.
+    public static let cards = Int(lines.CARDS), cardGap = Double(lines.CARD_GAP)
+    /// Um atalho: o lado do círculo, e a largura que há para o nome.
+    public static let shortcutSide = Double(GoatShared.Beside.companion.SHORTCUT_SIDE), shortcutWidth = Double(GoatShared.Beside.companion.SHORTCUT_WIDTH)
 }
 
-/// Uma das listas de canais novas ("island", "beside" ou "top"): onde se está, o que cada tecla faz e o que se pinta em cada momento. Tudo o que decide
-/// é partilhado com o Android (shared/…/ui/lists/ListDriver.kt); a app só pinta. As horas são em segundos.
+/// A cor de um canal à volta da lista (uma opção do tema): de quanto se vê dela a meio da margem até onde chega.
+public enum BesideGlow {
+    public static let strength = Double(GoatShared.BesideGlow.shared.STRENGTH), wide = Double(GoatShared.BesideGlow.shared.WIDE)
+
+    /// Da cor de um mosaico para a que se pinta (0xRRGGBB).
+    public static func of(_ tile: Int) -> Int { Int(GoatShared.BesideGlow.shared.of(tile: Int32(tile))) }
+}
+
+/// Os canais, os grupos e os atalhos ao lado da imagem do canal: onde se está, o que cada tecla faz e o que se pinta em cada momento. Tudo o que decide é
+/// partilhado com o Android (shared/…/ui/lists/ListDriver.kt); a app só pinta. As horas são em segundos.
 public final class ListDriver {
-    public enum Action: String, Sendable {
-        case none = "NONE", step = "STEP", moved = "MOVED", groups = "GROUPS", guide = "GUIDE", close = "CLOSE", play = "PLAY", pick = "PICK", button = "BUTTON"
+    public enum Action: String, CaseIterable, Sendable {
+        case none = "NONE", step = "STEP", moved = "MOVED", groups = "GROUPS", guide = "GUIDE", close = "CLOSE", play = "PLAY", pick = "PICK", shortcut = "SHORTCUT"
         case back = "BACK", favorite = "FAVORITE", options = "OPTIONS"
+
+        static var allKnown: Bool { Set(GoatShared.ListAction.entries.map(\.name)) == Set(allCases.map(\.rawValue)) }
     }
 
     public enum Level: String, Sendable {
@@ -111,13 +120,9 @@ public final class ListDriver {
         }
     }
 
-    public let style: String
-    private let driver: GoatShared.ListDriver
+    private let driver = GoatShared.ListDriver()
 
-    public init(style: String) {
-        self.style = style
-        driver = GoatShared.ListDriver(style: style)
-    }
+    public init() {}
 
     /// A posição da roda, e o canal que lá está (-1: nenhum).
     public var at: Int { Int(driver.at) }
@@ -127,71 +132,80 @@ public final class ListDriver {
     public var guided: Bool { driver.guided }
     public var level: Level { Level(rawValue: driver.level.name) ?? .channels }
     public var row: Int { Int(driver.row) }
-    public var footRow: Int { Int(driver.footRow) }
-    public var footAt: Int { Int(driver.footAt) }
-    public var flies: Bool { driver.flies }
+    /// Está-se nos atalhos, e em qual.
+    public var inShortcuts: Bool { driver.inShortcuts }
+    public var pick: Int { Int(driver.pick) }
 
-    public func fit(wide: Double, high: Double, guide: Double, text: Double, still: Bool) {
-        driver.fit(wide: Float(wide), high: Float(high), guide: Float(guide), text: Float(text), still: still)
-    }
+    public func fit(wide: Double, high: Double, still: Bool) { driver.fit(wide: Float(wide), high: Float(high), still: still) }
 
-    public func said(width: Double, height: Double, now: Double) { driver.said(width: Float(width), height: Float(height), now: now) }
-
-    public func channels(count: Int, playing: Int, keep: Int, now: Double) {
-        driver.channels(count: Int32(clamping: count), playing: Int32(clamping: playing), keep: Int32(clamping: keep), now: now)
+    public func channels(count: Int, playing: Int, keep: Int) {
+        driver.channels(count: Int32(clamping: count), playing: Int32(clamping: playing), keep: Int32(clamping: keep))
     }
 
     public func nowPlaying(_ index: Int) { driver.nowPlaying(index: Int32(clamping: index)) }
+    public func words(rows: Int, chosen: Int, now: Double) { driver.words(rows: Int32(clamping: rows), chosen: Int32(clamping: chosen), now: now) }
 
-    public func words(rows: Int, chosen: Int, foot: [Int], firstButton: Int, now: Double) {
-        driver.words(rows: Int32(clamping: rows), chosen: Int32(clamping: chosen), foot: foot.map { KotlinInt(int: Int32(clamping: $0)) },
-                     firstButton: Int32(clamping: firstButton), now: now)
-    }
+    /// Os atalhos: quantos, onde começam os escolhidos nas definições, e o que é escolhido ao chegar.
+    public func shortcuts(count: Int, own: Int, home: Int) { driver.shortcuts(count: Int32(clamping: count), own: Int32(clamping: own), home: Int32(clamping: home)) }
 
-    public func open(words: Double, now: Double) { driver.open(words: Float(words), now: now) }
+    public func open(now: Double) { driver.open(now: now) }
     public func close(now: Double) { driver.close(now: now) }
-    public func turn(to level: Level, words: Double, now: Double) { driver.turn(to: level.shared, words: Float(words), now: now) }
+    /// A imagem fica ao lado também sem a lista (com as definições abertas).
+    public func keep(_ on: Bool, now: Double) { driver.keep(on: on, now: now) }
+    public func turn(to level: Level, now: Double) { driver.turn(to: level.shared, now: now) }
     public func guide(_ on: Bool, now: Double) { driver.guide(on: on, now: now) }
     public func choose(now: Double) { driver.choose(now: now) }
-    public func gone() { driver.gone() }
-    public func tick(now: Double) { driver.tick(now: now) }
     public func rests(now: Double) -> Bool { driver.rests(now: now) }
 
     public func press(_ dx: Int, _ dy: Int, run: Bool, now: Double) -> Action {
         Action(rawValue: driver.press(dx: Int32(dx), dy: Int32(dy), run: run, now: now).name) ?? .none
     }
 
-    public func step(words: Double, run: Bool, now: Double) { driver.step(words: Float(words), run: run, now: now) }
+    public func step(run: Bool, now: Double) { driver.step(run: run, now: now) }
     public func select() -> Action { Action(rawValue: driver.select().name) ?? .none }
-
-    public func flight(now: Double) -> FlyingShape? {
-        let n = driver.flight(now: now).map(\.doubleValue)
-        guard n.count == 7 else { return nil }
-        return FlyingShape(left: n[0], top: n[1], width: n[2], height: n[3], radius: n[4], tileX: n[5], tileWidth: n[6])
-    }
-
-    /// O sítio do guia de um canal, todo aberto.
-    public var guidePlace: SceneBox { SceneBox(driver.guidePlace) }
 
     public func seen(now: Double) -> Bool { driver.seen(now: now) }
     public func scene(now: Double) -> ListScene { ListScene(driver.scene(now: now)) }
+}
 
-    /// As medidas dos mosaicos de cada lista (largura, altura, cantos, e o maior tamanho a que chegam).
-    public static func tile(_ style: String) -> (width: Double, height: Double, radius: Double, largest: Double) {
-        let n = GoatShared.ListSizes.shared.tile(style: style).map(\.doubleValue)
-        return (n[0], n[1], n[2], n[3])
+/// As linhas do guia de um canal ou de uma página das definições, no mesmo desenho e com os mesmos movimentos (shared/…/ui/lists/Beside.kt).
+public final class BesideWheel {
+    private let wheel = GoatShared.BesideWheel()
+
+    public init() {}
+
+    public func fit(wide: Double, high: Double, still: Bool) {
+        wheel.wide = Float(wide)
+        wheel.screen = Float(high)
+        wheel.still = still
     }
 
-    /// O nome que cresce ("beside"): o tamanho dos que não são o escolhido, e a largura que há para ele com e sem mosaico ao lado.
-    public static var smallName: Double { Double(GoatShared.ListSizes.shared.SMALL_NAME) }
-    public static var nameWidth: Double { Double(GoatShared.ListSizes.shared.NAME_WIDTH) }
-    public static var rowNameWidth: Double { Double(GoatShared.ListSizes.shared.ROW_NAME_WIDTH) }
+    public func jump(_ index: Int) { wheel.jump(index: Int32(clamping: index)) }
+    public func to(_ index: Int, run: Bool, now: Double) { wheel.to(index: Int32(clamping: index), now: now, run: run) }
+    public func rests(now: Double) -> Bool { wheel.rests(now: now) }
 
-    /// A largura das palavras: na gota (a maior), na cápsula dos grupos, e na linha da ilha (com a margem do fim).
-    public static var dropWords: Double { Double(GoatShared.ListSizes.shared.DROP_WORDS) }
-    public static var rowWidth: Double { Double(GoatShared.ListSizes.shared.ROW_WIDTH) }
-    public static var lineWidth: Double { Double(GoatShared.ListSizes.shared.LINE_WIDTH) }
-    public static var lineEnd: Double { Double(GoatShared.ListSizes.shared.LINE_END) }
+    /// A imagem do canal: a largura dela, e onde começam por baixo as imagens dos programas e as palavras.
+    public var pictureWide: Double { Double(wheel.pictureWide) }
+    public var cardsTop: Double { Double(wheel.cardsTop) }
+    public var wordsTop: Double { Double(wheel.wordsTop) }
+
+    /// O que se vê de [rows] linhas a esta hora. [tile]: a linha tem mosaico; [faint]: vê-se menos (já passou, ou não se pode escolher).
+    public func scene(rows: Int, now: Double, tile: (Int) -> Bool, faint: (Int) -> Bool) -> ListScene {
+        let at = wheel.position(now: now), reach = GoatShared.BesideLines.companion.REACH
+        var sprites: [SceneSprite] = []
+        for i in Int((at - reach).rounded(.up))...Int((at + reach).rounded(.down)) where i >= 0 && i < rows {
+            let d = Float(i) - at, alpha = Double(wheel.edge(d: d)) * (faint(i) ? 0.6 : 1)
+            guard alpha >= 0.01 else { continue }
+            let plate = tile(i), left = plate ? BesideSize.nameLeft : BesideSize.tileLeft, more = alpha * Double(wheel.moreAlpha(d: d))
+            if plate {
+                sprites.append(SceneSprite(.tile, i, BesideSize.tileLeft + BesideSize.tileWidth / 2, Double(wheel.rowY(d: d)), alpha * Double(wheel.tileAlpha(d: d)),
+                                           scale: Double(wheel.tileScale(d: d))))
+            }
+            sprites.append(SceneSprite(plate ? .name : .rowName, i, left, Double(wheel.nameY(d: d)), alpha * Double(wheel.nameAlpha(d: d)), scale: Double(wheel.near(d: d))))
+            if more >= 0.01 { sprites.append(SceneSprite(plate ? .more : .rowMore, i, left + 1, Double(wheel.moreY(d: d)), more)) }
+        }
+        return ListScene(sprites: sprites)
+    }
 }
 
 /// O voo de uma forma de uma lista para o sítio da ilha (shared/…/ui/lists/IslandFlight.kt), nas medidas de quem desenha.

@@ -144,6 +144,8 @@ public struct Prefs: Equatable, Sendable {
     public var opening = Opening.doors
     /// A lista dos canais (`list_style`): ver ListStyle. Com vários canais ao mesmo tempo abre sempre a clássica.
     public var listStyle = ListStyle.classic
+    /// Ao lado da imagem: a cor do canal à volta da lista (`beside_color`); desligada, fica preto.
+    public var besideColor = false
     /// O guia da TV (`guide_style`): "classic" (por cima do vídeo) ou "stage" (a imagem numa janela em cima).
     public var guideStyle = GuideStyle.classic
     /// A cor do guia com a imagem em cima (`guide_color`): "black" ou "grey".
@@ -203,18 +205,20 @@ public struct Prefs: Equatable, Sendable {
         public static let solid = "solid"
     }
 
-    /// Os temas da TV, pela ordem das Definições: os três dos painéis e, a seguir, as listas pretas (Prefs.Themes no Android).
+    /// Os temas da TV, pela ordem das Definições: os três dos painéis e, a seguir, a lista ao lado da imagem (Prefs.Themes no Kotlin).
     public enum Themes {
-        public static let panels = [PanelLook.glass, PanelLook.shadow, PanelLook.solid]
-        public static let all = panels + [ListStyle.island, ListStyle.beside, ListStyle.top]
+        public static let all: [String] = GoatShared.Prefs.Themes.shared.IDS
 
-        /// O que se grava ao escolher um: os três primeiros trazem de volta a lista clássica; com uma lista preta, os outros painéis ficam como estavam.
+        /// O que se grava ao escolher um.
         public static func saves(_ theme: String) -> [(key: String, value: String)] {
-            panels.contains(theme) ? [("list_style", ListStyle.classic), ("panel_style", theme)] : [("list_style", theme)]
+            GoatShared.Prefs.Themes.shared.saves(theme: theme).compactMap { pair in
+                guard let key = pair.first as String?, let value = pair.second as String? else { return nil }
+                return (key, value)
+            }
         }
     }
 
-    /// O tema, como se escolhe nas Definições (um dos [Themes]): uma das listas pretas é tema também.
+    /// O tema, como se escolhe nas Definições (um dos [Themes]): a lista ao lado da imagem é tema também.
     public var theme: String { listStyle == ListStyle.classic ? panelStyle : listStyle }
 
     public var panelLook: String {
@@ -234,8 +238,8 @@ public struct Prefs: Equatable, Sendable {
 
     /// A abertura que passa mesmo: com o Auto frame rate, a original (ou nenhuma, se foi essa a escolha).
     public var openingShown: String { AppleBridge.shared.openingShown(opening: opening, afrMode: afrMode) }
-    /// O painel de sempre, uma ilha preta ao lado, os canais no preto ao lado da imagem, ou uma linha na ilha dos avisos.
-    public enum ListStyle { public static let classic = "classic", island = "island", beside = "beside", top = "top" }
+    /// O painel de sempre, ou os canais no preto, ao lado da imagem.
+    public enum ListStyle { public static let classic = "classic", beside = "beside" }
     public enum GuideStyle { public static let classic = "classic", stage = "stage" }
     public enum GuideColor { public static let black = "black", grey = "grey" }
     /// As do sistema (preto no modo escuro, claro no modo claro), ou uma das seis, pela ordem das Definições. "channel": as da imagem do canal.
@@ -433,6 +437,7 @@ public struct Prefs: Equatable, Sendable {
         selectorStyle = p.selectorStyle
         opening = p.opening
         listStyle = p.listStyle
+        besideColor = p.besideColor
         guideStyle = p.guideStyle
         guideColor = p.guideColor
         appColors = p.appColors
