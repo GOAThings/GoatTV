@@ -6,7 +6,7 @@ import XCTest
 class TouchTests: XCTestCase {
     let app = XCUIApplication()
     /// Para onde vão as imagens. (O simulador escreve no disco do Mac.)
-    private let folder = ProcessInfo.processInfo.environment["SHOTS"] ?? NSTemporaryDirectory()
+    let folder = ProcessInfo.processInfo.environment["SHOTS"] ?? NSTemporaryDirectory()
 
     override func setUp() {
         continueAfterFailure = true
