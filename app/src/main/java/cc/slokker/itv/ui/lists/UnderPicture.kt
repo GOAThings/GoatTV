@@ -185,15 +185,20 @@ internal fun Chips(chips: List<Chip>, chosen: Int, at: Int, type: ListType) {
 
 /** As escolhas cabem em [rows] filas por baixo da imagem (medidas do desenho). */
 internal fun chipsFit(chips: List<Chip>, wide: Float, type: ListType, rows: Int): Boolean {
+    // (Tantas nunca cabem, por mais curtas que sejam: medir os nomes de todas as línguas parava a TV 130 ms, com as letras delas por carregar.)
+    if (chips.size * SMALLEST_CHIP > wide * rows) return false
     var line = 1
     var x = 0f
     for (chip in chips) {
         val w = type.line(chip.label, type.style(19f, 620, 25f, -0.2f)).size.width / type.unit + 44 + (if (chip.brush != null) 28 else 0)
         if (x > 0 && x + w > wide) {
-            line++
+            if (++line > rows) return false
             x = 0f
         }
         x += w + 12
     }
-    return line <= rows
+    return true
 }
+
+/** Uma escolha com duas letras, e o espaço a seguir. */
+private const val SMALLEST_CHIP = 76f
