@@ -22,7 +22,7 @@ struct PhoneMini: View {
                 ProgressView().tint(.white)
             }
             HStack {
-                button(model.halted ? "play.fill" : "pause.fill", 20, s.r(model.halted ? "resume" : "pause_live")) { model.pauseOrResume() }
+                button(model.halted ? "play.fill" : "pause.fill", 20, s.r(model.halted ? "resume" : "pause_live").capitalizedFirst) { model.pauseOrResume() }
                 Spacer(minLength: 0)
                 button("xmark", 18, s.r("close"), onClose)
             }
