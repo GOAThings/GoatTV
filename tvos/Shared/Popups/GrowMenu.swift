@@ -383,7 +383,7 @@ private struct GrowInk<Face: View>: View {
             let first = menu.at == nil ? page.field : nil
             face
                 .modifier(PopPlace(x: menu.wordLeft(f.openness), y: menu.button.minY, width: menu.button.width, height: menu.button.height,
-                                   seen: f.word * (first == nil ? 1 : 1 - shape.rowSeen(0, now)), rtl: menu.rtl))
+                                   seen: f.word * (first == nil ? 1 : 1 - shape.headSeen(now)), rtl: menu.rtl))
                 .accessibilityHidden(true)
             #if !os(tvOS)
             if let first, live {
@@ -396,7 +396,7 @@ private struct GrowInk<Face: View>: View {
                 let left = menu.wordLeft(f.openness), wide = sizes.titleWidth(page), after = left + menu.button.width / 2 < x + width / 2
                 Text(page.title).font(.goat(size: sizes.text, weight: .semibold)).lineLimit(1).foregroundStyle(color)
                     .modifier(PopPlace(x: after ? left + menu.iconic : left + menu.button.width - menu.iconic - wide, y: menu.button.midY - sizes.pill / 2, width: wide, height: sizes.pill,
-                                       seen: f.word * shape.rowSeen(0, now), rtl: menu.rtl))
+                                       seen: f.word * shape.headSeen(now), rtl: menu.rtl))
                     .accessibilityHidden(true)
             }
             // (Ao voltar atrás, o título de que se sai sobe para a linha dele; o da página que fica no pé, com umas dentro das outras, aparece lá parado.)
