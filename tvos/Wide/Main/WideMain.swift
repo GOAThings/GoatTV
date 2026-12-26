@@ -462,8 +462,8 @@ struct PadMain: View {
 
     /// Uma página inteira: o menu ao lado dela, e a procura por cima. ([watch]: a do canal, sem ela.) [hidden]: outra tapa-a.
     @ViewBuilder private func layer(_ page: PadPage, _ frame: PadFrame, _ room: CGFloat, hidden: Bool = false) -> some View {
-        // (Com o vídeo a encher o ecrã, o que está por trás dele não se lê em voz alta nem se toca. Diz-se aqui e só aqui: escondido outra vez por fora, o de dentro
-        // e o de fora anulam-se, e ficava lá tudo.)
+        // (Com o vídeo a encher o ecrã, o que está por trás dele não se lê em voz alta nem se toca. O accessibilityHidden não chega: nos testes, o menu e a
+        // procura tapados continuavam lá. Por isso, com um leitor de ecrã, o que está tapado não se faz.)
         let behind = hidden || (page == .watch && expanded), empty = behind && ScreenReader.on
         HStack(spacing: 0) {
             Group { if empty { Color.clear } else { side(page, compact: compact(frame.screen, page)) } }
