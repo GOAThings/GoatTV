@@ -945,6 +945,7 @@ final class PhoneTests: TouchTests {
         pause(6); shot("r5-small-one")
         tap("Reel 24", wait: 1.5); shot("r6-question")
         tap("Stop recording and switch", wait: 8)
+        swipe((0.9, 0.515), (0.1, 0.515))
         tap("News"); tap("Static 99", wait: 9); shot("r7-does-not-open")
         touch(0.5, 0.75)
         open(["-IslandSlow", "6", "-UITestIsland", "1", "-UITestIslandEvery", "15", "-UITestIslandOnly", "1 2 4"], until: nil)
