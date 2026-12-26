@@ -40,13 +40,10 @@ Taken with the 0.33.0 test build: the TV pictures and clips on an NVIDIA SHIELD,
 
 | File | What | Setting |
 |---|---|---|
-| list-island.jpg / .mp4 | only in 0.33.0: channel list "Island at the side" | `list_style=island` |
-| list-top.jpg / .mp4, list-top-open.jpg | only in 0.33.0: channel list "In the island" | `list_style=top` |
 | (as before) list-glass-clear.jpg | today's list, stays the default | `list_style=classic` |
 | bar.jpg | the player bar (OK) | `hud_recents=true` (default) |
 | bar-last-channels.jpg | the same, one step down: the channels watched last | `hud_recents=true`; `false` = the step down does nothing |
 | guide.jpg | channel guide panel (→ on a channel), now with pictures (replaces the 0.25.0 one) | defaults |
-| guide-list-top.jpg | only in 0.33.0: the same panel under the list in the island | `list_style=top` |
 | guide-classic.jpg | TV guide over the running channel | `guide_style=classic` (default) |
 | guide-picture-black.jpg | TV guide with the channel in the corner, black | `guide_style=stage`, `guide_color=black` |
 | guide-picture-grey.jpg | the same in grey | `guide_style=stage`, `guide_color=grey` |
