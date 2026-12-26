@@ -242,7 +242,7 @@ struct PhoneMenuBar: View {
         return size * min(1, max(0.3, room / max(1, longest)))
     }
 
-    private static let strip = PhoneMenu.room(player: false) + 12
+    private static let strip = PhoneMenu.room(window: 0) + 12
 }
 
 /// A barra, que responde ao dedo: um toque, ou parado e a andar com a lente. (O vidro do sistema também o sente, e acende-se por baixo dele.)
