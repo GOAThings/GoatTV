@@ -203,8 +203,12 @@ struct SettingsPanel: View {
         .onChange(of: aside) { _, aside in
             guard !aside, let id = reached.id else { return }
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(120))
-                if focus == nil { focus = id }
+                // (O sistema dá o foco à primeira linha assim que o painel aparece.)
+                for _ in 0..<6 {
+                    try? await Task.sleep(for: .milliseconds(80))
+                    if focus == id { return }
+                    focus = id
+                }
             }
         }
     }

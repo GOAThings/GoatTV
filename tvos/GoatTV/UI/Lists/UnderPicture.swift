@@ -177,11 +177,11 @@ struct Chip {
     /// As medidas do desenho: as margens dentro dela, o espaço entre duas, e a amostra de uma cor.
     static let side: CGFloat = 22, edge: CGFloat = 11, gap: CGFloat = 12, dot: CGFloat = 18, apart: CGFloat = 10, line: CGFloat = 25, round: CGFloat = 14
 
-    /// Quantas filas cabem por baixo da imagem; com mais do que isso, as escolhas são uma página.
+    /// Quantas filas no máximo; com mais do que isso, as escolhas são uma página.
     private static let rows = 2
 
-    /// Todas elas cabem por baixo da imagem.
-    static func fit(_ chips: [Chip], _ look: BesideLook) -> Bool {
+    /// Todas elas cabem por baixo da imagem, depois do nome da linha e do que se diz dela ([about]).
+    static func fit(_ chips: [Chip], _ about: String?, _ look: BesideLook) -> Bool {
         let font = look.uiFont(19, 620), wide = CGFloat(look.picture.width)
         var line = 1, x: CGFloat = 0
         for chip in chips {
@@ -190,7 +190,13 @@ struct Chip {
             if x > 0, x + w > wide { (line, x) = (line + 1, 0) }
             x += w + gap
         }
-        return line <= rows
+        guard line <= rows else { return false }
+        var top = CGFloat(look.picture.wordsTop) + 38 * look.text
+        if let about, !about.isEmpty {
+            let font = look.uiFont(20, 450), high = (about as NSString).boundingRect(with: CGSize(width: wide * look.unit, height: 10_000), options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil).height
+            top += 8 + min(3, (high / font.lineHeight).rounded()) * (font.lineHeight / look.unit + 3)
+        }
+        return top + 20 + CGFloat(line) * (Self.line * look.text + 2 * edge) + CGFloat(line - 1) * gap <= CGFloat(look.high) - 6
     }
 }
 

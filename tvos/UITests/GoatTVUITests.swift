@@ -275,7 +275,7 @@ final class GoatTVUITests: XCTestCase {
     /// escolhas por baixo da imagem.
     func testThemes() {
         app.launch()
-        pause(18)
+        pause(26)
         press(.left, wait: 2)
         press(.left, wait: 2)
         guard focusGear() else { return shot("no-gear") }
@@ -361,16 +361,14 @@ final class GoatTVUITests: XCTestCase {
             app.launchArguments = arguments("list_style=beside,side_buttons=[next_theme|audio]" + settings, language: language, locale: language)
             app.launch()
             pause(26)
-            press(.left, wait: 2.5)
-            if !list.exists { press(.right, wait: 2.5) }
-            shot("beside-\(language)")
-            let on: XCUIRemote.Button = language == "ar" ? .left : .right, back: XCUIRemote.Button = language == "ar" ? .right : .left
-            press(on, wait: 2.5); shot("beside-\(language)-guide")
-            press(back, wait: 1.8); press(back, wait: 2.5); shot("beside-\(language)-groups")
-            press(back, wait: 2); shot("beside-\(language)-shortcuts")
+            // (Na TV o ecrã não se espelha em árabe.)
+            press(.left, wait: 2.5); shot("beside-\(language)")
+            press(.right, wait: 2.5); shot("beside-\(language)-guide")
+            press(.left, wait: 1.8); press(.left, wait: 2.5); shot("beside-\(language)-groups")
+            press(.left, wait: 2); shot("beside-\(language)-shortcuts")
             press(.select, wait: 2.5)
             if choose("appearance", .down) { press(.select, wait: 2); shot("beside-\(language)-appearance") }
-            if choose("accent", .down) { press(on, wait: 1); shot("beside-\(language)-chips") }
+            if choose("accent", .down) { press(.right, wait: 1); shot("beside-\(language)-chips") }
         }
     }
 
@@ -417,8 +415,8 @@ final class GoatTVUITests: XCTestCase {
         hold(2); shot("page-hold-programme")
         if choose("row:record", .down, steps: 4) { press(.select, wait: 2) }
         shot("page-programme-marked")
-        for _ in 0..<3 where app.buttons["newlist"].exists == false { press(.left, wait: 1.5) }
-        press(.left, wait: 2); press(.left, wait: 1.5); press(.up, wait: 0.8)
+        // (Do guia para o canal, e daí para os grupos e os atalhos.)
+        press(.left, wait: 1.8); press(.left, wait: 2); press(.left, wait: 1.5); press(.up, wait: 0.8)
         press(.select, wait: 2.5); shot("page-recordings")
         press(.right, wait: 1); shot("page-recordings-chips")
         press(.menu, wait: 1); press(.menu, wait: 2); shot("page-closed")
@@ -730,7 +728,8 @@ final class GoatTVUITests: XCTestCase {
         if app.buttons["row:record"].exists { press(.menu, wait: 1.5) }
         guide(open: false); pause(7)
         if openHud("more"), choose("more:settings") {
-            press(.select, wait: 2); open("current"); open("info"); pause(3); shot("numbers")
+            press(.select, wait: 2.5); press(.select, wait: 2)
+            if choose("info", .down) { press(.select, wait: 4); shot("numbers") }
             press(.down, wait: 1); press(.right, wait: 0.6); press(.select, wait: 2); shot("numbers-all")
             press(.down, wait: 0.5); press(.down, wait: 1); shot("numbers-further")
             press(.menu, wait: 2); shot("numbers-small")

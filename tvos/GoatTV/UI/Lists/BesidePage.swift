@@ -21,8 +21,8 @@ struct BesideItem: Identifiable {
 
     var id: String { row.id }
 
-    /// As escolhas cabem por baixo da imagem; senão são uma página.
-    @MainActor func fits(_ look: BesideLook) -> Bool { !chips.isEmpty && (pick == nil || Chip.fit(chips, look)) }
+    /// As escolhas cabem por baixo da imagem, com o que se diz da linha; senão são uma página.
+    @MainActor func fits(_ look: BesideLook) -> Bool { !chips.isEmpty && Chip.fit(chips, about, look) }
 }
 
 /// As linhas de uma página das Definições como a lista de canais do mesmo tema: a escolhida a meio, com o símbolo dela, e por baixo da imagem o que é e as
