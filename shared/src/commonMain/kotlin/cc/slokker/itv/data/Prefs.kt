@@ -206,6 +206,8 @@ data class Prefs(
     val selectorStyle: String = SelectorStyles.RAIL,
     /** A lista dos canais da TV; ver [ListStyles]. Com vários canais ao mesmo tempo abre sempre a clássica. */
     val listStyle: String = ListStyles.CLASSIC,
+    /** No tema ao lado da imagem ([ListStyles.BESIDE]), à volta da lista vê-se a cor do canal em vez de só preto. */
+    val besideColor: Boolean = false,
     /** O guia da TV: a grelha por cima do vídeo ([GuideStyles.CLASSIC], o de sempre) ou com a imagem numa janela em cima. */
     val guideStyle: String = GuideStyles.CLASSIC,
     /** A cor do guia com a imagem em cima; ver [GuideColors]. */
@@ -261,6 +263,9 @@ data class Prefs(
     /** As Definições também pedem o PIN. */
     val settingsPin: Boolean = false,
 ) {
+    /** O tema da TV, como se escolhe nas Definições (um dos [Themes]): a lista ao lado da imagem é um tema também. */
+    val theme: String get() = if (listStyle == ListStyles.CLASSIC) panelStyle else listStyle
+
     /** O aspeto dos painéis: o tema, e no Sombra com ou sem o seletor branco (um dos [PanelStyles]). */
     val panelLook: String
         get() = when {
@@ -378,6 +383,7 @@ data class Prefs(
         const val OUTLINE_COLOR = "outline_color"
         const val SELECTOR_STYLE = "selector_style"
         const val LIST_STYLE = "list_style"
+        const val BESIDE_COLOR = "beside_color"
         const val GUIDE_STYLE = "guide_style"
         const val GUIDE_COLOR = "guide_color"
         const val APP_COLORS = "app_colors"
@@ -536,13 +542,13 @@ data class Prefs(
     object ListStyles {
         /** O painel de sempre, no tema escolhido. */
         const val CLASSIC = "classic"
-        /** Uma ilha preta ao lado, com os logótipos: do canal escolhido sai uma gota com o que está a dar. */
-        const val ISLAND = "island"
         /** A imagem afasta-se e os canais ficam no preto, ao lado dela. */
         const val BESIDE = "beside"
-        /** Uma linha na ilha dos avisos, que cresce enquanto se corre pelos canais. */
-        const val TOP = "top"
-        val IDS = listOf(CLASSIC, ISLAND, BESIDE, TOP)
+        val IDS = listOf(CLASSIC, BESIDE)
+
+        /** As duas listas da 0.33.0 que já não há: quem tinha uma fica com a que ficou. */
+        private val GONE = setOf("island", "top")
+        fun of(saved: String?): String = if (saved in GONE) BESIDE else saved?.takeIf { it in IDS } ?: CLASSIC
     }
 
     object GuideStyles {
@@ -585,6 +591,16 @@ data class Prefs(
 
         /** Sem caixa: as listas sobre a sombra à esquerda (o Sombra, com ou sem seletor branco). */
         fun isShadow(look: String) = look == SHADOW || look == SHADOW_WHITE
+    }
+
+    /** Os temas da TV, pela ordem das Definições: os três dos painéis e, a seguir, a lista ao lado da imagem. */
+    object Themes {
+        const val BESIDE = ListStyles.BESIDE
+        val IDS = PanelStyles.IDS + BESIDE
+
+        /** O que se grava ao escolher um: os três primeiros trazem de volta a lista clássica; com o outro, os painéis ficam como estavam. */
+        fun saves(theme: String): List<Pair<String, String>> =
+            if (theme in PanelStyles.IDS) listOf(Key.LIST_STYLE to ListStyles.CLASSIC, Key.PANEL_STYLE to theme) else listOf(Key.LIST_STYLE to theme)
     }
 
     /** Origem dos logótipos; fora estes dois valores, é o código de um país do guia (ex.: "pt"). */
@@ -847,7 +863,8 @@ data class Prefs(
                 channelLogos = stringMap(s, Key.CHANNEL_LOGOS),
                 outlineColor = str(Key.OUTLINE_COLOR, d.outlineColor, OutlineColors.IDS),
                 selectorStyle = str(Key.SELECTOR_STYLE, d.selectorStyle, SelectorStyles.IDS),
-                listStyle = str(Key.LIST_STYLE, d.listStyle, ListStyles.IDS),
+                listStyle = ListStyles.of(prim(s, Key.LIST_STYLE)?.text),
+                besideColor = bool(Key.BESIDE_COLOR, d.besideColor),
                 guideStyle = str(Key.GUIDE_STYLE, d.guideStyle, GuideStyles.IDS),
                 guideColor = str(Key.GUIDE_COLOR, d.guideColor, GuideColors.IDS),
                 appColors = str(Key.APP_COLORS, d.appColors, AppColors.IDS),

@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -100,6 +101,9 @@ class Moving(start: Float = 0f) {
         fun ramp(start: Double, end: Double, now: Double): Float = smooth(((now - start) / (end - start)).toFloat())
 
         fun mix(a: Float, b: Float, k: Float): Float = a + (b - a) * k
+
+        /** Um toque: afunda e volta. [t]: há quanto tempo foi (s). */
+        fun bump(t: Double): Float = if (t <= 0 || t > 1.5) 0f else (exp(-t * 8) * sin(min(t * 15, PI))).toFloat()
 
         /** De 0 para 1 como uma mola, ao fim de [t] segundos. */
         fun spring(t: Double, response: Float, damping: Float): Float {

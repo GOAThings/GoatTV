@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
@@ -75,6 +76,7 @@ import cc.slokker.itv.ui.glass.glass
 import cc.slokker.itv.ui.i18n.I18n
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.i18n.Strings
+import cc.slokker.itv.ui.lists.DESIGN
 import cc.slokker.itv.ui.theme.ItvColors
 
 /** Definições em ecrã próprio (quando não há player, ex.: a lista não carregou). */
@@ -256,6 +258,8 @@ fun SettingsContent(
     startAtConnection: Boolean = false,
     /** Uma faixa escolhida à mão (Canal atual → Áudio/Legendas): ganha à língua preferida até mudar de canal. */
     onManualTrack: OnManualTrack = { _, _, _ -> },
+    /** O tema "ao lado da imagem": as páginas são como a lista de canais dele, no ecrã todo (a imagem do canal está ao lado). */
+    beside: Boolean = false,
 ) {
     // Com "Proteger Definições", pede o PIN antes de mostrar qualquer página.
     var stack by remember {
@@ -325,11 +329,19 @@ fun SettingsContent(
         if (stack.size > 1) dropTo(stack.size - 1)
     }
 
-    BackHandler { pop() }
+    val prefsNow by vm.prefs.collectAsStateWithLifecycle()
+    val look = if (beside) rememberBesideLook(prefsNow) else null
+
+    /** Voltar dentro da página de cima, se ela tiver para onde. */
+    val inner = remember { InnerBack() }
+    fun back() {
+        if (!inner.step()) pop()
+    }
+    BackHandler { back() }
 
     /** O conteúdo de uma página (título, a página em si e a versão em baixo). [refresh]: ver [PageSlot]. */
     @Composable
-    fun SettingsPage(entry: Entry, @Suppress("UNUSED_PARAMETER") refresh: Int) {
+    fun PanelPage(entry: Entry) {
         // Nas subpáginas ← também volta (menos onde se escreve: aí ← anda no texto).
         val typing = entry.route is Route.TextEdit || entry.route is Route.BackupChannelAdd
         Column(
@@ -415,9 +427,46 @@ fun SettingsContent(
         }
     }
 
-    Box(
+    /** Uma página; [refresh]: ver [PageSlot]. */
+    @Composable
+    fun SettingsPage(entry: Entry, @Suppress("UNUSED_PARAMETER") refresh: Int) {
+        if (look == null) return PanelPage(entry)
+        val s = LocalStrings.current
+        val at = { key: String -> if (outgoing[entry] == null && entry === stack.last()) entry.returnKey = key }
+        when (val route = entry.route) {
+            is Route.SideButtons -> return Box(Modifier.fillMaxSize().leftGoesBack(enabled = true) { pop() }) {
+                BesideShortcuts(
+                    vm, route, entry.returnKey, look, at, onChange = { i -> push(Route.SideButtonPick(i), "sb:$i") }, onOptions = { i -> push(Route.SideButtonOptions(i, route), "sb:$i") },
+                    onAdd = { push(Route.SideButtonPick(null), "sb:add") },
+                )
+            }
+            Route.GroupsOrder -> return Box(Modifier.fillMaxSize().leftGoesBack(enabled = true) { pop() }) { BesideOrder(groupsInOrder(vm), look) { id, delta -> vm.moveGroup(id, delta) } }
+            is Route.ChannelsOrder -> return Box(Modifier.fillMaxSize().leftGoesBack(enabled = true) { pop() }) {
+                BesideOrder(channelsInOrder(vm, route.groupId), look) { key, delta -> vm.moveChannel(route.groupId, key, delta) }
+            }
+            else -> if (!route.isRows) return BesideOther { PanelPage(entry) }
+        }
+        val items = settingItems(entry.route, vm, player, playing, onManualTrack, ::push, ::pop, ::popNested, ::replace, ::popToCurrent)
+        Box(Modifier.fillMaxSize().leftGoesBack(enabled = entry.parent != null) { pop() }) {
+            // Páginas que carregam da rede: quando chegam as linhas, começa-se pela primeira.
+            key(items.any { it.key == LOADING_KEY }) {
+                BesideItems(
+                    items, entry.returnKey, look, root = entry.parent == null, about = { key -> if (entry.route == Route.Root) aboutPage(key, s) else null }, onAt = at,
+                    // Ligação: o veredicto está sempre à vista.
+                    below = if (entry.route != Route.Connection) null else {
+                        {
+                            val net by vm.net.state.collectAsStateWithLifecycle()
+                            NetVerdictCard(net, Modifier)
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    CompositionLocalProvider(LocalInnerBack provides inner) { Box(
         Modifier.fillMaxSize().onBackKey {
-            pop()
+            back()
             true
         },
     ) {
@@ -427,7 +476,8 @@ fun SettingsContent(
                 val out = outgoing[entry]
                 PageSlot(
                     target = out ?: if (entry === top) 0f else -1f,
-                    initial = if (entry === firstEntry) 0f else 1f,
+                    initial = if (entry === firstEntry && look == null) 0f else 1f,
+                    slides = if (look == null) null else DESIGN * 44,
                     active = entry === top,
                     returnKey = { entry.returnKey },
                     onGone = if (out != null) {
@@ -441,8 +491,16 @@ fun SettingsContent(
                 ) { refresh -> SettingsPage(entry, refresh) }
             }
         }
-    }
+    } }
 }
+
+/** Uma página só de linhas ([settingItems]); as outras têm o seu desenho. */
+private val Route.isRows: Boolean
+    get() = when (this) {
+        Route.ParentalGate, Route.SettingsGate, Route.LogoutGate, Route.NewPin, Route.GroupsOrder, is Route.SideButtons, is Route.BackupChannels, is Route.BackupChannelPick,
+        is Route.BackupChannelAdd, is Route.ChannelsOrder, is Route.TextEdit -> false
+        else -> true
+    }
 
 /**
  * Uma página das Definições no seu lugar da pilha: [target] 0 = à vista, −1 = tapada pela seguinte (à esquerda,
@@ -459,6 +517,8 @@ private fun PageSlot(
     active: Boolean,
     returnKey: () -> String?,
     onGone: (() -> Unit)?,
+    /** Quanto anda ao entrar e ao sair; null: um quarto da largura. */
+    slides: Dp?,
     content: @Composable (refresh: Int) -> Unit,
 ) {
     val position = remember { Animatable(initial) }
@@ -491,7 +551,7 @@ private fun PageSlot(
             .fillMaxSize()
             .graphicsLayer {
                 val p = position.value
-                translationX = p * size.width / 4f
+                translationX = p * (slides?.toPx() ?: (size.width / 4f))
                 alpha = 1f - abs(p).coerceAtMost(1f)
                 // Sem uma camada fora do ecrã para o esbater: na SHIELD eram ~30 ms de GPU por frame a deslizar.
                 compositingStrategy = CompositingStrategy.ModulateAlpha

@@ -23,7 +23,14 @@ final class LastPictures {
               model.player.state == .playing, model.player.hasPicture,
               !model.prefs.isLocked(playlist, channel.categoryId), !model.isChannelLockedSetting(channel) else { return }
         let target = file(playlist, channel), folder = self.folder, limit = Self.limit
+        #if DEBUG
+        let began = Date()
+        DebugLog.add("Pull: keeping the last picture")
+        #endif
         model.player.snapshot { image in
+            #if DEBUG
+            DebugLog.add("Pull: the last picture took \(Int(Date().timeIntervalSince(began) * 1000)) ms")
+            #endif
             // Fora da thread principal (ver VideoSnapshot).
             guard let image, !Self.plain(image) else { return }
             let scale = min(1, 1280 / CGFloat(max(image.width, 1)))

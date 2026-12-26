@@ -541,8 +541,9 @@ final class PadTests: TouchTests {
     private func smallMoves(_ name: String) {
         guard let at = corner() else { return XCTFail("there is no small player") }
         let size = app.frame.size
-        // (Os do meio dele: sem o X, o nome nem a pausa.)
-        moving(name, least: 3, only: CGRect(x: (at.middle.dx - 110) / size.width, y: (at.middle.dy - 25) / size.height, width: 200 / size.width, height: 50 / size.height))
+        // (Os do meio dele: sem o X, o nome nem a pausa. Num Mac do GitHub ocupado o canal daqui chega atrasado e o leitor pára até juntar uns segundos: espera-se
+        // por ele, e fica escrito quanto foi.)
+        moving(name, least: 3, only: CGRect(x: (at.middle.dx - 110) / size.width, y: (at.middle.dy - 25) / size.height, width: 200 / size.width, height: 50 / size.height), times: 5)
     }
 
     /// Um toque no leitor pequeno: grande outra vez.
@@ -571,9 +572,38 @@ final class PadTests: TouchTests {
         tap("TV guide", wait: 3); shot("u-guide")
         enlarge()
         pull("back-in-the-guide", (0.38, 0.25), (0.6, 0.75), left: false)
-        sees("Tonight")
+        // (O "Tonight" só lá está até às sete e meia da tarde.)
+        sees("Tomorrow")
         tap("Home screen", wait: 3); shot("u-home-as-always")
         XCTAssertNil(corner(), "the channel is not in the big picture of the home page")
+    }
+
+    /// Já no canto, a imagem continua a andar? Três filmes de oito idas: num ninguém pergunta nada à app; noutro também não, mas com o Mac muito ocupado; e no
+    /// último lê-se o ecrã depois de cada uma, como os outros testes fazem. (Uma vez ficou parada uns segundos, num Mac lento: assim vê-se de quem é a culpa. O que
+    /// a app sabe de cada ida está no registo dela, ver "Shown" e "Pull".)
+    func testFilmedInTheCorners() {
+        lie()
+        open(["-AppColors", "black", "-LogShown", "YES"] + Self.lumen + PhoneTests.stars)
+        watch()
+        for how in ["alone", "busy", "read"] {
+            if how == "busy" { ask("busy") }
+            ask("film"); pause(7)
+            print("== \(how): begins")
+            for i in 0..<8 {
+                let left = i % 2 == 0
+                if how == "read", i == 1 { paper("sample"); pause(1) }
+                swipe((0.38, 0.25), (left ? 0.2 : 0.6, 0.75)); pause(1)
+                if how == "read" {
+                    let began = Date(), at = corner()
+                    print("== \(at?.left == left ? "in its corner" : "NOT in its corner"), read in \(Int(Date().timeIntervalSince(began) * 1000)) ms")
+                }
+                pause(5)
+                touch(left ? 0.33 : 0.85, 0.86, wait: 3)
+            }
+            print("== \(how): ends")
+            ask("cut")
+            sees("Audio")
+        }
     }
 
     /// Em ecrã inteiro, o da barra: o menu e os botões da página, tapados, dizem o mesmo e estão mais acima.
@@ -611,6 +641,7 @@ final class PadTests: TouchTests {
         tap("Exit full screen", wait: 2.5)
         heard("read, out of full screen", 1)
         tap("Home screen", wait: 2); shot("u-read-home"); sees("Your channels"); sees("Watch")
+        print("== read, home: the menu can be touched: \(find("Channels", seconds: 3) != nil)")
         open(["-AppColors", "black"] + Self.lumen + PhoneTests.stars)
         watch()
         heard("the channel's page", nil)

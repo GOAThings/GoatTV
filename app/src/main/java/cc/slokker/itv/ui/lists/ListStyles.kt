@@ -7,7 +7,7 @@ import cc.slokker.itv.data.Prefs
 
 /** As listas de canais que esta app já tem ([Prefs.ListStyles]). */
 internal object ListStyles {
-    val BUILT = listOf(Prefs.ListStyles.CLASSIC, Prefs.ListStyles.ISLAND, Prefs.ListStyles.BESIDE, Prefs.ListStyles.TOP)
+    val BUILT = Prefs.ListStyles.IDS
 
     /** Nos testes na TV: a lista a usar em vez da escolhida nas Definições, que ficam como estão (ver ListSwitches). */
     var forTests by mutableStateOf<String?>(null)

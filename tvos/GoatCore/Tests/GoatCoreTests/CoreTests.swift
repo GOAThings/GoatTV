@@ -125,6 +125,7 @@ enum CoreTests {
         ("hudRulesFromTheSharedCore", hudRulesFromTheSharedCore),
         ("islandFromTheSharedCore", islandFromTheSharedCore),
         ("channelListsFromTheSharedCore", channelListsFromTheSharedCore),
+        ("besideWheelFromTheSharedCore", besideWheelFromTheSharedCore),
         ("logoTilesFromTheSharedCore", logoTilesFromTheSharedCore),
         ("recordingsOfPinChannels", recordingsOfPinChannels),
         ("lockedChannels", lockedChannels),
@@ -869,7 +870,7 @@ enum CoreTests {
 
     static func prefs() throws {
         let s: JSON = .object([
-            "show_numbers": false, "sort": "name", "info_seconds": 99, "logo_source": "pt", "stream_format": "m3u8", "hud_recents": false, "list_style": "beside",
+            "show_numbers": false, "sort": "name", "info_seconds": 99, "logo_source": "pt", "stream_format": "m3u8", "hud_recents": false, "list_style": "beside", "beside_color": true,
             "hidden_groups": .strings(["p:g"]), "channel_order": .object(["p:g": .strings(["b", "a"])]),
             "parental_pin_sha256": .string(String(repeating: "a", count: 64)), "epg_refresh_hours": 7,
             "merge_variants": .object(["p": true, "q": false]),
@@ -886,6 +887,13 @@ enum CoreTests {
         try expect(p.hudRecents, false)
         try expect(Prefs(settings: .object([:])).hudRecents, true)
         try expect(p.listStyle, Prefs.ListStyle.beside)
+        try expect(p.besideColor, true)
+        try expect(Prefs().besideColor, false)
+        // As duas listas que já não há: fica a que ficou.
+        try expect(Prefs(settings: .object(["list_style": .string("island")])).theme, Prefs.ListStyle.beside)
+        try expect(Prefs.Themes.all, ["glass", "shadow", "solid", "beside"])
+        try expect(Prefs.Themes.saves("solid").map { "\($0.key)=\($0.value)" }, ["list_style=classic", "panel_style=solid"])
+        try expect(Prefs.Themes.saves("beside").map { "\($0.key)=\($0.value)" }, ["list_style=beside"])
         try expect(Prefs(settings: .object(["list_style": .string("nope")])).listStyle, Prefs.ListStyle.classic)
         try expect(p.logoSource, "pt")
         try expect(p.streamFormat, "m3u8")

@@ -73,7 +73,7 @@ internal object SideActions {
         SideButtons.ASPECT -> listOf(s.aspectFit, s.aspectZoom, s.aspectFill).joinToString(" → ")
         SideButtons.AUDIO_LEVEL -> listOf(s.off, s.audioLevelLevel, s.audioLevelNight).joinToString(" → ")
         SideButtons.DEINTERLACE -> listOf(s.deinterlaceSmooth, s.deinterlaceNormal, s.off).joinToString(" → ")
-        SideButtons.NEXT_THEME -> listOf(Prefs.PanelStyles.GLASS, Prefs.PanelStyles.SHADOW, Prefs.PanelStyles.SOLID).joinToString(" → ") { s.panelStyleName(it) }
+        SideButtons.NEXT_THEME -> Prefs.Themes.IDS.joinToString(" → ") { s.themeName(it) }
         else -> null
     }
 
@@ -83,7 +83,6 @@ internal object SideActions {
     val ASPECTS = listOf(Prefs.Aspect.FIT, Prefs.Aspect.ZOOM, Prefs.Aspect.FILL)
     val AUDIO_LEVELS = listOf(Prefs.AudioLevel.OFF, Prefs.AudioLevel.LEVEL, Prefs.AudioLevel.NIGHT)
     val DEINTERLACES = listOf(Prefs.Deinterlace.SMOOTH, Prefs.Deinterlace.NORMAL, Prefs.Deinterlace.OFF)
-    val THEMES = listOf(Prefs.PanelStyles.GLASS, Prefs.PanelStyles.SHADOW, Prefs.PanelStyles.SOLID)
 
     fun aspectName(v: String, s: Strings) = when (v) { Prefs.Aspect.ZOOM -> s.aspectZoom; Prefs.Aspect.FILL -> s.aspectFill; else -> s.aspectFit }
     fun audioLevelName(v: String, s: Strings) = when (v) { Prefs.AudioLevel.LEVEL -> s.audioLevelLevel; Prefs.AudioLevel.NIGHT -> s.audioLevelNight; else -> s.off }

@@ -231,7 +231,8 @@ class Strings(context: Context) {
     val checkUpdates get() = s(R.string.check_updates)
     val checking get() = s(R.string.checking)
     val upToDate get() = s(R.string.up_to_date)
-    fun updateFailed(reason: String) = s(R.string.update_failed, reason)
+    /** Sem motivo, a frase acaba antes dos dois pontos. */
+    fun updateFailed(reason: String) = s(R.string.update_failed, reason).let { if (reason.isBlank()) it.trimEnd { c -> c.isWhitespace() || c in ":：\u00A0\u202F" } else it }
     val sendReport get() = s(R.string.send_report)
     val sendReportSub get() = s(R.string.send_report_sub)
     val closedUnexpectedly get() = s(R.string.closed_unexpectedly)
@@ -717,6 +718,7 @@ class Strings(context: Context) {
     // ---- Player ----
     val pressBackToExit get() = s(R.string.press_back_to_exit)
     val tuning get() = s(R.string.tuning)
+    val connecting get() = s(R.string.connecting)
     val reconnecting get() = s(R.string.reconnecting)
     fun reconnectAttempt(channel: String, n: Int) = s(R.string.reconnect_attempt, channel, n)
     val backOn get() = s(R.string.back_on)
@@ -844,16 +846,43 @@ class Strings(context: Context) {
     val channelNumbers get() = s(R.string.channel_numbers)
     val channelLogos get() = s(R.string.channel_logos)
     val panelStyle get() = s(R.string.panel_style)
-    fun panelStyleName(id: String) = s(
+    fun themeName(id: String) = s(
         when (id) {
             "shadow" -> R.string.panel_style_shadow
             "solid" -> R.string.panel_style_solid
+            "beside" -> R.string.list_style_beside
             else -> R.string.panel_style_glass
         },
     )
-    val panelStyleGlassSub get() = s(R.string.panel_style_glass_sub)
-    val panelStyleShadowSub get() = s(R.string.panel_style_shadow_sub)
-    val panelStyleSolidSub get() = s(R.string.panel_style_solid_sub)
+    fun themeSub(id: String) = s(
+        when (id) {
+            "shadow" -> R.string.panel_style_shadow_sub
+            "solid" -> R.string.panel_style_solid_sub
+            "beside" -> R.string.list_style_beside_sub
+            else -> R.string.panel_style_glass_sub
+        },
+    )
+    // O tema "ao lado da imagem": a cor à volta, os atalhos, e o que se diz de cada página das Definições por baixo da imagem.
+    val besideBackground get() = s(R.string.beside_background)
+    val besideBackgroundSub get() = s(R.string.beside_background_sub)
+    val besideColor get() = s(R.string.beside_color)
+    val besideOwn get() = s(R.string.beside_own)
+    val besideAboutChannel get() = s(R.string.beside_about_channel)
+    val besideAboutPlayback get() = s(R.string.beside_about_playback)
+    val besideAboutPicture get() = s(R.string.beside_about_picture)
+    val besideAboutConnection get() = s(R.string.beside_about_connection)
+    val besideAboutZapping get() = s(R.string.beside_about_zapping)
+    val besideAboutGuide get() = s(R.string.beside_about_guide)
+    val besideAboutAppearance get() = s(R.string.beside_about_appearance)
+    val besideAboutChannels get() = s(R.string.beside_about_channels)
+    val besideAboutGeneral get() = s(R.string.beside_about_general)
+    val besideAboutLists get() = s(R.string.beside_about_lists)
+    val besideAboutParental get() = s(R.string.beside_about_parental)
+    val besideAboutAccount get() = s(R.string.beside_about_account)
+    val besideAboutChange get() = s(R.string.beside_about_change)
+    val besideAboutRecordings get() = s(R.string.beside_about_recordings)
+    val besideAboutSettings get() = s(R.string.beside_about_settings)
+    fun besideAboutOwn(most: Int) = s(R.string.beside_about_own, most)
     val whiteSelector get() = s(R.string.panel_style_shadow_white)
     val whiteSelectorSub get() = s(R.string.white_selector_sub)
     val opening get() = s(R.string.opening)
@@ -870,14 +899,6 @@ class Strings(context: Context) {
         },
     )
     val guideStyle get() = s(R.string.guide_style)
-    fun listStyleName(id: String) = s(
-        when (id) {
-            "island" -> R.string.list_style_island
-            "beside" -> R.string.list_style_beside
-            "top" -> R.string.list_style_top
-            else -> R.string.list_style_classic
-        },
-    )
     fun guideStyleName(id: String) = s(if (id == "stage") R.string.guide_style_stage else R.string.guide_style_classic)
     val guideColor get() = s(R.string.guide_color)
     fun guideColorName(id: String) = s(if (id == "grey") R.string.guide_color_grey else R.string.guide_color_black)

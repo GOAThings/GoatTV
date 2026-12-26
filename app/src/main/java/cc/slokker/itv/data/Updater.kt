@@ -33,7 +33,7 @@ class Updater(private val context: Context, private val http: OkHttpClient, priv
 
     private val _installFailures = MutableSharedFlow<String?>(extraBufferCapacity = 1)
 
-    /** Motivos de instalações falhadas (do instalador do Android), para a app os mostrar por extenso; null: a pessoa disse que não. */
+    /** Instalações que o Android recusou, com o motivo quando é coisa que se leia ("" quando não é); null: a pessoa disse que não. */
     val installFailures: SharedFlow<String?> = _installFailures
 
     /** true: a app está aberta e di-lo ela (na TV, na ilha). */

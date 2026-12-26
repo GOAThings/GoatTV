@@ -75,7 +75,7 @@ struct ConnectionNotice: View {
             return Said(channel: channel, kind: .quiet, part: part)
         }
         if told { return nil }
-        return Said(channel: channel, kind: .tuning, part: IslandPart(key: Self.key, title: channel.name, sub: s.r("tuning").withoutDots, channel: channel, end: .turning(.white)))
+        return Said(channel: channel, kind: .tuning, part: IslandPart(key: Self.key, title: channel.name, channel: channel, wait: s.r("connecting"), waiting: true))
     }
 
     /// O que aconteceu, numa linha.
@@ -142,6 +142,7 @@ struct ConnectionNotice: View {
         case .source where model.player.onBackup: arrived(was.channel)
         case .dropped, .stuck:
             island.finish(Self.key, stay: IslandRule.backMs, last: IslandPart(key: Self.key, title: s.r("back_on"), sub: was.channel.name, channel: was.channel, end: .mark("checkmark", IslandColors.green)))
+        case .tuning: island.finish(Self.key)
         default:
             var last = was.part
             if case .turning(let color, _) = last.end { last.end = .turning(color, closed: true) }
@@ -164,17 +165,19 @@ struct ConnectionNotice: View {
     }
 }
 
-/// Para que canal se mudou, com uma das listas de canais novas: o número, o nome e o programa, no lugar do cartão de baixo. O anel só aparece se ele demorar a
-/// abrir. [token]: cada vez que se diz; [stay]: quanto fica depois de abrir.
+/// Para que canal se mudou, com uma das listas de canais novas: o número, o nome e o programa, no lugar do cartão de baixo. Se ele demorar a abrir, a segunda
+/// linha diz que está a ligar, sem a ilha mudar de tamanho. [token]: cada vez que se diz; [stay]: quanto fica depois de abrir.
 struct ZapNotice: View {
     @Environment(AppModel.self) private var model
     let connecting: Bool
     let shown: Bool
     let token: Int
     let stay: Double
-    @State private var ring: IslandEnd?
+    @State private var slow = false
     /// O mesmo que [opening], para quem já está à espera dele.
     @State private var busy = false
+    /// O que já se disse até ao fim: fechar o guia, ou escolher outro tema, não o diz outra vez.
+    @State private var told: String?
 
     private static let key = "zap"
 
@@ -184,7 +187,7 @@ struct ZapNotice: View {
     private var part: IslandPart? {
         guard let channel = model.current else { return nil }
         let programme = Guide.nowNext(model.programmes(for: channel), now: nowMs()).now?.title
-        var part = IslandPart(key: Self.key, title: channel.name, sub: programme ?? (opening ? model.strings.r("tuning").withoutDots : nil), channel: channel, end: ring)
+        var part = IslandPart(key: Self.key, title: channel.name, sub: programme ?? model.strings.r("no_guide_info"), channel: channel, wait: model.strings.r("connecting"), waiting: slow)
         if model.prefs.showNumbers, channel.num > 0 { part.lead = "\(channel.num)" }
         return part
     }
@@ -194,25 +197,30 @@ struct ZapNotice: View {
             .frame(width: 0, height: 0)
             .onChange(of: opening, initial: true) { _, now in busy = now }
             .task(id: "\(model.current?.key ?? "")|\(token)|\(opening)") {
-                if opening {
-                    ring = nil
-                    try? await Task.sleep(for: .milliseconds(900))
-                    if !Task.isCancelled { ring = .turning(.white) }
-                } else if ring != nil {
-                    ring = .turning(.white, closed: true)
-                    try? await Task.sleep(for: .milliseconds(500))
-                    if !Task.isCancelled { ring = nil }
-                }
+                slow = false
+                guard opening else { return }
+                try? await Task.sleep(for: .milliseconds(900))
+                if !Task.isCancelled { slow = true }
             }
             .task(id: "\(model.current?.key ?? "")|\(token)|\(shown)") {
                 let island = model.island
                 guard shown, let part else { return island.finish(Self.key) }
-                island.atOnce()
-                island.restart(.tuning, part)
+                let zap = "\(model.current?.key ?? "")|\(token)"
+                var says = told != zap
+                if says {
+                    island.atOnce()
+                    island.restart(.tuning, part)
+                }
                 // (Logo a seguir a mudar, o player ainda não sabe que vai abrir outro.)
                 try? await Task.sleep(for: .milliseconds(120))
-                while !Task.isCancelled, busy { try? await Task.sleep(for: .milliseconds(100)) }
-                if !Task.isCancelled { island.finish(Self.key, stay: model.failoverConnecting == nil ? Int64(stay * 1000) : 0) }
+                while !Task.isCancelled, busy {
+                    if !says { island.restart(.tuning, part) }
+                    says = true
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+                guard !Task.isCancelled, says else { return }
+                told = zap
+                island.finish(Self.key, stay: model.failoverConnecting == nil ? Int64(stay * 1000) : IslandRule.handMs)
             }
             .onChange(of: part) { _, now in if shown, let now { model.island.change(now) } }
             .onDisappear { model.island.finish(Self.key) }

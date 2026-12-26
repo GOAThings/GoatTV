@@ -342,4 +342,20 @@ class IslandTest {
         assertNull(Island.neck(0f, 0f, 28f, 5f, 0f, 15f, 1f))
         assertNull(Island.neck(0f, 0f, 28f, 45f, 0f, 15f, 0f))
     }
+
+    @Test
+    fun `do nome do canal para a procura de outra fonte a ilha nao fecha`() {
+        island.put("zap", IslandKind.TUNING, 0)
+        assertEquals("350:zap", run(350, 1_000))
+        // Não abriu: o nome espera um instante pelo que se vai dizer, e o que vem a seguir não espera para se mostrar.
+        island.finish("zap", 1_200, Island.HAND_MS)
+        island.look(1_200)
+        island.put("connection", IslandKind.TUNING, 1_230)
+        assertEquals("1230:zap 1400:connection", run(1_230, 5_000))
+        // Com a ilha fechada continua a esperar para ver se demora.
+        island.finish("connection", 6_000)
+        assertNull(island.look(6_000).big)
+        island.put("connection", IslandKind.TUNING, 6_010)
+        assertEquals("6010:- 6360:connection", run(6_010, 9_000))
+    }
 }

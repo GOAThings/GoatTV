@@ -39,34 +39,67 @@ extension CoreTests {
         try expect(OpenRetry.busyCodes, [403, 406, 458, 503, 509])
     }
 
-    /// As listas de canais novas são do Kotlin (ListDriverTest): aqui confere-se que o que se pinta, as teclas e o voo chegam ao Swift.
+    /// A lista ao lado da imagem é do Kotlin (ListDriverTest): aqui confere-se que o que se pinta e as teclas chegam ao Swift.
     static func channelListsFromTheSharedCore() throws {
         try expect(SceneSprite.allKnown, true)
-        for style in ["island", "beside", "top"] {
-            let list = ListDriver(style: style)
-            list.fit(wide: 1280, high: 720, guide: 520, text: 1, still: false)
-            list.channels(count: 21, playing: 4, keep: 4, now: 0)
-            list.words(rows: 6, chosen: 2, foot: style == "top" ? [] : [2, 1], firstButton: style == "top" ? 4 : -1, now: 0)
-            list.open(words: 300, now: 1)
-            let scene = list.scene(now: 4)
-            try expect(scene.sprites.contains { $0.kind == .tile && $0.index == 4 }, true, style)
-            try expect(scene.boxes.isEmpty, style == "beside", style)
-            try expect(scene.picture == nil, style != "beside", style)
-            try expect(list.press(0, 1, run: false, now: 4), .step, style)
-            list.step(words: 200, run: false, now: 4)
-            try expect(list.chosen, 5, style)
-            try expect(list.press(-1, 0, run: false, now: 5), .groups, style)
-            list.turn(to: .groups, words: 200, now: 5)
-            try expect(list.level, .groups, style)
-            try expect(list.press(1, 0, run: false, now: 6), .pick, style)
-            list.turn(to: .channels, words: 200, now: 6)
-            try expect(list.select(), .play, style)
-            list.choose(now: 8)
-            try expect(list.flight(now: 8.5) == nil, style == "beside", style)
-            try expect(list.guidePlace.width > 300, true, style)
-        }
+        try expect(ListDriver.Action.allKnown, true)
+        let list = ListDriver()
+        list.fit(wide: 1280, high: 720, still: false)
+        list.channels(count: 21, playing: 4, keep: 4)
+        list.words(rows: 6, chosen: 2, now: 0)
+        list.shortcuts(count: 5, own: 3, home: 2)
+        list.open(now: 1)
+        let scene = list.scene(now: 4)
+        try expect(scene.sprites.contains { $0.kind == .tile && $0.index == 4 }, true)
+        try expect(scene.picture?.x, BesideSize.left)
+        try expect(scene.around, 1)
+        try expect(scene.under, 1)
+        try expect(list.press(0, 1, run: false, now: 4), .step)
+        list.step(run: false, now: 4)
+        try expect(list.chosen, 5)
+        // Os grupos, e a seguir os atalhos, já em cima das Definições.
+        try expect(list.press(-1, 0, run: false, now: 5), .groups)
+        list.turn(to: .groups, now: 5)
+        try expect(list.level, .groups)
+        try expect(list.press(-1, 0, run: false, now: 6), .moved)
+        try expect(list.inShortcuts, true)
+        try expect(list.pick, 2)
+        try expect(list.scene(now: 9).sprites.filter { $0.kind == .shortcut }.count, 5)
+        try expect(list.select(), .shortcut)
+        try expect(list.press(1, 0, run: false, now: 9), .moved)
+        try expect(list.press(1, 0, run: false, now: 10), .pick)
+        list.turn(to: .channels, now: 10)
+        list.guide(true, now: 11)
+        try expect(list.scene(now: 13).guideAlpha, 1)
+        try expect(list.scene(now: 13).under, 0)
+        list.guide(false, now: 13)
+        try expect(list.select(), .play)
+        list.choose(now: 15)
+        try expect(list.seen(now: 18), false)
+        // Com as definições abertas a imagem fica ao lado, sem a lista.
+        list.keep(true, now: 20)
+        try expect(list.scene(now: 23).picture?.x, BesideSize.left)
+        try expect(list.scene(now: 23).sprites.isEmpty, true)
         let time = SteadyTime(now: 0)
         try expect(time.frame(16_666_666) > 0.016, true)
+    }
+
+    /// As linhas do guia de um canal e das definições: a escolhida a meio, em grande, e as outras a apagar-se para as pontas.
+    static func besideWheelFromTheSharedCore() throws {
+        let wheel = BesideWheel()
+        wheel.fit(wide: 1280, high: 720, still: false)
+        wheel.jump(3)
+        let scene = wheel.scene(rows: 9, now: 0, tile: { $0 != 4 }, faint: { $0 == 2 })
+        let names = scene.sprites.filter { $0.kind == .name || $0.kind == .rowName }
+        try expect(names.first { $0.index == 3 }?.scale, 1)
+        try expect(names.first { $0.index == 4 }?.kind, .rowName)
+        try expect((names.first { $0.index == 2 }?.alpha ?? 1) < (names.first { $0.index == 4 }?.alpha ?? 0), true)
+        try expect(scene.sprites.filter { $0.kind == .more }.map(\.index), [3])
+        wheel.to(4, run: false, now: 1)
+        try expect(wheel.rests(now: 1.05), false)
+        try expect(wheel.rests(now: 4), true)
+        try expect(wheel.scene(rows: 9, now: 4, tile: { _ in true }, faint: { _ in false }).sprites.first { $0.kind == .name && $0.scale > 0.99 }?.index, 4)
+        try expect(BesideGlow.of(0x808080), 0x2A3446)
     }
 
     /// Um logótipo vermelho de uma cor só fica branco num mosaico vermelho; sem nada à vista, não há mosaico.

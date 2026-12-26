@@ -24,9 +24,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.BuildConfig
-import cc.slokker.itv.ui.lists.BesideFace
 import cc.slokker.itv.ui.lists.NewList
 import cc.slokker.itv.ui.lists.listFace
+import cc.slokker.itv.ui.settings.BesidePlain
+import cc.slokker.itv.ui.settings.BesideRecordings
+import cc.slokker.itv.ui.settings.BesideSecond
+import cc.slokker.itv.ui.settings.InnerBack
+import cc.slokker.itv.data.recording.RecordingInfo
 import cc.slokker.itv.ui.lists.ListActions
 import cc.slokker.itv.ui.lists.ListStyles
 import cc.slokker.itv.ui.AppNotice
@@ -120,6 +124,7 @@ import android.util.Log
 import cc.slokker.itv.data.SportsHub
 import cc.slokker.itv.data.Reminder
 import cc.slokker.itv.data.Channel
+import cc.slokker.itv.data.PlaylistContent
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.ui.theme.LocalPanelStyle
 import kotlinx.coroutines.flow.collectLatest
@@ -714,9 +719,9 @@ fun PlayerScreen(vm: AppViewModel) {
                 savePicture()
             }
             Prefs.SideButtons.NEXT_THEME -> {
-                val next = SideActions.next(SideActions.THEMES, prefs.panelStyle)
-                vm.setPref(Prefs.Key.PANEL_STYLE, next)
-                vm.notify(AppNotice.value(s.panelStyle, s.panelStyleName(next), NoticeMark.THEME))
+                val next = SideActions.next(Prefs.Themes.IDS, prefs.theme)
+                Prefs.Themes.saves(next).forEach { (key, value) -> vm.setPref(key, value) }
+                vm.notify(AppNotice.value(s.panelStyle, s.themeName(next), NoticeMark.THEME))
             }
             Prefs.SideButtons.LOCK_AGAIN -> vm.lockAgain()
             // Automático → cada qualidade do stream a dar → Automático; com uma só, diz que não há por onde escolher.
@@ -972,6 +977,9 @@ fun PlayerScreen(vm: AppViewModel) {
     // Outro canal ou o player a fechar: o teletexto fecha.
     DisposableEffect(Unit) { onDispose { vm.teletextOpen.value = false } }
 
+    /** Nas gravações do tema "ao lado da imagem", Voltar sai primeiro das escolhas de uma. */
+    val recordingsBack = remember { InnerBack() }
+
     /** Voltar recua um nível (a ordem está em [tvBack]). */
     fun goBack() {
         val now = SystemClock.uptimeMillis()
@@ -979,7 +987,7 @@ fun PlayerScreen(vm: AppViewModel) {
             numberEntry = numberEntry.isNotEmpty(),
             pin = pinFor != null || channelPin != null,
             playlistMenu = playlistMenu,
-            popup = popups.busy || listFace?.state?.asking != null,
+            popup = popups.busy,
             secondPicker = showSecondPicker,
             search = showSearch,
             backup = showBackup,
@@ -1000,11 +1008,11 @@ fun PlayerScreen(vm: AppViewModel) {
             TvBack.CLOSE_PIN -> cancelPin()
             // Com as opções de uma lista abertas, primeiro volta-se às listas.
             TvBack.CLOSE_PLAYLIST_MENU -> if (playlistMenuBack.stepBack?.invoke() != true) playlistMenu = false
-            TvBack.POPUP_BACK -> if (listFace?.state?.answer() != true) popups.back()
+            TvBack.POPUP_BACK -> popups.back()
             TvBack.SECOND_PICKER -> if (!secondPicker.back()) showSecondPicker = false
             TvBack.CLOSE_SEARCH -> showSearch = false
             TvBack.CLOSE_BACKUP -> showBackup = false
-            TvBack.CLOSE_RECORDINGS -> showRecordings = false
+            TvBack.CLOSE_RECORDINGS -> if (!recordingsBack.step()) showRecordings = false
             TvBack.CLOSE_SPORTS -> showSports = false
             TvBack.CLOSE_GUIDE -> {
                 showGuide = false
@@ -1287,7 +1295,7 @@ fun PlayerScreen(vm: AppViewModel) {
             val rects = if (multi) tileRects(tileCount, dualLayout) else listOf(TileRect(0f, 0f, 1f, 1f))
             BoxWithConstraints(Modifier.fillMaxSize().stepsAside(aside, stage)) {
                 val tileModifiers = rects.map { r -> Modifier.offset(maxWidth * r.x, maxHeight * r.y).size(maxWidth * r.w, maxHeight * r.h) }
-                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier).then((listFace as? BesideFace)?.picture ?: Modifier).numbersHere()) {
+                Box(tileModifiers[0].then(if (guideStage != null) Modifier.stageFit { stageFit.value } else Modifier).then(listFace?.picture ?: Modifier).numbersHere()) {
                     AndroidView(
                         factory = { ctx ->
                             VideoView(ctx).also { view ->
@@ -1558,22 +1566,19 @@ fun PlayerScreen(vm: AppViewModel) {
             AnimatedVisibility(
                 visible = showSearch,
                 modifier = Modifier.align(Alignment.CenterStart),
-                enter = fadeIn() + slideInHorizontally { -it / 4 },
-                exit = fadeOut() + slideOutHorizontally { -it / 4 },
+                enter = sheetIn(listFace != null),
+                exit = sheetOut(listFace != null),
             ) {
-                SearchPanel(
-                    vm = vm,
-                    width = (prefs.panelWidth + 60).dp,
-                    onPick = { hit ->
-                        val p = hit.programme
-                        if (p != null && p.startMs > System.currentTimeMillis()) {
-                            vm.toggleReminder(hit.channel, p)
-                        } else {
-                            orBack({ showSearch = true }) { vm.play(hit.channel, vm.groupFor(hit.channel)) }
-                            showSearch = false
-                        }
-                    },
-                )
+                val pick = { hit: AppViewModel.SearchHit ->
+                    val p = hit.programme
+                    if (p != null && p.startMs > System.currentTimeMillis()) {
+                        vm.toggleReminder(hit.channel, p)
+                    } else {
+                        orBack({ showSearch = true }) { vm.play(hit.channel, vm.groupFor(hit.channel)) }
+                        showSearch = false
+                    }
+                }
+                if (listFace != null) BesidePlain { width -> SearchPanel(vm, width, pick, bare = true) } else SearchPanel(vm, (prefs.panelWidth + 60).dp, pick)
             }
 
             // Os canais de reserva (no Modo TV Pro, as fontes do canal) abrem-se na ilha; já lá estão à espera com o "Mais" aberto ou com o canal por abrir.
@@ -1589,33 +1594,17 @@ fun PlayerScreen(vm: AppViewModel) {
             }
 
             AnimatedVisibility(
-                visible = showRecordings,
-                modifier = Modifier.align(Alignment.CenterStart),
-                enter = fadeIn() + slideInHorizontally { -it / 4 },
-                exit = fadeOut() + slideOutHorizontally { -it / 4 },
-            ) {
-                RecordingsPanel(vm, width = (prefs.panelWidth + 120).dp, onPlay = { info ->
-                    showRecordings = false
-                    orBack({ showRecordings = true }) { vm.playRecording(info) }
-                })
-            }
-
-            AnimatedVisibility(
                 visible = showSecondPicker,
                 modifier = Modifier.align(Alignment.CenterStart),
-                enter = fadeIn() + slideInHorizontally { -it / 4 },
-                exit = fadeOut() + slideOutHorizontally { -it / 4 },
+                enter = sheetIn(listFace != null),
+                exit = sheetOut(listFace != null),
             ) {
-                SecondChannelPicker(
-                    vm = vm,
-                    state = secondPicker,
-                    replacing = pickerSlot,
-                    width = (prefs.panelWidth + 60).dp,
-                    onPick = { content, ch, group ->
-                        orBack({ showSecondPicker = true }) { vm.openExtra(content, ch, group, pickerSlot) }
-                        showSecondPicker = false
-                    },
-                )
+                val pick = { content: PlaylistContent, ch: Channel, group: String ->
+                    orBack({ showSecondPicker = true }) { vm.openExtra(content, ch, group, pickerSlot) }
+                    showSecondPicker = false
+                }
+                if (listFace != null) BesideSecond(vm, secondPicker, pickerSlot, pick)
+                else SecondChannelPicker(vm, secondPicker, replacing = pickerSlot, width = (prefs.panelWidth + 60).dp, onPick = pick)
             }
 
 
@@ -1679,7 +1668,7 @@ fun PlayerScreen(vm: AppViewModel) {
                 val state by rememberUpdatedState {
                     listOfNotNull(
                         "at ${current.key}", if (playback.failure != null) "failed" else if (playback.ready) "on" else "opening", panel.name, "guide".takeIf { showGuide }, "settings".takeIf { showSettings },
-                        "bar".takeIf { hudShown }, "row".takeIf { hudShown && hud.row }, "menu".takeIf { popups.busy }, "lists".takeIf { listFace?.state?.asking != null }, "search".takeIf { showSearch }, "recordings".takeIf { showRecordings },
+                        "bar".takeIf { hudShown }, "row".takeIf { hudShown && hud.row }, "menu".takeIf { popups.busy }, "shortcuts".takeIf { panel == Panel.Groups && listFace?.state?.inShortcuts == true }, "search".takeIf { showSearch }, "recordings".takeIf { showRecordings },
                         island.big?.let { "island:${it.form}" }, "pin".takeIf { pinFor != null || channelPin != null },
                     ).joinToString(" ")
                 }
@@ -1792,12 +1781,14 @@ fun PlayerScreen(vm: AppViewModel) {
                         onCloseEpg = lists.closeGuide,
                     )
                 }
-                listFace?.let { NewList(it, panel, panelGroup, openGroup(), current, { playback.ready }, vm, island, playlistMenu, epgPanelChannel, lists) }
+                listFace?.let { NewList(it, panel, panelGroup, openGroup(), current, { playback.ready }, vm, playlistMenu, epgPanelChannel, showSettings || showRecordings || showSearch || showSecondPicker, lists) }
             }
 
-            // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra.
+            // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra. No tema "ao lado da imagem" são como a
+            // lista dele, no preto.
+            val beside = listFace != null
             AnimatedVisibility(
-                visible = showSettings && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
+                visible = showSettings && !beside && Prefs.PanelStyles.isShadow(LocalPanelStyle.current),
                 modifier = Modifier.fillMaxSize(),
                 enter = fadeIn(),
                 exit = fadeOut(),
@@ -1808,15 +1799,28 @@ fun PlayerScreen(vm: AppViewModel) {
             AnimatedVisibility(
                 visible = showSettings,
                 modifier = Modifier.align(Alignment.CenterStart),
-                enter = fadeIn() + slideInHorizontally { -it / 4 },
-                exit = fadeOut() + slideOutHorizontally { -it / 4 },
+                enter = sheetIn(beside),
+                exit = sheetOut(beside),
             ) {
-                SettingsSheet(vm, player, current, startAtEpg = settingsAtEpg, startAtConnection = settingsAtConnection, startAtNewPlaylist = settingsAtNewPlaylist, onManualTrack = playback::onManualTrack, onClose = {
+                SettingsSheet(vm, player, current, beside = beside, startAtEpg = settingsAtEpg, startAtConnection = settingsAtConnection, startAtNewPlaylist = settingsAtNewPlaylist, onManualTrack = playback::onManualTrack, onClose = {
                     showSettings = false
                     settingsAtEpg = false
                     settingsAtConnection = false
                     settingsAtNewPlaylist = false
                 })
+            }
+
+            AnimatedVisibility(
+                visible = showRecordings,
+                modifier = Modifier.align(Alignment.CenterStart),
+                enter = sheetIn(beside),
+                exit = sheetOut(beside),
+            ) {
+                val play = { info: RecordingInfo ->
+                    showRecordings = false
+                    orBack({ showRecordings = true }) { vm.playRecording(info) }
+                }
+                if (beside) BesideRecordings(vm, recordingsBack, play) else RecordingsPanel(vm, width = (prefs.panelWidth + 120).dp, onPlay = play)
             }
 
             // Os números do canal, no canto da imagem: a linha pequena (Ligação → Gráfico no vídeo), que se abre num cartão.
@@ -1850,6 +1854,10 @@ fun PlayerScreen(vm: AppViewModel) {
 }
 
 
+
+/** Um painel à esquerda a chegar e a sair; no tema "ao lado da imagem" ([beside]) a imagem é que se afasta, e ele só aparece. */
+private fun sheetIn(beside: Boolean) = if (beside) fadeIn(tween(160, delayMillis = 60)) else fadeIn() + slideInHorizontally { -it / 4 }
+private fun sheetOut(beside: Boolean) = if (beside) fadeOut(tween(120)) else fadeOut() + slideOutHorizontally { -it / 4 }
 
 /** O escurecido do lado das listas; em árabe elas estão à direita, e ele também. */
 private fun Modifier.sideShade(brush: Brush) = drawBehind {

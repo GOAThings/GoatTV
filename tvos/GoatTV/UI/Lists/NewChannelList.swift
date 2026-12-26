@@ -2,8 +2,8 @@ import GoatCore
 import SwiftUI
 import UIKit
 
-/// Uma das listas de canais novas (Definições → Aspeto → Lista de canais), por cima do vídeo. Fica sempre montada, já com tudo pronto, e só se vê quando se
-/// abre: aqui enche-se com o que o modelo sabe e recebem-se as teclas; o resto é do ListController. Faz o que a clássica faz, e é preta em todos os temas.
+/// A lista de canais do tema "ao lado da imagem", por cima do vídeo. Fica sempre montada, já com tudo pronto, e só se vê quando se abre: aqui enche-se com o que
+/// o modelo sabe e recebem-se as teclas; o resto é do ListController. Faz o que a clássica faz.
 struct NewChannelList: View {
     @Environment(AppModel.self) private var model
     @Environment(RowMenu.self) private var menus
@@ -14,14 +14,17 @@ struct NewChannelList: View {
     let controller: ListController
     /// O que está aberto; nil: fechada.
     let level: ListDriver.Level?
+    /// As definições (ou as gravações) estão abertas: a imagem fica ao lado para elas.
+    let aside: Bool
     /// O grupo que se percorre.
     let group: String
     /// O canal de quem se vê o guia.
     let guide: Channel?
     let now: Int64
     let focus: FocusState<PlayerScreen.Focus?>.Binding
-    /// Os botões ao pé dos grupos, em duas filas.
-    let buttons: [[ListRow]]
+    /// Os atalhos à esquerda dos grupos: os da app e, a partir de [own], os escolhidos nas definições.
+    let shortcuts: [ListShortcut]
+    let own: Int
     let run: (ListController.Order) -> Void
     let back: () -> Void
     let touch: () -> Void
@@ -33,7 +36,8 @@ struct NewChannelList: View {
     @State private var last: Channel?
     /// OK mantido na linha em que se está, e onde está o logótipo dela: corre um traço à volta dele.
     @State private var spot = RowSpot()
-    @State private var held: ListController.Piece?
+    @State private var held: ListStage.Piece?
+    @State private var look = BesideLook()
 
     /// O que muda o que a lista diz.
     private struct Facts: Equatable {
@@ -51,21 +55,6 @@ struct NewChannelList: View {
         let language: String
     }
 
-    /// As medidas e as cores com que se pinta.
-    private struct Look: Equatable {
-        let size: CGSize
-        let scale: Int
-        let text: Double
-        let accent: String
-        let logos: Bool
-        let still: Bool
-        let rtl: Bool
-        let guide: CGFloat
-    }
-
-    private var rtl: Bool { direction == .rightToLeft }
-    /// Um ponto do desenho (1280 na largura do ecrã), com a interface no tamanho escolhido.
-    private var unit: CGFloat { 1.5 * CGFloat(model.prefs.uiScale) / 100 }
     private var channels: [Channel] { model.switching ? [] : model.channels(in: group) }
 
     private var facts: Facts {
@@ -75,34 +64,39 @@ struct NewChannelList: View {
                      language: model.strings.watchingNow)
     }
 
-    private func look(_ size: CGSize) -> Look {
-        let prefs = model.prefs
-        // A mesma largura que o guia tem ao lado da lista clássica, sem passar do ecrã.
-        let guide = min(model.panelPoints(prefs.panelWidth + 150), size.width - 260 * unit)
-        return Look(size: size, scale: prefs.uiScale, text: Self.text(prefs.textSize), accent: prefs.accent, logos: prefs.showLogos, still: still, rtl: rtl, guide: guide)
-    }
-
-    private static func text(_ size: String) -> Double { size == "small" ? 0.9 : size == "large" ? 1.15 : 1 }
-
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
                 StageSurface(stage: controller.stage)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
+                BesideUnder(controller: controller, look: look, now: now)
                 if let logo = held?.logo {
-                    Color.clear.holdRing(spot, round: held?.logoRound ?? 0, color: .white).frame(width: logo.width, height: logo.height).offset(x: logo.minX, y: logo.minY).allowsHitTesting(false)
+                    // (Os sítios contam-se da esquerda.)
+                    Color.clear.holdRing(spot, round: held?.logoRound ?? 0, color: .white).frame(width: logo.width, height: logo.height).offset(x: logo.minX, y: logo.minY)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .environment(\.layoutDirection, .leftToRight)
+                        .allowsHitTesting(false)
                 }
                 if level != nil { keys }
-                if let channel = guide ?? (controller.guideBox == nil ? nil : last) { panel(channel) }
+                if let channel = guide ?? (controller.guideAlpha > 0 ? last : nil) {
+                    BesideGuide(channel: channel, list: controller, look: look, now: now, open: guide != nil, focus: focus, touch: touch, onPlay: { onPlay(channel) },
+                                onCatchup: { onCatchup(channel, $0) }, onBack: onGuideBack)
+                        .id(channel.uid)
+                }
             }
-            .onChange(of: look(geo.size), initial: true) { _, look in fit(look) }
+            .onChange(of: BesideLook(model.prefs, size: geo.size, pixels: pixels, rtl: direction == .rightToLeft, still: still), initial: true) { _, new in
+                look = new
+                controller.fit(new)
+            }
         }
         .ignoresSafeArea()
-        // O sítio de cada coisa conta-se da esquerda; quem troca os lados em árabe é a própria lista.
         .onChange(of: facts, initial: true) { _, _ in fill() }
         .onChange(of: rows, initial: true) { _, rows in fill(rows) }
-        .onChange(of: level) { was, now in turn(was, now) }
+        .onChange(of: shortcuts, initial: true) { _, _ in controller.set(shortcuts: shortcuts, own: own, home: own - 1, title: model.strings.r("beside_own")) }
+        .onChange(of: model.prefs.besideColor, initial: true) { _, on in controller.glow(on) }
+        .onChange(of: level, initial: true) { was, now in turn(was == now ? nil : was, now) }
+        .onChange(of: aside, initial: true) { _, on in if on || controller.shown { controller.keep(on) } }
         .onChange(of: guide?.uid) { _, uid in
             if let guide { last = guide }
             controller.guide(uid != nil)
@@ -134,7 +128,7 @@ struct NewChannelList: View {
         .accessibilityLabel(spoken)
         .onMoveCommand { direction in
             touch()
-            if let order = controller.move(direction, rtl: rtl) { run(order) }
+            if let order = controller.move(direction) { run(order) }
         }
         .onExitCommand(perform: back)
         .holds(spot, model.strings.r("more"), open: hold)
@@ -163,27 +157,19 @@ struct NewChannelList: View {
         }
     }
 
-    /// O que o VoiceOver diz do canal em que se está.
+    /// O que o VoiceOver diz de onde se está.
     private var spoken: String {
-        guard level == .channels, let channel = controller.chosen else { return "" }
-        let text = self.text(of: channel)
-        return [text.number, text.name, text.programme, text.left].compactMap { $0 }.joined(separator: ", ")
-    }
-
-    /// O guia do canal, no sítio que a forma preta lhe abre: só se vê o que já está aberto.
-    private func panel(_ channel: Channel) -> some View {
-        let place = controller.driver.guidePlace, size = CGSize(width: CGFloat(place.width) * unit, height: CGFloat(place.height) * unit)
-        return GuideWindow(controller: controller, place: place, unit: unit) {
-            ChannelGuidePanel(channel: channel, now: now, focus: focus, focusValue: { PlayerScreen.Focus.programme($0) }, onPlay: { onPlay(channel) },
-                              onCatchup: { onCatchup(channel, $0) }, onBack: onGuideBack, bare: size)
+        guard let level else { return "" }
+        if level == .channels {
+            guard let channel = controller.chosen else { return "" }
+            let text = Self.text(of: channel, model)
+            return [text.number, text.name, text.programme, text.left].compactMap { $0 }.joined(separator: ", ")
         }
+        if let it = controller.spot?.shortcut { return [it.name, it.about].compactMap { $0 }.joined(separator: ", ") }
+        return [controller.row?.name, controller.row?.more].compactMap { $0 }.joined(separator: ", ")
     }
 
     // MARK: Encher
-
-    private func fit(_ look: Look) {
-        controller.fit(size: look.size, unit: unit, pixels: pixels, text: CGFloat(look.text), rtl: look.rtl, accent: look.accent, guide: look.guide, still: look.still, logos: look.logos)
-    }
 
     private func fill() {
         let model = self.model
@@ -192,18 +178,14 @@ struct NewChannelList: View {
         controller.set(channels: channels, playing: model.current)
     }
 
-    private func text(of channel: Channel) -> ListChannelText { Self.text(of: channel, model) }
-
     private static func text(of channel: Channel, _ model: AppModel) -> ListChannelText {
         let prefs = model.prefs, s = model.strings, now = nowMs(), playing = channel.uid == model.current?.uid
         let programme = prefs.epgInList ? Guide.nowNext(model.programmes(for: channel), now: now).now : nil
         var text = ListChannelText(name: channel.name)
         if prefs.showNumbers { text.number = "\(channel.num)" }
         if let programme {
-            let minutes = "\(max(0, (programme.endMs - now + 59_999) / 60_000))"
             text.programme = programme.title
-            text.left = s.r("minutes_left", minutes)
-            text.minutes = s.r("minutes", minutes)
+            text.left = s.minutesLeft(programme, now)
             text.done = programme.progress(now: now)
         } else if playing {
             text.programme = s.watchingNow
@@ -221,14 +203,11 @@ struct NewChannelList: View {
     private var rows: [ListRow] {
         let s = model.strings
         if level == .playlists {
-            return model.playlists.map { ListRow(id: $0.id, name: $0.name, end: $0.type.label, more: $0.type.label, check: $0.id == model.content?.playlist.id) } +
-                [ListRow(id: Self.add, name: s.r("add_playlist"), icon: "plus")]
+            return model.playlists.map { ListRow(id: $0.id, name: $0.name, more: $0.type.label, check: $0.id == model.content?.playlist.id) } + [ListRow(id: Self.add, name: s.r("add_playlist"))]
         }
         return model.groups.map { group in
-            let count = model.channels(in: group.id).count, special = group.id == SpecialCategory.favorites || FavoriteLists.listId(of: group.id) != nil
             let lock: ListRow.Lock = !model.isGroupLockable(group.id) ? .none : model.isGroupLocked(group.id) ? .closed : .open
-            return ListRow(id: group.id, name: group.name, end: "\(count)", more: s.channelCount(count),
-                           icon: special ? "star.fill" : group.id == SpecialCategory.recent ? "clock.arrow.circlepath" : "list.bullet", lock: lock)
+            return ListRow(id: group.id, name: group.name, more: s.channelCount(model.channels(in: group.id).count), lock: lock)
         }
     }
 
@@ -237,8 +216,7 @@ struct NewChannelList: View {
 
     private func fill(_ rows: [ListRow]) {
         let lists = level == .playlists
-        let chosen = rows.firstIndex { lists ? $0.check : $0.id == group } ?? 0
-        controller.set(rows: rows, chosen: chosen, buttons: lists ? [] : buttons, heading: lists ? model.strings.r("playlists") : nil,
+        controller.set(rows: rows, chosen: rows.firstIndex { lists ? $0.check : $0.id == group } ?? 0, heading: lists ? model.strings.r("playlists") : nil,
                        hint: lists ? model.strings.r("playlist_hold_hint") : nil)
     }
 
@@ -250,60 +228,68 @@ struct NewChannelList: View {
     }
 }
 
-/// A ListStage no ecrã do SwiftUI. É sempre a mesma: não se faz outra quando o ecrã se refaz.
-private struct StageSurface: UIViewRepresentable {
-    let stage: ListStage
-
-    func makeUIView(context: Context) -> UIView {
-        let host = StageHost()
-        host.isUserInteractionEnabled = false
-        host.addSubview(stage)
-        return host
-    }
-
-    func updateUIView(_ view: UIView, context: Context) {
-        if stage.superview !== view { view.addSubview(stage) }
-        view.setNeedsLayout()
-    }
-
-    private final class StageHost: UIView {
-        override func layoutSubviews() {
-            super.layoutSubviews()
-            for view in subviews where view.frame != bounds { view.frame = bounds }
-        }
+extension BesideLook {
+    /// O ecrã como está, com a interface e o texto no tamanho escolhido.
+    init(_ prefs: Prefs, size: CGSize, pixels: CGFloat, rtl: Bool, still: Bool) {
+        self.init(size: size, unit: 1.5 * CGFloat(prefs.uiScale) / 100, pixels: pixels, text: CGFloat(Prefs.TextSize.scale(prefs.textSize)), rtl: rtl, accent: prefs.accent, logos: prefs.showLogos, still: still)
     }
 }
 
-/// O guia de um canal dentro do que a forma preta já abriu.
-private struct GuideWindow<Content: View>: View {
-    @Environment(\.layoutDirection) private var direction
-    let controller: ListController
-    /// O sítio do guia todo aberto (medidas do desenho).
-    let place: SceneBox
-    let unit: CGFloat
-    @ViewBuilder let content: Content
+extension Strings {
+    /// Quanto falta de um programa.
+    func minutesLeft(_ programme: EpgEntry, _ now: Int64) -> String { r("minutes_left", "\(max(0, (programme.endMs - now + 59_999) / 60_000))") }
 
-    /// Da esquerda do ecrã (em árabe, a lista está do outro lado).
-    private func left(_ box: SceneBox) -> CGFloat {
-        direction == .rightToLeft ? controller.stage.bounds.width - CGFloat(box.x + box.width) * unit : CGFloat(box.x) * unit
+    /// "Agora": a etiqueta da app está em maiúsculas em algumas línguas, e aqui é uma palavra como a hora ao lado.
+    var nowWord: String {
+        let word = r("now").lowercased(with: locale)
+        return word.prefix(1).uppercased(with: locale) + word.dropFirst()
     }
+}
+
+/// O que se vê por baixo da imagem com a lista aberta: o que dá a seguir no canal em que se está, o que está a dar nos canais do grupo, ou o que o atalho faz.
+private struct BesideUnder: View {
+    @Environment(AppModel.self) private var model
+    let controller: ListController
+    let look: BesideLook
+    let now: Int64
 
     var body: some View {
-        let box = controller.guideBox
-        content
-            .environment(\.layoutDirection, direction)
-            .offset(x: left(place), y: CGFloat(place.y) * unit)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .mask(alignment: .topLeading) {
-                if let box {
-                    RoundedRectangle(cornerRadius: CGFloat(box.radius) * unit)
-                        .frame(width: max(1, CGFloat(box.width) * unit), height: max(1, CGFloat(box.height) * unit))
-                        .offset(x: left(box), y: CGFloat(box.y) * unit)
+        let spot = controller.spot, shortcut = spot?.shortcut, picture = look.picture
+        if look.size.width > 0 {
+            ZStack(alignment: .topLeading) {
+                UnderPicture(look: look, top: picture.cardsTop) {
+                    AtRest(value: shortcut == nil ? spot : nil) { spot in
+                        ProgrammeCards(cards: cards(spot), look: look, badge: controller.badge)
+                    }
+                }
+                UnderPicture(look: look, top: picture.wordsTop) {
+                    AtRest(value: shortcut, rest: .milliseconds(60)) { UnderWords(look: look, title: $0.name, text: $0.about) }
                 }
             }
-            // (A 0 não recebia o foco.)
-            .opacity(max(0.02, controller.guideAlpha))
-            // Os sítios contam-se da esquerda.
-            .environment(\.layoutDirection, .leftToRight)
+            .modifier(Seen(controller: controller))
+        }
+    }
+
+    /// (Só isto muda em cada frame.)
+    private struct Seen: ViewModifier {
+        let controller: ListController
+        func body(content: Content) -> some View { content.opacity(controller.under) }
+    }
+
+    private func cards(_ spot: ListController.Spot) -> [ProgrammeCard] {
+        let _ = model.guideVersion
+        let s = model.strings, now = max(self.now, nowMs())
+        func card(_ channel: Channel, _ programme: EpgEntry?, _ top: String, named: Bool) -> ProgrammeCard {
+            ProgrammeCard(id: "\(channel.uid)|\(programme?.startMs ?? 0)", channel: channel, programme: programme, top: top, title: programme?.title ?? s.noGuideInfo,
+                          done: programme.flatMap { $0.isOn(at: now) ? $0.progress(now: now) : nil }, named: named)
+        }
+        switch spot {
+        case .channel(let channel):
+            return Array(model.programmes(for: channel).filter { $0.endMs > now }.prefix(BesideSize.cards)).map { card(channel, $0, $0.isOn(at: now) ? s.nowWord : hhmm($0.start), named: false) }
+        case .group(let id):
+            if model.isGroupLocked(id) { return [] }
+            return Array(model.channels(in: id).prefix(BesideSize.cards)).map { card($0, Guide.nowNext(model.programmes(for: $0), now: now).now, $0.name, named: true) }
+        case .shortcut: return []
+        }
     }
 }

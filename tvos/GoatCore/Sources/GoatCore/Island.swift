@@ -39,6 +39,8 @@ public final class IslandRule {
 
     /// Quanto fica o visto de que o canal voltou, e o anel cheio de que abriu.
     public static var backMs: Int64 { GoatShared.Island.companion.BACK_MS }
+    /// Quanto o nome do canal ainda espera pelo que se vai dizer da ligação dele.
+    public static var handMs: Int64 { GoatShared.Island.companion.HAND_MS }
     public static var openedMs: Int64 { GoatShared.Island.companion.OPENED_MS }
 
     /// Começa (ou muda, no sítio) uma coisa que dura até [finish].

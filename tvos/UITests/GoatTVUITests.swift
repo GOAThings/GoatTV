@@ -271,72 +271,244 @@ final class GoatTVUITests: XCTestCase {
         }
     }
 
-    /// A ilha dos avisos: a sintonizar, um favorito, o temporizador, e o que num teste não acontece (ver IslandDemo), com uma e com duas
-    /// pequenas ao lado. As teclas são do cartão que tem botões. Também em alemão e em árabe (ver as capturas).
-    /// As listas de canais novas, em cada uma: abrir, um passo, a correr, os grupos e os botões deles, o guia de um canal, e OK (a forma que voa para a ilha).
-    func testLists() {
-        for style in ["island", "beside", "top"] {
-            app.terminate()
-            app.launchArguments = arguments("list_style=\(style)")
-            app.launch()
-            pause(26)
-            press(.left, wait: 0.1); shot("\(style)-opening")
-            pause(1.5); shot("\(style)-open")
-            XCTAssertTrue(app.buttons["newlist"].exists, "a lista \(style) não abriu")
-            press(.down, wait: 0.05); shot("\(style)-step")
-            pause(1.2); shot("\(style)-next")
-            for _ in 0..<5 { press(.down, wait: 0.01) }
-            shot("\(style)-running")
-            pause(1.8)
-            press(.left, wait: 0.1); shot("\(style)-turning")
-            pause(1.5); shot("\(style)-groups")
-            press(.left, wait: 1); shot("\(style)-buttons")
-            press(.up, wait: 0.6)
-            press(.right, wait: 1.8)
-            press(.right, wait: 0.15); shot("\(style)-guide-opening")
-            pause(2); shot("\(style)-guide")
-            press(.down, wait: 0.8); shot("\(style)-guide-next")
-            press(.left, wait: 1.5); shot("\(style)-back")
-            press(.down, wait: 1.2)
-            press(.select, wait: 0.1); shot("\(style)-leaving")
-            shot("\(style)-flying")
-            pause(1.2); shot("\(style)-island")
-            XCTAssertFalse(app.buttons["newlist"].exists, "a lista \(style) não fechou")
-            pause(8)
-            press(.left, wait: 1.5)
-            press(.menu, wait: 1.5); shot("\(style)-closed")
-            XCTAssertFalse(app.buttons["newlist"].exists, "Voltar não fechou a lista \(style)")
-            XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    /// Os temas: escolhe-se "ao lado da imagem" nas Definições, que ficam na mesma página e na mesma linha já com o desenho dele; e volta-se ao vidro pelas
+    /// escolhas por baixo da imagem.
+    func testThemes() {
+        app.launch()
+        pause(26)
+        press(.left, wait: 2)
+        press(.left, wait: 2)
+        guard focusGear() else { return shot("no-gear") }
+        press(.select, wait: 2)
+        open("appearance"); shot("appearance")
+        XCTAssertFalse(app.buttons["list_style"].exists, "a lista dos canais ainda tem uma linha só dela")
+        XCTAssertFalse(app.buttons["beside_color"].exists, "o fundo aparece sem ser no tema dele")
+        open("panel_style"); shot("themes")
+        XCTAssertFalse(app.buttons["theme_island"].exists || app.buttons["theme_top"].exists, "ainda há as listas que saíram")
+        // Cada tema refaz as linhas: a escolhida tem de continuar a ser a mesma, senão o OK seguinte escolhia outro.
+        for theme in ["shadow", "solid", "glass", "shadow"] {
+            // (Logo na direção certa: parado no fim da lista, o painel fechava-se sozinho ao fim de 15 segundos.)
+            if focus("theme_\(theme)", theme == "glass" ? .up : .down) { press(.select, wait: 2.5) }
+            shot("themes-\(theme)")
+            XCTAssertTrue(app.buttons["theme_\(theme)"].hasFocus, "mudar para \(theme) perdeu a linha")
         }
-        for style in ["island", "beside", "top"] {
+        open("theme_beside"); pause(1.5); shot("themes-beside")
+        XCTAssertTrue(app.buttons["theme_beside"].hasFocus, "mudar de tema perdeu a linha")
+        press(.menu, wait: 1.5); shot("themes-beside-appearance")
+        XCTAssertTrue(app.buttons["panel_style"].hasFocus, "Voltar não regressou à linha do tema")
+        press(.right, wait: 1); shot("themes-chips")
+        XCTAssertEqual(app.buttons["panel_style"].value as? String, "Beside the picture", "as escolhas não abriram na de agora")
+        for _ in 0..<3 { press(.left, wait: 0.4) }
+        press(.select, wait: 2); shot("themes-glass-again")
+        XCTAssertTrue(app.buttons["panel_style"].hasFocus, "voltar ao vidro perdeu a linha")
+        XCTAssertTrue(app.buttons["panel_width"].exists, "o vidro ficou sem a largura dos painéis")
+        // E outra vez para o tema: a ilha não volta a dizer o canal, que não mudou.
+        open("panel_style"); open("theme_beside"); pause(1)
+        for _ in 0..<4 where app.buttons["theme_beside"].exists || app.buttons["panel_style"].exists || app.buttons["appearance"].exists { press(.menu, wait: 1) }
+        shot("themes-closed")
+        XCTAssertFalse(says("zap"), "a ilha disse outra vez o canal ao mudar de tema")
+    }
+
+    /// A ilha está a dizer isto.
+    private func says(_ key: String) -> Bool { app.descendants(matching: .any)["island:\(key)"].exists }
+
+    /// A lista ao lado da imagem: abrir, um passo, a correr, o guia de um canal, os grupos, os atalhos, as Definições com as escolhas por baixo da imagem, a cor
+    /// do canal à volta, e OK num canal.
+    func testLists() {
+        app.launchArguments = arguments("list_style=beside,side_buttons=[next_theme|audio|refresh_guide]")
+        app.launch()
+        pause(26)
+        press(.left, wait: 0.1); shot("beside-opening")
+        pause(2.5); shot("beside-channels")
+        let list = app.buttons["newlist"]
+        XCTAssertTrue(list.hasFocus, "a lista não abriu")
+        press(.down, wait: 0.05); shot("beside-step")
+        pause(1.8); shot("beside-next")
+        for _ in 0..<5 { press(.down, wait: 0.01) }
+        shot("beside-running")
+        for _ in 0..<5 { press(.up, wait: 0.3) }
+        press(.right, wait: 0.15); shot("beside-guide-opening")
+        pause(2.5); shot("beside-guide")
+        XCTAssertTrue(app.buttons["programme:now"].hasFocus, "o guia do canal não abriu no que está a dar")
+        press(.down, wait: 0.6); press(.down, wait: 1.5); shot("beside-guide-next")
+        for _ in 0..<4 { press(.up, wait: 0.4) }
+        pause(1); shot("beside-guide-past")
+        press(.left, wait: 1.8); shot("beside-back")
+        XCTAssertTrue(list.hasFocus, "← não voltou aos canais")
+        press(.left, wait: 0.1); shot("beside-turning")
+        pause(2.5); shot("beside-groups")
+        press(.down, wait: 0.5); press(.down, wait: 2); shot("beside-groups-next")
+        press(.left, wait: 2); shot("beside-shortcuts")
+        XCTAssertTrue(list.label.hasPrefix("Settings"), "os atalhos não abriram nas Definições: \(list.label)")
+        press(.down, wait: 1.5); shot("beside-shortcuts-own")
+        press(.up, wait: 0.8)
+        press(.select, wait: 2.5); shot("beside-settings")
+        XCTAssertTrue(app.buttons["current"].hasFocus, "as Definições não abriram na primeira linha")
+        if choose("appearance", .down) {
+            pause(1); shot("beside-settings-appearance")
+            press(.select, wait: 2)
+        }
+        if choose("panel_style", .down) { pause(1.2); shot("beside-appearance") }
+        if choose("beside_color", .down) {
+            press(.right, wait: 1); press(.right, wait: 1); shot("beside-background")
+            XCTAssertEqual(app.buttons["beside_color"].value as? String, "Colour of the channel", "→ não andou nas escolhas")
+            press(.select, wait: 1.5); shot("beside-background-colour")
+        }
+        press(.menu, wait: 0.8)
+        if choose("side_buttons", .down) { press(.select, wait: 2); shot("beside-own-shortcuts"); press(.menu, wait: 1.5) }
+        XCTAssertTrue(app.buttons["side_buttons"].hasFocus, "Voltar não regressou à linha de onde se veio")
+        // Depois de uma página de dentro, Voltar nas escolhas de uma linha sai só delas.
+        if choose("beside_color", .up) {
+            press(.right, wait: 0.8); press(.menu, wait: 1.2)
+            XCTAssertTrue(app.buttons["beside_color"].hasFocus, "Voltar nas escolhas saiu da página")
+            XCTAssertNotEqual(app.buttons["beside_color"].value as? String, "Colour of the channel", "Voltar não saiu das escolhas")
+        }
+        for _ in 0..<3 where !app.buttons["appearance"].exists { press(.menu, wait: 1.2) }
+        XCTAssertTrue(app.buttons["appearance"].hasFocus, "Voltar não regressou às Definições")
+        press(.menu, wait: 2); shot("beside-settings-closed")
+        press(.left, wait: 2.5); shot("beside-colour")
+        press(.down, wait: 2); shot("beside-colour-next")
+        press(.down, wait: 1.2)
+        press(.select, wait: 0.1); shot("beside-leaving")
+        pause(1.2); shot("beside-island")
+        XCTAssertFalse(list.exists, "a lista não fechou")
+        pause(12)
+        // Fechar o guia não faz a ilha dizer outra vez o canal.
+        guide(open: true); guide(open: false); shot("beside-guide-closed")
+        XCTAssertFalse(says("zap"), "a ilha disse outra vez o canal ao fechar o guia")
+        pause(3)
+        press(.left, wait: 1.5)
+        press(.menu, wait: 1.5); shot("beside-closed")
+        XCTAssertFalse(list.exists, "Voltar não fechou a lista")
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+        for (language, settings) in [("ar", ""), ("de", ",ui_scale=120,text_size=large")] {
             app.terminate()
-            app.launchArguments = arguments("list_style=\(style)", language: "ar", locale: "ar")
+            app.launchArguments = arguments("list_style=beside,side_buttons=[next_theme|audio]" + settings, language: language, locale: language)
             app.launch()
             pause(26)
-            press(.left, wait: 1.8)
-            if !app.buttons["newlist"].exists { press(.right, wait: 1.8) }
-            press(.down, wait: 1.2); shot("\(style)-ar")
-            press(.left, wait: 2); shot("\(style)-ar-left")
+            // (Na TV o ecrã não se espelha em árabe.)
+            press(.left, wait: 2.5); shot("beside-\(language)")
+            press(.right, wait: 2.5); shot("beside-\(language)-guide")
+            press(.left, wait: 1.8); press(.left, wait: 2.5); shot("beside-\(language)-groups")
+            press(.left, wait: 2); shot("beside-\(language)-shortcuts")
+            press(.select, wait: 2.5)
+            if choose("appearance", .down) { press(.select, wait: 2); shot("beside-\(language)-appearance") }
+            if choose("accent", .down) { press(.right, wait: 1); shot("beside-\(language)-chips") }
         }
     }
 
-    /// As listas novas em filme (film=true no workflow): o que se mexe só se vê assim. No fim de cada uma, OK com a ilha livre: a forma voa para ela.
-    func testListsFilm() {
-        for style in ["island", "beside", "top"] {
-            app.terminate()
-            app.launchArguments = arguments("list_style=\(style)")
-            app.launch()
-            pause(24)
-            calm(); press(.left, wait: 2)
-            press(.down, wait: 1.2); press(.down, wait: 1.2)
-            press(.right, wait: 2.5); press(.left, wait: 1.5)
-            press(.left, wait: 1.5); press(.right, wait: 1.5)
-            press(.down, wait: 1.2)
-            calm(); press(.select, wait: 0.01)
-            for i in 0..<4 { shot("film-\(style)-\(i)") }
-            pause(3)
-            XCTAssertFalse(app.buttons["newlist"].exists, "a lista \(style) não fechou")
+    /// As outras páginas do mesmo tema: uma escolha comprida, a ligação, as listas, pôr grupos por ordem, o PIN (que não é só linhas) e as gravações.
+    func testBesidePages() {
+        app.launchArguments = arguments("list_style=beside")
+        app.launch()
+        pause(24)
+        press(.left, wait: 2); press(.left, wait: 2); press(.left, wait: 1.5); press(.select, wait: 2.5)
+        press(.select, wait: 2); shot("page-channel")
+        if choose("net", .down) { press(.select, wait: 2.5); shot("page-connection"); press(.menu, wait: 1.5) }
+        press(.left, wait: 1.5)
+        XCTAssertTrue(app.buttons["current"].hasFocus, "← não voltou à página de antes")
+        if choose("playback", .down) {
+            press(.select, wait: 2); shot("page-playback")
+            press(.select, wait: 1.5); shot("page-playback-off")
+            press(.select, wait: 1.5)
+            if choose("audio_language", .down) { press(.select, wait: 2); shot("page-languages"); press(.menu, wait: 1.5) }
+            XCTAssertTrue(app.buttons["audio_language"].hasFocus, "Voltar de uma escolha não regressou à linha")
+            press(.menu, wait: 1.5)
         }
+        if choose("lists", .down) {
+            press(.select, wait: 2); shot("page-lists")
+            if choose("p:demo", .down) { press(.select, wait: 2); shot("page-playlist") }
+            if choose("groups", .down) { press(.select, wait: 2); shot("page-groups") }
+            if choose("reorder", .up) {
+                press(.select, wait: 2); press(.select, wait: 1); shot("page-in-the-hand")
+                let id = "o:Movies"
+                XCTAssertTrue(app.buttons[id].exists, "a primeira linha não é a dos filmes")
+                press(.down, wait: 1); shot("page-moved")
+                XCTAssertTrue(app.buttons[id].hasFocus, "a linha não foi com ↓")
+                press(.up, wait: 0.8); press(.select, wait: 1); press(.menu, wait: 1.5)
+            }
+            for _ in 0..<4 where !app.buttons["lists"].exists { press(.menu, wait: 1.2) }
+        }
+        if choose("parental", .down) {
+            press(.select, wait: 1.5); press(.select, wait: 2); shot("page-pin")
+            XCTAssertTrue(app.buttons["5"].hasFocus, "o PIN abriu sem foco nas teclas")
+            press(.menu, wait: 1.5); press(.menu, wait: 1.5)
+        }
+        press(.menu, wait: 2)
+        // As gravações: grava-se um programa do guia do canal, e desmarca-se.
+        press(.left, wait: 2); press(.right, wait: 2.5); press(.down, wait: 1)
+        hold(2); shot("page-hold-programme")
+        if choose("row:record", .down, steps: 4) { press(.select, wait: 2) }
+        shot("page-programme-marked")
+        // (Do guia para o canal, e daí para os grupos e os atalhos.)
+        press(.left, wait: 1.8); press(.left, wait: 2); press(.left, wait: 1.5); press(.up, wait: 0.8)
+        press(.select, wait: 2.5); shot("page-recordings")
+        press(.right, wait: 1); shot("page-recordings-chips")
+        press(.menu, wait: 1); press(.menu, wait: 2); shot("page-closed")
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// A procura e o segundo canal no mesmo tema: a imagem fica ao lado; na procura a linha escolhida é branca, sem caixa à volta; e o segundo canal escolhe-se em
+    /// três passos (a lista, o grupo e o canal), em que ← e Voltar recuam um, para a linha de onde se veio.
+    func testBesideSearch() {
+        app.launchArguments = arguments("list_style=beside")
+        app.launch()
+        pause(24)
+        if openHud("more"), choose("more:search") {
+            press(.select, wait: 2.5); shot("search")
+            let field = app.textFields.firstMatch
+            XCTAssertTrue(field.hasFocus, "a procura abriu sem o foco no campo")
+            press(.select, wait: 2.5); shot("search-keyboard")
+            field.typeText("me")
+            pause(1.5); press(.menu, wait: 2); shot("search-found")
+            press(.down, wait: 1); press(.down, wait: 1); shot("search-row")
+            for _ in 0..<3 where app.textFields.firstMatch.exists { press(.menu, wait: 1.5) }
+            shot("search-closed")
+        }
+        pause(2)
+        if openHud("more"), choose("more:second_channel") {
+            press(.select, wait: 2.5); shot("second-playlists")
+            XCTAssertTrue(app.buttons["p:demo"].hasFocus, "o segundo canal não abriu nas listas")
+            press(.select, wait: 2.5); press(.down, wait: 0.6); press(.down, wait: 1.5); shot("second-groups")
+            let group = focusedRow("g:")
+            XCTAssertNotNil(group, "a lista não abriu os grupos dela")
+            press(.select, wait: 2.5); shot("second-channels")
+            XCTAssertNotNil(focusedRow("c:"), "o grupo não abriu os canais dele")
+            press(.left, wait: 2)
+            XCTAssertEqual(focusedRow("g:"), group, "← não voltou ao grupo de onde se veio")
+            press(.select, wait: 2); press(.menu, wait: 2)
+            XCTAssertEqual(focusedRow("g:"), group, "Voltar não regressou ao grupo de onde se veio")
+            press(.menu, wait: 2)
+            XCTAssertTrue(app.buttons["p:demo"].hasFocus, "Voltar dos grupos não regressou às listas")
+            press(.select, wait: 2); press(.down, wait: 0.5); press(.down, wait: 0.5); press(.select, wait: 2); press(.down, wait: 0.8)
+            press(.select, wait: 10); shot("second-watching")
+            // Com vários canais no ecrã a lista é a de sempre.
+            press(.select, wait: 1.5); if focus("hud:channels", .left, steps: 8) { press(.select, wait: 2.5) }
+            shot("second-list")
+            XCTAssertFalse(app.buttons["newlist"].exists, "com dois canais abriu a lista ao lado da imagem")
+        }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// A linha com o foco de uma página ao lado da imagem, se o nome dela começa por [prefix].
+    private func focusedRow(_ prefix: String) -> String? {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).allElementsBoundByIndex.first { $0.hasFocus }?.identifier
+    }
+
+    /// A lista ao lado da imagem em filme (film=true no workflow): o que se mexe só se vê assim.
+    func testListsFilm() {
+        app.launchArguments = arguments("list_style=beside")
+        app.launch()
+        pause(24)
+        calm(); press(.left, wait: 2)
+        press(.down, wait: 1.2); press(.down, wait: 1.2)
+        press(.right, wait: 2.5); press(.left, wait: 1.5)
+        press(.left, wait: 1.5); press(.left, wait: 1.5); press(.right, wait: 1); press(.right, wait: 1.5)
+        press(.down, wait: 1.2)
+        calm(); press(.select, wait: 0.01)
+        for i in 0..<4 { shot("film-beside-\(i)") }
+        pause(3)
+        XCTAssertFalse(app.buttons["newlist"].exists, "a lista não fechou")
     }
 
     /// Espera que a ilha não tenha nada a dizer da ligação (os canais de demonstração são públicos e às vezes param).
@@ -345,6 +517,8 @@ final class GoatTVUITests: XCTestCase {
         for _ in 0..<40 where busy.exists { pause(1) }
     }
 
+    /// A ilha dos avisos: a sintonizar, um favorito, o temporizador, e o que num teste não acontece (ver IslandDemo), com uma e com duas
+    /// pequenas ao lado. As teclas são do cartão que tem botões. Também em alemão e em árabe (ver as capturas).
     func testIsland() {
         app.launch()
         pause(22)
@@ -550,7 +724,7 @@ final class GoatTVUITests: XCTestCase {
     /// Os menus que saem de uma linha mantendo OK (um canal da lista clássica e da nova, um programa do guia, o próprio vídeo), com as listas de favoritos;
     /// os números do canal no canto da imagem; e os canais de reserva na ilha: pegar num, mudá-lo de sítio, tirá-lo e juntar outro.
     func testHoldMenus() {
-        for style in ["classic", "island", "beside", "top"] {
+        for style in ["classic", "beside"] {
             app.terminate()
             app.launchArguments = arguments("favorite_lists_on=true,list_style=\(style)") + ["-UITestSpare", "1"]
             app.launch()
@@ -579,7 +753,8 @@ final class GoatTVUITests: XCTestCase {
         if app.buttons["row:record"].exists { press(.menu, wait: 1.5) }
         guide(open: false); pause(7)
         if openHud("more"), choose("more:settings") {
-            press(.select, wait: 2); open("current"); open("info"); pause(3); shot("numbers")
+            press(.select, wait: 2.5); press(.select, wait: 2)
+            if choose("info", .down) { press(.select, wait: 4); shot("numbers") }
             press(.down, wait: 1); press(.right, wait: 0.6); press(.select, wait: 2); shot("numbers-all")
             press(.down, wait: 0.5); press(.down, wait: 1); shot("numbers-further")
             press(.menu, wait: 2); shot("numbers-small")
