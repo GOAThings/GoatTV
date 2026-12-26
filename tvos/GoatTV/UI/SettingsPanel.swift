@@ -2243,8 +2243,22 @@ extension SettingsPanel {
     /// O que se diz de cada página, em cima da linha que a abre.
     private func about(_ id: String) -> String? {
         guard page == .root else { return nil }
-        let pages = ["playback", "picture", "connection", "zapping", "guide", "appearance", "channels", "general", "lists", "parental", "account"]
-        return id == "current" ? s.r("beside_about_channel") : pages.contains(id) ? s.r("beside_about_" + id) : nil
+        // (Por extenso, para os testes verem que os textos existem.)
+        return switch id {
+        case "current": s.r("beside_about_channel")
+        case "playback": s.r("beside_about_playback")
+        case "picture": s.r("beside_about_picture")
+        case "connection": s.r("beside_about_connection")
+        case "zapping": s.r("beside_about_zapping")
+        case "guide": s.r("beside_about_guide")
+        case "appearance": s.r("beside_about_appearance")
+        case "channels": s.r("beside_about_channels")
+        case "general": s.r("beside_about_general")
+        case "lists": s.r("beside_about_lists")
+        case "parental": s.r("beside_about_parental")
+        case "account": s.r("beside_about_account")
+        default: nil
+        }
     }
 
     /// As escolhas de uma página de escolher, para se verem sem a abrir: quais, a que está a valer, e escolher uma.
