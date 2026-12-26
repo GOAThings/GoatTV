@@ -26,6 +26,9 @@ import cc.slokker.itv.ui.lists.ListSwitches
 import cc.slokker.itv.BuildConfig
 import cc.slokker.itv.ui.lists.NewList
 import cc.slokker.itv.ui.lists.listFace
+import cc.slokker.itv.ui.settings.BesideRecordings
+import cc.slokker.itv.ui.settings.InnerBack
+import cc.slokker.itv.data.recording.RecordingInfo
 import cc.slokker.itv.ui.lists.ListActions
 import cc.slokker.itv.ui.lists.ListStyles
 import cc.slokker.itv.ui.AppNotice
@@ -971,6 +974,9 @@ fun PlayerScreen(vm: AppViewModel) {
     // Outro canal ou o player a fechar: o teletexto fecha.
     DisposableEffect(Unit) { onDispose { vm.teletextOpen.value = false } }
 
+    /** Nas gravações do tema "ao lado da imagem", Voltar sai primeiro das escolhas de uma. */
+    val recordingsBack = remember { InnerBack() }
+
     /** Voltar recua um nível (a ordem está em [tvBack]). */
     fun goBack() {
         val now = SystemClock.uptimeMillis()
@@ -1003,7 +1009,7 @@ fun PlayerScreen(vm: AppViewModel) {
             TvBack.SECOND_PICKER -> if (!secondPicker.back()) showSecondPicker = false
             TvBack.CLOSE_SEARCH -> showSearch = false
             TvBack.CLOSE_BACKUP -> showBackup = false
-            TvBack.CLOSE_RECORDINGS -> showRecordings = false
+            TvBack.CLOSE_RECORDINGS -> if (recordingsBack.step?.invoke() != true) showRecordings = false
             TvBack.CLOSE_SPORTS -> showSports = false
             TvBack.CLOSE_GUIDE -> {
                 showGuide = false
@@ -1588,18 +1594,6 @@ fun PlayerScreen(vm: AppViewModel) {
             }
 
             AnimatedVisibility(
-                visible = showRecordings,
-                modifier = Modifier.align(Alignment.CenterStart),
-                enter = fadeIn() + slideInHorizontally { -it / 4 },
-                exit = fadeOut() + slideOutHorizontally { -it / 4 },
-            ) {
-                RecordingsPanel(vm, width = (prefs.panelWidth + 120).dp, onPlay = { info ->
-                    showRecordings = false
-                    orBack({ showRecordings = true }) { vm.playRecording(info) }
-                })
-            }
-
-            AnimatedVisibility(
                 visible = showSecondPicker,
                 modifier = Modifier.align(Alignment.CenterStart),
                 enter = fadeIn() + slideInHorizontally { -it / 4 },
@@ -1791,7 +1785,7 @@ fun PlayerScreen(vm: AppViewModel) {
                         onCloseEpg = lists.closeGuide,
                     )
                 }
-                listFace?.let { NewList(it, panel, panelGroup, openGroup(), current, { playback.ready }, vm, playlistMenu, epgPanelChannel, showSettings, lists) }
+                listFace?.let { NewList(it, panel, panelGroup, openGroup(), current, { playback.ready }, vm, playlistMenu, epgPanelChannel, showSettings || showRecordings, lists) }
             }
 
             // As Definições abrem à esquerda, como as listas, em todos os temas; no Sombra por cima da mesma sombra. No tema "ao lado da imagem" são como a
@@ -1818,6 +1812,19 @@ fun PlayerScreen(vm: AppViewModel) {
                     settingsAtConnection = false
                     settingsAtNewPlaylist = false
                 })
+            }
+
+            AnimatedVisibility(
+                visible = showRecordings,
+                modifier = Modifier.align(Alignment.CenterStart),
+                enter = if (beside) fadeIn(tween(160, delayMillis = 60)) else fadeIn() + slideInHorizontally { -it / 4 },
+                exit = if (beside) fadeOut(tween(120)) else fadeOut() + slideOutHorizontally { -it / 4 },
+            ) {
+                val play = { info: RecordingInfo ->
+                    showRecordings = false
+                    orBack({ showRecordings = true }) { vm.playRecording(info) }
+                }
+                if (beside) BesideRecordings(vm, recordingsBack, play) else RecordingsPanel(vm, width = (prefs.panelWidth + 120).dp, onPlay = play)
             }
 
             // Os números do canal, no canto da imagem: a linha pequena (Ligação → Gráfico no vídeo), que se abre num cartão.

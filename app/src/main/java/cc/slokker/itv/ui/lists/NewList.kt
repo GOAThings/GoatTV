@@ -86,8 +86,8 @@ internal fun listFace(style: String): ListFace? = if (style == Prefs.ListStyles.
 /**
  * A lista de canais do tema "ao lado da imagem". Aqui juntam-se os canais, as palavras, os grupos, os atalhos, o guia de um canal e o que fica por baixo da
  * imagem; as teclas são do [ListState] e o desenho da [ListFace]. Faz o que a clássica faz. Não há uma linha composta por canal: compõe-se uma vez, já antes
- * de ser precisa (assim que o canal dá, [calm]), e depois só se desenha. [next]: o grupo com que se vai abrir. [settings]: as definições estão abertas, e a
- * imagem fica ao lado para elas.
+ * de ser precisa (assim que o canal dá, [calm]), e depois só se desenha. [next]: o grupo com que se vai abrir. [settings]: as definições (ou as
+ * gravações) estão abertas, e a imagem fica ao lado para elas.
  */
 @Composable
 internal fun NewList(

@@ -100,7 +100,9 @@ internal fun ConnectionNotice(
     val s = LocalStrings.current
     val dropped = playback.wasPlaying
     val backup = playback.onBackup?.takeIf { !dropped }
-    val failed = if (trouble == null || hidden) null else failedPart(island, channel, playback, trouble)
+    // (Logo a seguir a mudar, o player ainda tem o canal de antes: nem o erro dele nem a imagem dele são deste.)
+    val mine = playback.request?.let { it.backup?.main ?: it }?.channel?.key == channel.key
+    val failed = if (trouble == null || hidden || !mine) null else failedPart(island, channel, playback, trouble)
     if (trouble != null) SideEffect {
         trouble.failing = failed != null
         island.tellsSource = true
@@ -108,8 +110,7 @@ internal fun ConnectionNotice(
     // O caminho de fonte em fonte; e se o canal já tinha estado a dar.
     val show = remember(channel.key) { RouteShow() }
     val played = remember(channel.key) { booleanArrayOf(false) }
-    // (Logo a seguir a mudar, o player ainda tem o canal de antes.)
-    if (playback.ready && playback.request?.let { it.backup?.main ?: it }?.channel?.key == channel.key) played[0] = true
+    if (playback.ready && mine) played[0] = true
     val kind = if (failed != null) IslandKind.FAILED else if (dropped) IslandKind.RECONNECTING else IslandKind.TUNING
     val part = failed ?: if (!connecting || hidden || told && !dropped && backup == null) null else when {
         dropped -> IslandPart(

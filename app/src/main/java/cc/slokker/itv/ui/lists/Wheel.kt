@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -178,22 +179,21 @@ private fun DrawScope.plate(
         is WheelTile.Logo -> return tile(tiles[what.channel], cx, cy, k, alpha)
         is WheelTile.Picture -> return tile(pictures[what.url] ?: if (pictures.failed(what.url)) tiles[what.channel] else null, cx, cy, k, alpha)
         is WheelTile.Sign -> {
-            if (what.brand) plateOf(accent.brush, cx, cy, k, alpha) else tile(null, cx, cy, k, alpha)
+            if (what.brand) filled(accent.brush, cx, cy, BesideLines.TILE_WIDTH * k, BesideLines.TILE_HEIGHT * k, BesideLines.TILE_RADIUS * k, alpha) else tile(null, cx, cy, k, alpha)
             val side = SIGN * k
             signs[what.icon]?.let { sign(it, cx - side / 2, cy - side / 2, side, alpha * 0.92f) }
         }
         is WheelTile.Colour -> {
             tile(null, cx, cy, k, alpha)
-            // (O degradê é feito para um quadrado que começa no zero.)
-            translate(cx - 13 * k, cy - 13 * k) { drawRoundRect(what.brush, size = Size(26 * k, 26 * k), cornerRadius = CornerRadius(13 * k), alpha = alpha) }
+            filled(what.brush, cx, cy, 26 * k, 26 * k, 13 * k, alpha)
         }
         is WheelTile.Switch -> {
             tile(null, cx, cy, k, alpha)
             val w = 42 * k
             val h = 24 * k
+            if (what.on) filled(accent.brush, cx, cy, w, h, h / 2, alpha)
             translate(cx - w / 2, cy - h / 2) {
-                if (what.on) drawRoundRect(accent.brush, size = Size(w, h), cornerRadius = CornerRadius(h / 2), alpha = alpha)
-                else drawRoundRect(Color.White, size = Size(w, h), cornerRadius = CornerRadius(h / 2), alpha = alpha * 0.22f)
+                if (!what.on) drawRoundRect(Color.White, size = Size(w, h), cornerRadius = CornerRadius(h / 2), alpha = alpha * 0.22f)
                 val rtl = layoutDirection == LayoutDirection.Rtl
                 drawCircle(Color.White, h / 2 - 3 * k, Offset(if (what.on != rtl) w - h / 2 else h / 2, h / 2), alpha)
             }
@@ -201,10 +201,9 @@ private fun DrawScope.plate(
     }
 }
 
-private fun DrawScope.plateOf(brush: Brush, cx: Float, cy: Float, k: Float, alpha: Float) {
-    val size = Size(BesideLines.TILE_WIDTH * k, BesideLines.TILE_HEIGHT * k)
-    translate(cx - size.width / 2, cy - size.height / 2) { drawRoundRect(brush, size = size, cornerRadius = CornerRadius(BesideLines.TILE_RADIUS * k), alpha = alpha) }
-}
+/** Um retângulo redondo com o meio em [cx], [cy], cheio com [brush] (um degradê vai de uma ponta dele à outra). */
+private fun DrawScope.filled(brush: Brush, cx: Float, cy: Float, w: Float, h: Float, round: Float, alpha: Float) =
+    inset(cx - w / 2, cy - h / 2, size.width - cx - w / 2, size.height - cy - h / 2) { drawRoundRect(brush, cornerRadius = CornerRadius(round), alpha = alpha) }
 
 /** O lado de um símbolo na placa dele (medidas do desenho). */
 private const val SIGN = 27f

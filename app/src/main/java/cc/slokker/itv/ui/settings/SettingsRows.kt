@@ -107,8 +107,8 @@ internal sealed class Item(val key: String) {
         val choices: Choices? = null,
         val onClick: () -> Unit,
     ) : Item(key)
-    /** As escolhas de uma linha: o valor e o texto de cada uma, a que está a valer, e as amostras de cor. */
-    class Choices(val options: List<Pair<Any?, String>>, val selected: Any?, val swatches: Map<Any?, Brush> = emptyMap(), val pick: (Any?) -> Unit)
+    /** As escolhas de uma linha: o valor e o texto de cada uma, a que está a valer, e as amostras de cor. [direct]: OK na linha faz o dela, e só → entra nelas. */
+    class Choices(val options: List<Pair<Any?, String>>, val selected: Any?, val swatches: Map<Any?, Brush> = emptyMap(), val direct: Boolean = false, val pick: (Any?) -> Unit)
     /** Sim/não. Com [eye], um olho (visível) ou um olho riscado e esbatido (escondido) em vez do interruptor. */
     class Toggle(
         key: String,

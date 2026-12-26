@@ -295,7 +295,7 @@ private fun List<EpgEntry>.current(): EpgEntry? {
 
 /** Aplica o "Tamanho do texto" das definições só dentro dos painéis. */
 @Composable
-private fun PanelScale(scale: Float, content: @Composable () -> Unit) {
+internal fun PanelScale(scale: Float, content: @Composable () -> Unit) {
     val density = LocalDensity.current
     CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * scale), content = content)
 }

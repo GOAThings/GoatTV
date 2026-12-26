@@ -142,11 +142,12 @@ internal fun BesideItems(
         chip = choices.options.indexOfFirst { it.first == choices.selected }.coerceAtLeast(0)
     }
 
-    fun act() {
+    /** [ok]: com o OK, e não com →. */
+    fun act(ok: Boolean = true) {
         when (val item = item()) {
             is Item.Nav -> when {
                 chip >= 0 -> choices()?.let { it.pick(it.options[chip.coerceIn(it.options.indices)].first) }
-                choices() != null -> enter()
+                choices()?.let { !ok || !it.direct } == true -> enter()
                 else -> item.onClick()
             }
             is Item.Toggle -> item.onToggle(!item.checked)
@@ -180,7 +181,7 @@ internal fun BesideItems(
                         true
                     }
                     on -> {
-                        if (first && item() is Item.Nav) act()
+                        if (first && item() is Item.Nav) act(ok = false)
                         true
                     }
                     // ← volta à página de antes (ver leftGoesBack); na primeira não há para onde.
@@ -203,11 +204,12 @@ internal fun BesideItems(
             else AtRest({ state.at.takeIf { it in now.indices } }, rest = 60) { at ->
                 // (Lê-se a linha de agora: uma escolha feita vê-se logo.)
                 shown.getOrNull(at)?.let { item ->
-                    UnderWords(look.type, item.title(), about(item.key) ?: item.explains() ?: (item as? Item.Nav)?.takeIf { it.choices != null }?.value) {
-                        val choices = (item as? Item.Nav)?.choices
-                        if (choices != null && at == state.at) {
-                            val chips = choices.chips()
-                            if (chipsFit(chips, state.motion.pictureWide, look.type, ROWS)) Chips(chips, choices.options.indexOfFirst { it.first == choices.selected }, chip, look.type)
+                    val choices = (item as? Item.Nav)?.choices
+                    val chips = choices?.chips()?.takeIf { chipsFit(it, state.motion.pictureWide, look.type, ROWS) }
+                    // (Escolhas a mais para aqui: diz-se a que está a valer, e OK abre-as todas.)
+                    UnderWords(look.type, item.title(), about(item.key) ?: item.explains() ?: (item as? Item.Nav)?.value.takeIf { choices != null && chips == null }) {
+                        if (choices != null && chips != null) {
+                            Chips(chips, choices.options.indexOfFirst { it.first == choices.selected }, if (at == state.at) chip else -1, look.type)
                         } else if (item is Item.Toggle) Chips(listOf(Chip(s.off), Chip(s.on)), if (item.checked) 1 else 0, -1, look.type)
                     }
                 }
@@ -323,7 +325,7 @@ private fun Item.row(s: Strings, hand: Boolean): WheelRow {
             },
         )
         is Item.Action -> WheelRow(key, title, more = subtitle, tile = WheelTile.Sign(icon ?: settingIcon(key) ?: ItvIcons.Chevron, brand = icon != null))
-        is Item.Info -> WheelRow(key, title, more = value.ifEmpty { subtitle }, tile = sign(icon))
+        is Item.Info -> WheelRow(key, title, more = value.ifEmpty { null }, tile = sign(icon))
         is Item.Header -> WheelRow(key, text)
     }
 }
