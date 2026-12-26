@@ -285,6 +285,11 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertFalse(app.buttons["beside_color"].exists, "o fundo aparece sem ser no tema dele")
         open("panel_style"); shot("themes")
         XCTAssertFalse(app.buttons["theme_island"].exists || app.buttons["theme_top"].exists, "ainda há as listas que saíram")
+        // Cada tema refaz as linhas: a escolhida tem de continuar a ser a mesma, senão o OK seguinte escolhia outro.
+        for theme in ["shadow", "solid", "glass", "shadow"] {
+            open("theme_\(theme)"); pause(1); shot("themes-\(theme)")
+            XCTAssertTrue(app.buttons["theme_\(theme)"].hasFocus, "mudar para \(theme) perdeu a linha")
+        }
         open("theme_beside"); pause(1.5); shot("themes-beside")
         XCTAssertTrue(app.buttons["theme_beside"].hasFocus, "mudar de tema perdeu a linha")
         press(.menu, wait: 1.5); shot("themes-beside-appearance")
@@ -295,7 +300,15 @@ final class GoatTVUITests: XCTestCase {
         press(.select, wait: 2); shot("themes-glass-again")
         XCTAssertTrue(app.buttons["panel_style"].hasFocus, "voltar ao vidro perdeu a linha")
         XCTAssertTrue(app.buttons["panel_width"].exists, "o vidro ficou sem a largura dos painéis")
+        // E outra vez para o tema: a ilha não volta a dizer o canal, que não mudou.
+        open("panel_style"); open("theme_beside"); pause(1)
+        for _ in 0..<4 where app.buttons["theme_beside"].exists || app.buttons["panel_style"].exists || app.buttons["appearance"].exists { press(.menu, wait: 1) }
+        shot("themes-closed")
+        XCTAssertFalse(says("zap"), "a ilha disse outra vez o canal ao mudar de tema")
     }
+
+    /// A ilha está a dizer isto.
+    private func says(_ key: String) -> Bool { app.descendants(matching: .any)["island:\(key)"].exists }
 
     /// A lista ao lado da imagem: abrir, um passo, a correr, o guia de um canal, os grupos, os atalhos, as Definições com as escolhas por baixo da imagem, a cor
     /// do canal à volta, e OK num canal.
@@ -342,6 +355,12 @@ final class GoatTVUITests: XCTestCase {
         press(.menu, wait: 0.8)
         if choose("side_buttons", .down) { press(.select, wait: 2); shot("beside-own-shortcuts"); press(.menu, wait: 1.5) }
         XCTAssertTrue(app.buttons["side_buttons"].hasFocus, "Voltar não regressou à linha de onde se veio")
+        // Depois de uma página de dentro, Voltar nas escolhas de uma linha sai só delas.
+        if choose("beside_color", .up) {
+            press(.right, wait: 0.8); press(.menu, wait: 1.2)
+            XCTAssertTrue(app.buttons["beside_color"].hasFocus, "Voltar nas escolhas saiu da página")
+            XCTAssertNotEqual(app.buttons["beside_color"].value as? String, "Colour of the channel", "Voltar não saiu das escolhas")
+        }
         for _ in 0..<3 where !app.buttons["appearance"].exists { press(.menu, wait: 1.2) }
         XCTAssertTrue(app.buttons["appearance"].hasFocus, "Voltar não regressou às Definições")
         press(.menu, wait: 2); shot("beside-settings-closed")
@@ -351,7 +370,11 @@ final class GoatTVUITests: XCTestCase {
         press(.select, wait: 0.1); shot("beside-leaving")
         pause(1.2); shot("beside-island")
         XCTAssertFalse(list.exists, "a lista não fechou")
-        pause(8)
+        pause(12)
+        // Fechar o guia não faz a ilha dizer outra vez o canal.
+        guide(open: true); guide(open: false); shot("beside-guide-closed")
+        XCTAssertFalse(says("zap"), "a ilha disse outra vez o canal ao fechar o guia")
+        pause(3)
         press(.left, wait: 1.5)
         press(.menu, wait: 1.5); shot("beside-closed")
         XCTAssertFalse(list.exists, "Voltar não fechou a lista")

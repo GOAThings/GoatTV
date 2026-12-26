@@ -164,7 +164,7 @@ struct SettingsPanel: View {
     @State private var saving = false
     /// Na página de reordenar: o item "na mão" (↑/↓ movem-no).
     @State private var moving: String?
-    /// A linha em que se está ao lado da imagem (não refaz nada).
+    /// A linha em que se está (não refaz nada).
     @State private var reached = Reached()
     @FocusState private var focus: String?
 
@@ -183,7 +183,10 @@ struct SettingsPanel: View {
             model.scanProCountries()
         }
         .onExitCommand { back() }
-        .onChange(of: focus) { _, now in onActivity(now == "field") }
+        .onChange(of: focus) { _, now in
+            if let now { reached.id = now }
+            onActivity(now == "field")
+        }
         .onChange(of: stack) { _, _ in onActivity(focus == "field") }
         .onChange(of: text) { _, _ in onActivity(focus == "field") }
         .task(id: stack) {
@@ -200,15 +203,19 @@ struct SettingsPanel: View {
             if !wheels, focus == nil || focus == "loading" { focus = firstFocus }
         }
         // O tema mudou aqui: fica-se na mesma página e na mesma linha.
-        .onChange(of: aside) { _, aside in
-            guard !aside, let id = reached.id else { return }
-            Task { @MainActor in
-                // (O sistema dá o foco à primeira linha assim que o painel aparece.)
-                for _ in 0..<6 {
-                    try? await Task.sleep(for: .milliseconds(80))
-                    if focus == id { return }
-                    focus = id
-                }
+        .onChange(of: aside) { stay() }
+        .onChange(of: panelLook) { stay() }
+    }
+
+    /// Com outro tema as linhas são outras vistas, e o sistema dava o foco à primeira (o OK seguinte escolhia o Vidro): volta-se à que o tinha.
+    private func stay() {
+        guard !aside, let id = reached.id else { return }
+        Task { @MainActor in
+            var there = 0
+            for _ in 0..<8 {
+                try? await Task.sleep(for: .milliseconds(60))
+                if focus == id { there += 1 } else { (focus, there) = (id, 0) }
+                if there > 1 { return }
             }
         }
     }
@@ -2297,7 +2304,8 @@ extension SettingsPanel {
         case "save", "use": return "checkmark"
         case "delete", "remove", "epgextraoff": return "trash"
         case "edit", "rename", "change": return "pencil"
-        case "playlist", "pro": return "list.bullet"
+        case "pro": return "tv"
+        case "playlist": return "list.bullet"
         case "group": return "list.bullet.rectangle"
         default: return id.hasPrefix("p:") || id.hasPrefix("g:") || id.hasPrefix("l:") ? "list.bullet" : "slider.horizontal.3"
         }

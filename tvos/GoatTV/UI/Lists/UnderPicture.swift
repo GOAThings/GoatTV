@@ -179,18 +179,23 @@ struct Chip {
 
     /// Quantas filas no máximo; com mais do que isso, as escolhas são uma página.
     private static let rows = 2
+    /// Uma escolha com duas letras, e o espaço a seguir.
+    private static let smallest: CGFloat = 76
 
     /// Todas elas cabem por baixo da imagem, depois do nome da linha e do que se diz dela ([about]).
     static func fit(_ chips: [Chip], _ about: String?, _ look: BesideLook) -> Bool {
-        let font = look.uiFont(19, 620), wide = CGFloat(look.picture.width)
+        let wide = CGFloat(look.picture.width)
+        // (Tantas nunca cabem, por mais curtas que sejam: não se medem os nomes de todas as línguas para o saber.)
+        guard CGFloat(chips.count) * smallest <= wide * CGFloat(rows) else { return false }
+        let font = look.uiFont(19, 620)
         var line = 1, x: CGFloat = 0
         for chip in chips {
             let words = (chip.label as NSString).size(withAttributes: [.font: font]).width / look.unit
             let w = words + 2 * side + (chip.swatch == nil ? 0 : dot + apart)
             if x > 0, x + w > wide { (line, x) = (line + 1, 0) }
+            if line > rows { return false }
             x += w + gap
         }
-        guard line <= rows else { return false }
         var top = CGFloat(look.picture.wordsTop) + 38 * look.text
         if let about, !about.isEmpty {
             let font = look.uiFont(20, 450), high = (about as NSString).boundingRect(with: CGSize(width: wide * look.unit, height: 10_000), options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil).height

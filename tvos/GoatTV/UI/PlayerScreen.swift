@@ -30,7 +30,7 @@ struct PlayerScreen: View {
 
     enum Focus: Hashable {
         case surface
-        /// Uma das listas de canais novas (as teclas são todas dela).
+        /// A lista ao lado da imagem (as teclas são todas dela).
         case list
         case channel(Int)
         case group(String)
@@ -665,8 +665,9 @@ struct PlayerScreen: View {
             zapSeen = count
             guard panel == .none, !hud, model.prefs.infoSeconds > 0 else { return zapSaid = nil }
             zapToken += 1
-            // Com uma das listas novas, di-lo a ilha.
-            if newList != nil { zapSaid = model.current?.key } else { zapCard = true }
+            // No tema "ao lado da imagem", di-lo a ilha.
+            zapSaid = newList == nil ? nil : model.current?.key
+            if newList == nil { zapCard = true }
         }
         .onChange(of: listStyle, initial: true) { _, style in makeList(style) }
         // A lista prepara-se assim que o primeiro canal dá: na tecla só se mexe.
