@@ -246,12 +246,16 @@ final class GrowMenu {
         }
     }
 
-    /// O dedo, ou a roda do rato, desliza as linhas. (Para cima é ver as que estão por baixo.)
-    func slide(_ by: CGFloat) {
-        guard open else { return }
+    /// O dedo, ou a roda do rato, desliza as linhas. (Para cima é ver as que estão por baixo.) Devolve se elas andaram.
+    func slide(_ by: CGFloat) -> Bool {
+        guard open else { return false }
         let used = shape.up ? shape.slide(by) : -shape.slide(-by)
         if used != 0 { _ = clock.start() }
+        return used != 0
     }
+    #if !os(tvOS)
+    @ObservationIgnored let finger = PopFinger()
+    #endif
 }
 
 extension PopSizes {
@@ -334,7 +338,7 @@ private struct Grown<Face: View>: View {
         }
         .opacity(f.seen)
         #if !os(tvOS)
-        .modifier(PopSlides(on: menu.open && menu.shape.most > 0, box: f.box, slide: menu.slide))
+        .modifier(PopSlides(on: menu.open && menu.shape.most > 0, box: f.box, finger: menu.finger, slide: menu.slide))
         #endif
     }
 }
@@ -412,8 +416,11 @@ private struct GrowInk<Face: View>: View {
         row.accessibilityHidden(true)
         #else
         if hit {
-            Button { menu.pick(i) } label: { row }
-                .buttonStyle(PopTouch { menu.point(i) })
+            Button { if menu.finger.tapped() { menu.pick(i) } } label: { row }
+                .buttonStyle(PopTouch {
+                    menu.finger.down()
+                    menu.point(i)
+                })
                 .onHover { if $0 { menu.point(i) } }
                 .accessibilityLabel(item.spoken ?? item.title)
                 .accessibilityValue(item.value ?? "")

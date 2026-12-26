@@ -162,10 +162,14 @@ final class BarMenu {
     }
 
     /// O dedo, ou a roda do rato, desliza as escolhas. (Para a frente é para onde se lê.)
-    func slide(_ by: CGFloat) {
-        guard open, motion.slide(rtl ? by : -by) != 0 else { return }
+    func slide(_ by: CGFloat) -> Bool {
+        guard open, motion.slide(rtl ? by : -by) != 0 else { return false }
         _ = clock.start()
+        return true
     }
+    #if !os(tvOS)
+    @ObservationIgnored let finger = PopFinger()
+    #endif
 }
 
 extension BarSizes {
@@ -251,7 +255,7 @@ private struct BarChoicesView: View {
             .scaleEffect(x: menu.rtl ? -1 : 1)
         }
         #if !os(tvOS)
-        .modifier(PopSlides(on: menu.open, box: CGRect(origin: .zero, size: size), across: true, slide: menu.slide))
+        .modifier(PopSlides(on: menu.open, box: CGRect(origin: .zero, size: size), across: true, finger: menu.finger, slide: menu.slide))
         #endif
     }
 }
@@ -332,8 +336,11 @@ private struct BarInk: View {
         words.accessibilityHidden(true)
         #else
         if hit {
-            Button { menu.pick(i) } label: { words }
-                .buttonStyle(PopTouch { menu.point(i) })
+            Button { if menu.finger.tapped() { menu.pick(i) } } label: { words }
+                .buttonStyle(PopTouch {
+                    menu.finger.down()
+                    menu.point(i)
+                })
                 .onHover { if $0 { menu.point(i) } }
                 .accessibilityLabel(item.title)
                 .accessibilityValue(item.value ?? "")
