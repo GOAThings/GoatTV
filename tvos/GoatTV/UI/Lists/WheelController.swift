@@ -9,6 +9,8 @@ import UIKit
 final class WheelController {
     /// A linha em que se está.
     private(set) var at = 0
+    /// A escolha em que se está, dentro das da linha; -1: na linha.
+    var chip = -1
 
     @ObservationIgnored let stage = ListStage()
     @ObservationIgnored private(set) var rows: [WheelRow] = []

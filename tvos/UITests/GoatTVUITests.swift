@@ -425,6 +425,53 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// A procura e o segundo canal no mesmo tema: a imagem fica ao lado; na procura a linha escolhida é branca, sem caixa à volta; e o segundo canal escolhe-se em
+    /// três passos (a lista, o grupo e o canal), em que ← e Voltar recuam um, para a linha de onde se veio.
+    func testBesideSearch() {
+        app.launchArguments = arguments("list_style=beside")
+        app.launch()
+        pause(24)
+        if openHud("more"), choose("more:search") {
+            press(.select, wait: 2.5); shot("search")
+            let field = app.textFields.firstMatch
+            XCTAssertTrue(field.hasFocus, "a procura abriu sem o foco no campo")
+            press(.select, wait: 2.5); shot("search-keyboard")
+            field.typeText("me")
+            pause(1.5); press(.menu, wait: 2); shot("search-found")
+            press(.down, wait: 1); press(.down, wait: 1); shot("search-row")
+            for _ in 0..<3 where app.textFields.firstMatch.exists { press(.menu, wait: 1.5) }
+            shot("search-closed")
+        }
+        pause(2)
+        if openHud("more"), choose("more:second_channel") {
+            press(.select, wait: 2.5); shot("second-playlists")
+            XCTAssertTrue(app.buttons["p:demo"].hasFocus, "o segundo canal não abriu nas listas")
+            press(.select, wait: 2.5); press(.down, wait: 0.6); press(.down, wait: 1.5); shot("second-groups")
+            let group = focusedRow("g:")
+            XCTAssertNotNil(group, "a lista não abriu os grupos dela")
+            press(.select, wait: 2.5); shot("second-channels")
+            XCTAssertNotNil(focusedRow("c:"), "o grupo não abriu os canais dele")
+            press(.left, wait: 2)
+            XCTAssertEqual(focusedRow("g:"), group, "← não voltou ao grupo de onde se veio")
+            press(.select, wait: 2); press(.menu, wait: 2)
+            XCTAssertEqual(focusedRow("g:"), group, "Voltar não regressou ao grupo de onde se veio")
+            press(.menu, wait: 2)
+            XCTAssertTrue(app.buttons["p:demo"].hasFocus, "Voltar dos grupos não regressou às listas")
+            press(.select, wait: 2); press(.down, wait: 0.5); press(.down, wait: 0.5); press(.select, wait: 2); press(.down, wait: 0.8)
+            press(.select, wait: 10); shot("second-watching")
+            // Com vários canais no ecrã a lista é a de sempre.
+            press(.select, wait: 1.5); if focus("hud:channels", .left, steps: 8) { press(.select, wait: 2.5) }
+            shot("second-list")
+            XCTAssertFalse(app.buttons["newlist"].exists, "com dois canais abriu a lista ao lado da imagem")
+        }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// A linha com o foco de uma página ao lado da imagem, se o nome dela começa por [prefix].
+    private func focusedRow(_ prefix: String) -> String? {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).allElementsBoundByIndex.first { $0.hasFocus }?.identifier
+    }
+
     /// A lista ao lado da imagem em filme (film=true no workflow): o que se mexe só se vê assim.
     func testListsFilm() {
         app.launchArguments = arguments("list_style=beside")

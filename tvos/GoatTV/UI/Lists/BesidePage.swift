@@ -20,14 +20,15 @@ struct BesideItem: Identifiable {
     var act: () -> Void = {}
 
     var id: String { row.id }
+
+    /// As escolhas cabem por baixo da imagem; senão são uma página.
+    @MainActor func fits(_ look: BesideLook) -> Bool { !chips.isEmpty && (pick == nil || Chip.fit(chips, look)) }
 }
 
 /// As linhas de uma página das Definições como a lista de canais do mesmo tema: a escolhida a meio, com o símbolo dela, e por baixo da imagem o que é e as
 /// escolhas que tem. → ou OK entram nas escolhas; ← ou Voltar saem delas, e da página.
 struct BesideItems: View {
     @Environment(AppModel.self) private var model
-    @Environment(RowMenu.self) private var menus
-    @Environment(\.panelActivity) private var activity
     @Environment(\.layoutDirection) private var direction
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.displayScale) private var pixels
@@ -49,27 +50,18 @@ struct BesideItems: View {
 
     @State private var wheel = WheelController()
     @State private var look = BesideLook()
-    @State private var spot = RowSpot()
-    /// A escolha em que se está, dentro das da linha; -1: na linha.
-    @State private var chip = -1
-    @FocusState private var focused: Bool
 
-    private var item: BesideItem? { items.indices.contains(wheel.at) ? items[wheel.at] : nil }
-
+    // (Aqui não se lê a linha em que se está: numa página com milhares, refazê-la a cada passo custava frames.)
     var body: some View {
         GeometryReader { geo in
             ZStack(alignment: .topLeading) {
                 StageSurface(stage: wheel.stage).allowsHitTesting(false).accessibilityHidden(true)
                 if look.size.width > 0 {
                     UnderPicture(look: look, top: look.picture.wordsTop) {
-                        if let below { below } else {
-                            AtRest(value: wheel.at, rest: .milliseconds(60)) { at in
-                                if items.indices.contains(at) { words(items[at], here: at == wheel.at) }
-                            }
-                        }
+                        if let below { below } else { BesideWords(items: items, wheel: wheel, look: look) }
                     }
                 }
-                keys
+                BesideKeys(items: items, wheel: wheel, look: look, root: root, hand: hand, hold: hold, onAt: onAt, onBack: onBack)
             }
             .onChange(of: BesideLook(model.prefs, size: geo.size, pixels: pixels, rtl: direction == .rightToLeft, still: still), initial: true) { _, new in
                 look = new
@@ -81,19 +73,51 @@ struct BesideItems: View {
             let from = items.firstIndex { $0.id == start } ?? items.firstIndex(where: \.checked) ?? 0
             // (Uma página que carrega da rede recomeça quando chega.)
             wheel.set(rows, start: from, again: was != rows && was.contains { $0.id == "loading" })
-            if let item { onAt(item.id) }
+            if let id = wheel.id { onAt(id) }
         }
         .onDisappear { wheel.stop() }
     }
+}
 
-    /// (Lê-se a linha de agora: uma escolha feita vê-se logo.)
-    private func words(_ item: BesideItem, here: Bool) -> some View {
-        UnderWords(look: look, title: item.row.name, text: item.about) {
-            if !item.chips.isEmpty, item.pick == nil || Chip.fit(item.chips, look) { Chips(chips: item.chips, chosen: item.chosen, at: here ? chip : -1, look: look) }
+/// O que se diz da linha em que se está, quando se pára nela. (Lê-se a linha de agora: uma escolha feita vê-se logo.)
+private struct BesideWords: View {
+    let items: [BesideItem]
+    let wheel: WheelController
+    let look: BesideLook
+
+    var body: some View {
+        AtRest(value: wheel.at, rest: .milliseconds(60)) { at in
+            if items.indices.contains(at) {
+                let item = items[at], fits = item.fits(look)
+                // (Escolhas a mais para aqui: diz-se a que está a valer, e OK abre-as todas.)
+                UnderWords(look: look, title: item.row.name, text: item.about ?? (item.pick != nil && !fits ? item.row.more : nil)) {
+                    if fits { Chips(chips: item.chips, chosen: item.chosen, at: at == wheel.at ? wheel.chip : -1, look: look) }
+                }
+            }
         }
     }
+}
 
-    private var keys: some View {
+/// As teclas da página: um botão só, que não se vê.
+private struct BesideKeys: View {
+    @Environment(AppModel.self) private var model
+    @Environment(RowMenu.self) private var menus
+    @Environment(\.panelActivity) private var activity
+    let items: [BesideItem]
+    let wheel: WheelController
+    let look: BesideLook
+    let root: Bool
+    let hand: ((Int) -> Void)?
+    let hold: ((String) -> PopPage?)?
+    let onAt: (String) -> Void
+    let onBack: () -> Void
+    @State private var spot = RowSpot()
+    @FocusState private var focused: Bool
+
+    private var item: BesideItem? { items.indices.contains(wheel.at) ? items[wheel.at] : nil }
+
+    var body: some View {
+        let item = self.item, chip = wheel.chip
         Button {
             menus.tap {
                 activity(false)
@@ -105,10 +129,10 @@ struct BesideItems: View {
         .buttonStyle(InvisibleButtonStyle())
         .focused($focused)
         .accessibilityIdentifier(item?.id ?? "")
-        .accessibilityLabel([item?.row.name, item?.row.more, item?.about].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([item?.row.number, item?.row.name, item?.row.more, item?.about].compactMap { $0 }.joined(separator: ", "))
         .accessibilityValue(item.flatMap { $0.chips.indices.contains(chip) ? $0.chips[chip].label : nil } ?? "")
         .onMoveCommand(perform: move)
-        .onExitCommand(perform: exit)
+        .onExitCommand(perform: leave)
         .modifier(Holding(spot: spot, name: model.strings.r("more"), open: hold == nil ? nil : openMenu))
         .task {
             // (O foco só se lhe pode dar quando ele já cá está.)
@@ -132,12 +156,12 @@ struct BesideItems: View {
         guard let step = ListController.step(direction, rtl: look.rtl) else { return }
         if step.dy != 0 {
             if let hand { return hand(step.dy) }
-            chip = -1
-            if wheel.step(step.dy, direction), let item { onAt(item.id) }
+            wheel.chip = -1
+            if wheel.step(step.dy, direction), let id = wheel.id { onAt(id) }
         } else if hand != nil {
             return
-        } else if chip >= 0 {
-            chip = min(chip + step.dx, (item?.chips.count ?? 0) - 1)
+        } else if wheel.chip >= 0 {
+            wheel.chip = min(wheel.chip + step.dx, (item?.chips.count ?? 0) - 1)
         } else if step.dx > 0 {
             act(ok: false)
         } else if !root {
@@ -147,18 +171,18 @@ struct BesideItems: View {
 
     private func act(ok: Bool) {
         guard let item else { return }
-        if chip >= 0 {
-            if item.chips.indices.contains(chip) { item.pick?(chip) }
-        } else if item.pick != nil, !(ok && item.direct), Chip.fit(item.chips, look) {
-            chip = max(0, item.chosen)
+        if wheel.chip >= 0 {
+            if item.chips.indices.contains(wheel.chip) { item.pick?(wheel.chip) }
+        } else if item.pick != nil, !(ok && item.direct), item.fits(look) {
+            wheel.chip = max(0, item.chosen)
         } else if ok || item.opens {
             item.act()
         }
     }
 
-    private func exit() {
+    private func leave() {
         activity(false)
-        if hand != nil { item?.act() } else if chip >= 0 { chip = -1 } else { onBack() }
+        if hand != nil { item?.act() } else if wheel.chip >= 0 { wheel.chip = -1 } else { onBack() }
     }
 
     private func openMenu() {
@@ -170,6 +194,11 @@ struct BesideItems: View {
     }
 }
 
+extension View {
+    /// Os painéis dos outros temas aqui: sem blocos (já se está no preto), e a linha escolhida a branco, como as escolhas por baixo da imagem.
+    fileprivate func besideLooks() -> some View { environment(\.panelLook, Prefs.PanelLook.shadowWhite).environment(\.rail, nil) }
+}
+
 /// Uma página que não é só linhas (escrever um texto, um PIN…), no sítio delas.
 struct BesideOther<Content: View>: View {
     @Environment(AppModel.self) private var model
@@ -178,8 +207,6 @@ struct BesideOther<Content: View>: View {
     var body: some View {
         let u = 1.5 * CGFloat(model.prefs.uiScale) / 100
         content
-            // (Sem painel nem blocos: já se está no preto.)
-            .environment(\.panelLook, Prefs.PanelLook.shadow)
             .frame(maxHeight: .infinity, alignment: .top)
             .padding(.leading, 44 * u)
             .padding(.top, 44 * u)
@@ -188,5 +215,21 @@ struct BesideOther<Content: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .ignoresSafeArea()
             .focusSection()
+            .besideLooks()
+    }
+}
+
+/// O mesmo para um painel dos outros temas que vem com o seu título (a procura): recebe a largura que tem.
+struct BesidePlain<Content: View>: View {
+    @Environment(AppModel.self) private var model
+    @ViewBuilder let content: (CGFloat) -> Content
+
+    var body: some View {
+        content((CGFloat(BesideSize.left) - 18) * 1.5 * CGFloat(model.prefs.uiScale) / 100 - 40)
+            .padding(.leading, 40)
+            .padding(.vertical, 40)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .ignoresSafeArea()
+            .besideLooks()
     }
 }

@@ -2203,7 +2203,6 @@ extension SettingsPanel {
             var out = BesideItem(row: row, about: about(id) ?? subtitle, opens: true, act: { push(to, from: id) })
             if let choices = self.choices(to) {
                 (out.chips, out.chosen, out.pick) = choices
-                out.about = out.about ?? value
             }
             return out
         case .toggle(let id, let title, let on, let subtitle, let change):

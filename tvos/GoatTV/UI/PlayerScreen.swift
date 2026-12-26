@@ -17,6 +17,8 @@ struct PlayerScreen: View {
         case channelPin
         case search
         case recordings
+        /// Escolher um segundo canal, no tema "ao lado da imagem" (nos outros é uma página do "Mais").
+        case second
         /// O canal de reserva do canal a ver (ver BackupChannelPanel).
         case backup
         /// Os números do canal, no canto da imagem (ver ChannelNumbers).
@@ -409,7 +411,9 @@ struct PlayerScreen: View {
                 .transition(.move(edge: .leading).combined(with: .opacity))
             }
 
-            if panel == .search {
+            if panel == .search, beside {
+                BesidePlain { SearchPanel(bare: $0, onPick: pickSearch).onExitCommand(perform: closePanel) }.transition(.opacity)
+            } else if panel == .search {
                 HStack {
                     SearchPanel(onPick: pickSearch)
                         .onExitCommand(perform: closePanel)
@@ -424,6 +428,15 @@ struct PlayerScreen: View {
             // Os canais de reserva dele (no Modo TV Pro, as fontes): a ilha abre-se com a lista. Experimentar uma fecha a ligação à lista principal e abre a dela.
             if panel == .backup, let channel = model.current {
                 SourcesNotice(channel: channel, onTry: { model.tryBackup($0) }, onAddPlaylist: { panel = .settings(.newPlaylistType) }, onClose: { if panel == .backup { closePanel() } })
+            }
+
+            if panel == .second {
+                BesideSecond(onPick: { content, channel, group in
+                    closePanel()
+                    model.openExtra(content, channel, groupId: group)
+                    // O canal novo fica com o foco (e o som).
+                    focusTile = model.extras.count
+                }, onClose: closePanel).transition(.opacity)
             }
 
             if panel == .recordings, beside {
@@ -1056,7 +1069,7 @@ struct PlayerScreen: View {
 
     /// Os popups que saem dos botões, por cima do ecrã todo.
     private func popsLayer(_ channel: Channel, _ places: [HudButton?: CGRect], _ screen: CGSize) -> some View {
-        PlayerPopsLayer(pops: pops, channel: channel, rows: HudRules.more(hudState(channel)), look: hudLook(channel), places: places, screen: screen,
+        PlayerPopsLayer(pops: pops, channel: channel, rows: HudRules.more(hudState(channel)), look: hudLook(channel), beside: beside, places: places, screen: screen,
                         act: { runHud($0, channel) }, refocus: { if hud { refocus(.hud(pops.from)) } },
                         extra: { model.extras.isEmpty ? nil : focusTile > 0 ? focusTile - 1 : model.extras.count - 1 }) { slot in
             // O canal novo fica com o foco (e o som); mudar um deixa o foco nele.
@@ -1133,6 +1146,7 @@ struct PlayerScreen: View {
         case .closeChannel: closeFocusedExtra()
         // O primeiro canal extra, mais um, ou mudar o canal com foco (com o foco no principal, o último aberto).
         // (No "Mais" estes são páginas dele: ver PlayerPops.)
+        case .secondChannel where beside: openPanel(.second)
         case .secondChannel, .addChannel: pops.ask(.add)
         case .changeChannel: pops.ask(.change)
         case .search: openPanel(.search)
@@ -1167,7 +1181,7 @@ struct PlayerScreen: View {
     private var listOpen: Bool { panel == .channels || panel == .groups }
     private var beside: Bool { listStyle == Prefs.ListStyle.beside }
     /// As páginas dele que não são a lista: a imagem do canal fica ao lado também para elas.
-    private var besidePages: Bool { beside && (isSettings || panel == .recordings) }
+    private var besidePages: Bool { beside && (isSettings || [.recordings, .search, .second].contains(panel)) }
     /// A imagem do canal está encolhida ao lado.
     private var besideOpen: Bool { newList.map { listOpen || besidePages || $0.shown } ?? false }
     private var zapInIsland: Bool {
