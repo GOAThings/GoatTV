@@ -2,9 +2,9 @@ import GoatCore
 import SwiftUI
 
 /*
- * O menu do iPhone (desenho 95): uma barra de vidro a flutuar por cima da página, que encolhe para um botão redondo a ler para baixo, com o leitor pequeno por
- * cima dela ou ao lado do botão. Os sítios, os movimentos e o que o dedo quer dizer são os partilhados com o Android (PhoneMenu); aqui só se desenha. Enquanto
- * alguma coisa se mexe só mudam sítios, tamanhos e opacidades: quem lê a hora são os modificadores do fim.
+ * O menu do iPhone (desenho 95): uma barra de vidro a flutuar por cima da página, que encolhe para um botão redondo a ler para baixo. Os sítios, os movimentos e
+ * o que o dedo quer dizer são os partilhados com o Android (PhoneMenu); aqui só se desenha. Enquanto alguma coisa se mexe só mudam sítios, tamanhos e
+ * opacidades: quem lê a hora são os modificadores do fim.
  */
 @MainActor @Observable
 final class MenuMotion {
@@ -46,6 +46,9 @@ final class MenuMotion {
         last = (now, frame)
         return frame
     }
+
+    /// Um canto da página para o canal em pequeno, que anda com a barra.
+    func corner(left: Bool, top: Bool, size: CGSize) -> CGRect { menu.corner(left: left, top: top, size: size, now: clock.now) }
 
     /// Onde: numa página com esta largura, com o fim da barra em [bottom]. [still]: com as animações reduzidas.
     func place(_ place: MenuPlace) {
@@ -165,21 +168,15 @@ extension PhoneTab {
 
 // MARK: A barra
 
-/// O vidro da barra e do leitor pequeno, os separadores, e o que está escrito no leitor. (A imagem do canal pousa nele: ver PhonePull.) Ocupa a página toda, até
-/// ao fim do ecrã ([height]).
+/// O vidro da barra e os separadores. Ocupa a página toda, até ao fim do ecrã ([height]).
 struct PhoneMenuBar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.layoutDirection) private var direction
     let menu: MenuMotion
-    let pull: PhonePull
     let width: CGFloat
     let height: CGFloat
-    /// Há um canal a dar: o leitor pequeno está lá (ou à espera dele). [open]: o canal está em grande.
-    let playing: Bool
-    let open: Bool
     let tab: PhoneTab
     let choose: (PhoneTab) -> Void
-    let player: MenuPlayer.Actions
     @ScaledMetric(relativeTo: .caption2) private var letters: CGFloat = 11
     @Environment(\.accessibilityReduceTransparency) private var opaque
 
@@ -187,22 +184,12 @@ struct PhoneMenuBar: View {
         let plain = MenuRim.plain || opaque
         ZStack(alignment: .topLeading) {
             Color.clear.accessibilityHidden(true)
-            MenuGlassGroup {
-                ZStack(alignment: .topLeading) {
-                    Color.clear.allowsHitTesting(false)
-                    MenuTouch(menu: menu, choose: choose)
-                    if playing { MenuGlass { menu.frame.playerRound }.modifier(PlayerPlaced(menu: menu, pull: pull)).allowsHitTesting(false) }
-                }
-            }
-            .accessibilityHidden(true)
+            MenuTouch(menu: menu, choose: choose).accessibilityHidden(true)
             // (Mais escura do que o vidro, como na barra do sistema; onde ele não há, mais clara do que o escuro.)
             Capsule().fill(plain ? Color.white.opacity(0.13) : Color.black.opacity(0.5)).modifier(LensLight(menu: menu, on: false)).modifier(LensPlaced(menu: menu))
                 .allowsHitTesting(false).accessibilityHidden(true)
             if menu.lensed { MenuLens().modifier(LensLight(menu: menu, on: true)).modifier(LensPlaced(menu: menu)).allowsHitTesting(false).accessibilityHidden(true) }
             tabs
-            if playing {
-                MenuPlayer(menu: menu, pull: pull, open: open, actions: player).environment(\.layoutDirection, direction).modifier(PlayerPlaced(menu: menu, pull: pull))
-            }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: height, alignment: .topLeading)
         // (Os sítios contam-se da esquerda, em todas as línguas; e é sempre escuro.)
@@ -313,69 +300,6 @@ private struct MenuLens: View {
     }
 }
 
-// MARK: O leitor pequeno
-
-/// O que está escrito no leitor pequeno, com o lugar da imagem. Puxado para cima, ou com um toque, o canal volta a ser grande.
-struct MenuPlayer: View {
-    @Environment(AppModel.self) private var model
-    let menu: MenuMotion
-    let pull: PhonePull
-    let open: Bool
-    let actions: Actions
-
-    struct Actions {
-        let enlarge: () -> Void
-        let close: () -> Void
-    }
-
-    /// Do fim do vidro à imagem.
-    static let edge: CGFloat = 7
-    /// A imagem que cabe num leitor com esta altura.
-    static func picture(_ height: CGFloat) -> CGSize { CGSize(width: (height - 2 * edge) * 16 / 9, height: height - 2 * edge) }
-
-    var body: some View {
-        let up = DragGesture(minimumDistance: PlayerPull.slop, coordinateSpace: .global)
-            .onChanged { drag in pull.moved(drag) { down in !down } }
-            .onEnded { drag in if pull.dropped(drag, width: .greatestFiniteMagnitude) == false { actions.enlarge() } }
-        // (O programa e os minutos que faltam andam com as horas.)
-        TimelineView(.periodic(from: .now, by: 30)) { _ in bar }
-            .contentShape(Rectangle())
-            .onTapGesture(perform: actions.enlarge)
-            .gesture(up)
-            .allowsHitTesting(!open)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("menu:player")
-            .accessibilityHidden(open)
-    }
-
-    private var bar: some View {
-        let s = model.strings, now = nowMs()
-        let current = model.catchup == nil ? model.current.flatMap { model.nowNext(for: $0).now } : nil
-        let left = current.map { " · " + s.r("minutes_left", "\(max(0, ($0.endMs - now + 59_999) / 60_000))") }
-        return HStack(spacing: 11) {
-            Color.black.aspectRatio(16 / 9, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: PulledCorners.menu, style: .continuous))
-                .padding(.vertical, Self.edge)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(model.channelShown?.name ?? "").font(.goat(size: 14.5, weight: .bold)).foregroundStyle(Theme.text)
-                if let title = current?.title ?? model.currentProgramme {
-                    // Ao lado do botão não há lugar para os minutos.
-                    Text(title + (menu.small ? "" : left ?? "")).font(.goat(size: 12)).foregroundStyle(Theme.textDim)
-                }
-            }
-            .lineLimit(1)
-            Spacer(minLength: 0)
-            HStack(spacing: 2) {
-                Button { model.pauseOrResume() } label: { Image(systemName: model.halted ? "play.fill" : "pause.fill").font(.system(size: 19)).frame(width: 40, height: 44) }
-                    .accessibilityLabel(s.r(model.halted ? "resume" : "pause_live"))
-                Button(action: actions.close) { Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).frame(width: 36, height: 44) }
-                    .accessibilityLabel(s.r("close"))
-            }
-            .buttonStyle(.plain).foregroundStyle(Theme.text)
-        }
-        .padding(.leading, Self.edge).padding(.trailing, 6)
-    }
-}
-
 // MARK: O vidro
 
 /// "Reduzir transparência", ou um iPhone de antes do vidro: a página por trás só escurece.
@@ -385,17 +309,6 @@ extension EnvironmentValues {
     var plainMenu: Bool {
         get { self[PlainMenuKey.self] }
         set { self[PlainMenuKey.self] = newValue }
-    }
-}
-
-/// Os vidros da barra e do leitor, que o sistema desenha de uma vez.
-private struct MenuGlassGroup<Content: View>: View {
-    @Environment(\.plainMenu) private var plain
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        // (Encostados ou por cima um do outro, os vidros são uma gota só: é assim que o leitor e o botão se separam ao encolher.)
-        if #available(iOS 26, macOS 26, *), !plain { GlassEffectContainer(spacing: 6) { content } } else { content }
     }
 }
 
@@ -454,16 +367,6 @@ private struct BarPlaced: ViewModifier {
         // (O vidro do sistema já cresce sozinho por baixo do dedo.)
         let f = menu.frame, at = plain ? f.bar : f.bar.insetBy(dx: PhoneMenu.swell * f.held, dy: 0)
         content.frame(width: at.width, height: at.height).offset(x: at.minX, y: at.minY)
-    }
-}
-
-/// O leitor pequeno: no sítio dele, ou a caminho com a imagem.
-private struct PlayerPlaced: ViewModifier {
-    let menu: MenuMotion
-    let pull: PhonePull
-    func body(content: Content) -> some View {
-        let at = menu.frame.player, f = pull.frame
-        content.frame(width: at.width, height: at.height).offset(x: at.minX, y: f.picture.midY - at.height / 2).opacity(f.bar)
     }
 }
 

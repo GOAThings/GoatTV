@@ -1,6 +1,7 @@
 package cc.slokker.itv.ui.mobile
 
 import android.app.Activity
+import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
@@ -37,8 +38,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalDensity
@@ -121,7 +124,7 @@ fun MobileMain(vm: AppViewModel) {
     // O que fazer com o PIN certo, se não for abrir o grupo no início (nos tablets, também se abre na lista ao lado do vídeo).
     var homePinThen by remember(data.playlist.id) { mutableStateOf<(() -> Unit)?>(null) }
     var addingPlaylist by remember { mutableStateOf(false) }
-    // A dar: em grande no separador TV, ou no mini-leitor por cima dos separadores (no início, no guia...).
+    // A dar: em grande no separador TV, ou em pequeno por cima das páginas (no início, no guia...).
     val video = nav.video
     val big = nav.big
     // Ninguém a ver (definição idle_stop): o canal fecha-se (e liberta a ligação) até se pedir "Ver outra vez".
@@ -266,7 +269,15 @@ fun MobileMain(vm: AppViewModel) {
     }
     // Num telemóvel: as legendas e a imagem, por baixo dela ao alto e ao lado deitado; e o menu de um canal.
     val room = remember { RoomHome() }
-    val pull = remember { PhonePull() }
+    // (O canto onde o canal em pequeno ficou da última vez; da primeira, em baixo, do lado contrário ao botão do menu.)
+    val context = LocalContext.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val corners = remember { context.getSharedPreferences(MINI_STORE, Context.MODE_PRIVATE) }
+    val pull = remember {
+        PhonePull().apply {
+            start(corners.getBoolean(MINI_LEFT, rtl), corners.getBoolean(MINI_TOP, false)) { left, top -> corners.edit().putBoolean(MINI_LEFT, left).putBoolean(MINI_TOP, top).apply() }
+        }
+    }
     val glassMenu = remember { PhoneMenuState().apply { go(tab, jump = true) } }
     val glass = rememberMenuGlass()
     val hud = remember { StageState() }
@@ -313,7 +324,7 @@ fun MobileMain(vm: AppViewModel) {
             arrived = { small -> if (small) nav = nav.minimize() else if (nav.video) nav = nav.openPlayer() },
             Modifier.fillMaxSize().backstage().drawBehind { cover(if (landscape) Color.Black else ItvColors.Background) }.padding(top = strip),
             behind = {
-                if (!big || rested) CompositionLocalProvider(LocalBarSpace provides endRoom(video), LocalPhoneMenu provides glassMenu) {
+                if (!big || rested) CompositionLocalProvider(LocalBarSpace provides endRoom(video && !pull.top), LocalPhoneMenu provides glassMenu) {
                     Box(Modifier.fillMaxSize()) { when (under.tab) {
                         PhoneTab.Tv -> when {
                             // (O canal em grande foi fechado noutro separador.)
@@ -373,7 +384,7 @@ fun MobileMain(vm: AppViewModel) {
                     )
                 }
             },
-            bar = { if (video) MiniPlayer(vm, current, playback, pull, glassMenu, onOpen = { nav = nav.openPlayer() }, onClose = { nav = nav.closePlayer() }) },
+            buttons = { if (video) MiniControls(vm, playback, onOpen = { nav = nav.openPlayer() }, onClose = { nav = nav.closePlayer() }) },
             // Tocar em "TV" já na TV volta ao início.
             tabs = { PhoneMenuBar(glassMenu, glass, tab) { nav = nav.tabTapped(it) } },
             over = {
@@ -494,14 +505,19 @@ private fun FullscreenBars(fullscreen: Boolean) {
     }
 }
 
-/** O que as listas deixam livre no fim: o lugar do menu, e do leitor pequeno se há um ([player]). O teclado tapa-os: aí chega uma folga. */
+/** O que as listas deixam livre no fim: o lugar do menu, e do canal em pequeno se está em baixo ([window]). O teclado tapa-os: aí chega uma folga. */
 @Composable
-private fun endRoom(player: Boolean): Dp {
+private fun endRoom(window: Boolean): Dp {
     val keys = WindowInsets.ime
     val density = LocalDensity.current
     val typing by remember(keys, density) { derivedStateOf { keys.getBottom(density) > 0 } }
-    return if (typing) 12.dp else menuRoom(player)
+    return if (typing) 12.dp else menuRoom(window)
 }
+
+/** Onde se guarda o canto do canal em pequeno. */
+private const val MINI_STORE = "phone"
+private const val MINI_LEFT = "mini_left"
+private const val MINI_TOP = "mini_top"
 
 /** Quanto da altura da janela a imagem pode ter, com a lista por baixo. (Numa larga e baixa, num computador com os menus muito grandes, conta.) */
 private const val TALLEST_PICTURE = 0.62f

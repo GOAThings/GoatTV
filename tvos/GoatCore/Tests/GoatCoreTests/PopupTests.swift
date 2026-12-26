@@ -99,6 +99,26 @@ extension CoreTests {
         try near(flight.rect(to: small.offsetBy(dx: -50, dy: 0), now: 14).minX, small.minX - 50, 1, "another place")
     }
 
+    /// O canal em pequeno: o dedo leva-o, e larga-se num dos quatro cantos.
+    static func popupMini() throws {
+        let menu = PhoneMenu(count: 5), window = MiniWindow(), page = CGSize(width: 390, height: 780), size = CGSize(width: 187, height: 105)
+        menu.place(width: page.width, bottom: 794, rtl: false)
+        func home(_ now: Double) -> CGRect { menu.corner(left: window.left, top: window.top, size: size, now: now) }
+        try expect(home(0), CGRect(x: 390 - 14 - 187, y: 794 - 64 - PhoneMenu.gap - 105, width: 187, height: 105))
+        // Levada para cima e para a esquerda, larga-se dali e acaba no canto.
+        window.grab(1)
+        window.drag(CGSize(width: -160, height: -400))
+        let from = window.at(home(1), 1)
+        try near(from.minX, 29, 1, "follows the finger")
+        window.drop(from, speed: .zero, page: page)
+        try expect(window.left && window.top, true)
+        window.go(from, to: home(1), now: 1)
+        try near(window.at(home(1), 1).minX, from.minX, 1, "leaves from there")
+        try near(window.at(home(5), 5).minY, PhoneMenu.head, 1, "ends in the corner")
+        try expect(window.rests(5), true)
+        try expect(PhoneMenu.room(window: 105) - PhoneMenu.room(window: 0), 105 + PhoneMenu.gap)
+    }
+
     /// Os números no canto: a linha pequena, o cartão, e outra vez a linha.
     static func popupCorner() throws {
         let card = CornerCard(small: CGSize(width: 222, height: 42), round: 30)

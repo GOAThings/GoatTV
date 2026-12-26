@@ -451,7 +451,7 @@ struct PhoneMain: View {
         var group: String?
     }
 
-    /// Ao alto a imagem do canal está em cima, com a lista por baixo, ou pequena por cima dos separadores; é sempre a mesma, e vai de um sítio ao outro (ver
+    /// Ao alto a imagem do canal está em cima, com a lista por baixo, ou pequena num dos cantos da página; é sempre a mesma, e vai de um sítio ao outro (ver
     /// PhonePull). Deitado, enche o ecrã.
     private var phone: some View {
         let video = tab != .menu && !stopped, big = video && tab == .tv && !home, lying = filled
@@ -460,30 +460,31 @@ struct PhoneMain: View {
             let tall = lying ? geo.size.height : high
             // (O teclado tapa o menu: as listas só têm de acabar por cima dele.)
             let foot = geo.safeAreaInsets.bottom, typing = foot > 120
-            let room = { (player: Bool) -> CGFloat in Self.floats ? (typing ? 12 : PhoneMenu.room(player: player) - foot) : tabsHeight + (player ? MiniPlayer.height + 8 : 0) }
-            let row = CGRect(x: 8, y: geo.size.height - tabsHeight - 8 - MiniPlayer.height, width: geo.size.width - 16, height: MiniPlayer.height)
+            // O canal em pequeno, se está num canto de baixo, também ocupa o fim da página.
+            let low = video && !pull.top ? PulledPlaces.mini(geo.size.width, high).height : 0
+            let room = { (window: CGFloat) -> CGFloat in
+                Self.floats ? (typing ? 12 : PhoneMenu.room(window: window) - foot) : tabsHeight + (window > 0 ? window + 2 * PhoneMenu.gap : 0)
+            }
             ZStack(alignment: .topLeading) {
                 if !lying {
                     // Por trás do canal em grande está a página de onde se veio, já feita: ao puxá-lo para baixo só tem de aparecer.
                     if !big || pull.moving || prepared {
-                        page(big ? from : Place(tab: tab, group: homeGroup), room: room(video), buttons).environment(\.pageCovered, big)
+                        page(big ? from : Place(tab: tab, group: homeGroup), room: room(low), buttons).environment(\.pageCovered, big)
                             .modifier(PulledBehind(pull: pull, covered: big && !pull.moving))
                     }
                     if big || video && (pull.moving || prepared) {
                         // (A caminho de pequena, os toques já são da página de trás.)
-                        channelPage(high, room: room(false)).environment(\.pageCovered, !big)
+                        channelPage(high, room: room(0)).environment(\.pageCovered, !big)
                             .modifier(PulledPage(pull: pull, bottom: high, covered: !big && !pull.moving)).allowsHitTesting(big)
                     }
                     if Self.floats {
-                        PhoneMenuBar(menu: menu, pull: pull, width: geo.size.width, height: geo.size.height + foot, playing: video, open: big, tab: tab, choose: choose,
-                                     player: .init(enlarge: enlarge, close: close))
-                            .environment(\.layoutDirection, direction)
+                        PhoneMenuBar(menu: menu, width: geo.size.width, height: geo.size.height + foot, tab: tab, choose: choose)
                             // (Passa do fim da zona segura, mas não conta para o tamanho da página: ela ficava mais alta, e as últimas linhas por baixo dele.)
                             .frame(height: geo.size.height, alignment: .top)
                     } else {
                         tabs.frame(maxHeight: .infinity, alignment: .bottom).environment(\.layoutDirection, direction)
-                        if video { mini(row, big: big) }
                     }
+                    if video { PulledShade(pull: pull) }
                 }
                 if video {
                     if !lying { RoomMenuBelow(menu: hud.room, picture: CGSize(width: geo.size.width, height: high), rtl: direction == .rightToLeft) }
@@ -491,8 +492,10 @@ struct PhoneMain: View {
                         .environment(\.layoutDirection, direction)
                         .frame(width: geo.size.width, height: tall)
                         .modifier(PulledPicture(pull: pull))
-                        // (Pequena, ou ainda a chegar lá, os toques são da barra dela, para se poder puxar logo para cima; com o dedo a puxá-la, ainda são dela.)
+                        // (Pequena, ou ainda a chegar lá, os toques são do que está por cima dela, para se poder levar logo para outro canto; com o dedo a puxá-la,
+                        // ainda são dela.)
                         .allowsHitTesting(big || pull.held)
+                    if !lying { PhoneMini(pull: pull, open: big, onOpen: enlarge, onClose: close).environment(\.layoutDirection, direction).modifier(PulledWith(pull: pull)) }
                 }
                 if big, !pull.moving { NumbersLayer(numbers: numbers, player: focus.map { model.extraPlayers[$0] } ?? model.player, top: 50).environment(\.layoutDirection, direction) }
             }
@@ -500,7 +503,7 @@ struct PhoneMain: View {
             // (Os sítios contam-se da esquerda, em todas as línguas.)
             .environment(\.layoutDirection, .leftToRight)
             .environment(\.windowButtons, buttons)
-            .onChange(of: PulledPlaces(size: geo.size, high: tall, row: row, lying: lying, rtl: direction == .rightToLeft), initial: true) { _, places in
+            .onChange(of: PulledPlaces(size: geo.size, high: tall, foot: geo.size.height - tabsHeight, lying: lying, rtl: direction == .rightToLeft), initial: true) { _, places in
                 pull.place(places, menu: Self.floats ? menu : nil)
             }
             // (O fim do ecrã, e não o da zona segura, que sobe com o teclado.)
@@ -534,20 +537,6 @@ struct PhoneMain: View {
         }
     }
 
-    /// A barra do leitor pequeno. Puxada para cima, ou com um toque, ele volta a ser grande.
-    private func mini(_ row: CGRect, big: Bool) -> some View {
-        let up = DragGesture(minimumDistance: PlayerPull.slop, coordinateSpace: .global)
-            .onChanged { drag in pull.moved(drag) { down in !down } }
-            .onEnded { drag in if pull.dropped(drag, width: .greatestFiniteMagnitude) == false { enlarge() } }
-        return MiniPlayer(onOpen: enlarge, onClose: close)
-            .environment(\.layoutDirection, direction)
-            .frame(width: row.width).offset(x: row.minX, y: row.minY)
-            .modifier(PulledBar(pull: pull, middle: row.midY))
-            .gesture(up)
-            .allowsHitTesting(!big)
-            .accessibilityHidden(big)
-    }
-
     /// O leitor pequeno fechou-se: já não há nada a dar.
     private func close() {
         stopped = true
@@ -576,7 +565,7 @@ struct PhoneMain: View {
         .environment(\.layoutDirection, direction)
     }
 
-    /// A página de um separador. [room]: o que deixa livre no fim, para o menu e o leitor pequeno.
+    /// A página de um separador. [room]: o que deixa livre no fim, para o menu e o canal em pequeno.
     private func page(_ at: Place, room: CGFloat, _ buttons: CGSize) -> some View {
         Group {
             switch at.tab {
@@ -627,7 +616,7 @@ struct PhoneMain: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Numa janela do iPad, as páginas começam por baixo dos botões dela (a barra das Definições já os evita).
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: at.tab == .menu ? 0 : buttons.height) }
-        // Os separadores, e o leitor pequeno por cima deles. (As Definições são um NavigationStack, que não recebe este espaço: ver overMenu.)
+        // Os separadores, e o canal em pequeno por cima deles. (As Definições são um NavigationStack, que não recebe este espaço: ver overMenu.)
         .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: Self.floats && at.tab == .menu ? 0 : max(0, room)) }
         .environment(\.menuRoom, Self.floats ? max(0, room) : 0)
         .environment(\.layoutDirection, direction)

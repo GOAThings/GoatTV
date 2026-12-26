@@ -51,9 +51,8 @@ enum Theme {
     static var listCard: AnyShapeStyle {
         phone ? AnyShapeStyle(LinearGradient(colors: [hex(0x1D2236), hex(0x12151D)], startPoint: .topLeading, endPoint: .bottomTrailing)) : AnyShapeStyle(card)
     }
-    /// A barra dos separadores e o mini-leitor por cima dela (o desenho do iPhone, também numa janela estreita do iPad).
+    /// A barra dos separadores (o desenho do iPhone, também numa janela estreita do iPad).
     static var tabs: Color { phone ? hex(0x0C0E13) : sheet }
-    static var mini: Color { phone ? hex(0x1A1E2A) : balloon }
 
     /// A cor de destaque escolhida na conta; com a de sempre, a destas cores.
     static func accent(_ id: String) -> LinearGradient { gradient(tones(id)) }

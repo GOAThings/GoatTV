@@ -3,6 +3,7 @@ package cc.slokker.itv.ui.mobile
 import androidx.compose.runtime.BroadcastFrameClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
@@ -13,9 +14,14 @@ import org.junit.Test
 
 /** O canal do telemóvel com o dedo: quando é que a app muda, e que páginas estão no ecrã até lá. (Os sítios e os movimentos: PlayerPullTest.) */
 class PhonePullTest {
-    private val upright = PhonePull.Places(false, Rect(0f, 24f, 412f, 256f), Rect(16f, 775.5f, 100f, 822.5f), Rect(8f, 768f, 404f, 830f))
-    private val lying = PhonePull.Places(true, Rect(0f, 0f, 915f, 412f), Rect(183f, 412f, 732f, 659f), Rect.Zero)
+    private val upright = PhonePull.Places(false, Rect(0f, 24f, 412f, 256f), Size(200f, 112f), Size(412f, 892f))
+    private val lying = PhonePull.Places(true, Rect(0f, 0f, 915f, 412f), Size.Zero, Size(915f, 412f), away = Rect(183f, 412f, 732f, 659f))
     private val onPicture = Offset(200f, 100f)
+
+    /** Os quatro cantos, com o fim dos de baixo a 798. */
+    private fun corner(left: Boolean, top: Boolean, size: Size) = Rect(Offset(if (left) 14f else 398f - size.width, if (top) 80f else 798f - size.height), size)
+    private val low = Offset(300f, 740f)
+    private val kept = mutableListOf<Pair<Boolean, Boolean>>()
 
     private val frames = BroadcastFrameClock()
     private val pull = PhonePull()
@@ -24,6 +30,8 @@ class PhonePullTest {
 
     /** O canal abre-se em [places], em grande ou no mini-leitor ([small]). */
     private fun playing(places: PhonePull.Places = upright, small: Boolean = false, test: suspend () -> Unit) = runBlocking(frames) {
+        pull.corner = ::corner
+        pull.start(left = false, top = false) { left, top -> kept += left to top }
         pull.lay(places)
         pull.follow(video = true, small)
         val runs = launch { pull.moves { arrived += it } }
@@ -38,11 +46,24 @@ class PhonePullTest {
         yield()
     }
 
-    private fun finger(by: Float): Boolean {
-        if (!pull.touch(onPicture, 32f)) return false
+    private fun finger(by: Float, aside: Float = 0f, on: Offset = onPicture): Boolean {
+        if (!pull.touch(on, 32f)) return false
         pull.grab()
-        pull.drag(by)
+        pull.drag(Offset(aside, by))
         return true
+    }
+
+    /** Larga-a, a andar a [x] e [y] por segundo. */
+    private fun drop(x: Float = 0f, y: Float = 0f) {
+        pull.drop(Offset(x, y))
+        pull.lift()
+    }
+
+    private fun assertAt(left: Boolean, top: Boolean) {
+        val want = corner(left, top, upright.mini)
+        assertEquals(want.left, pull.picture.left, 0.5f)
+        assertEquals(want.top, pull.picture.top, 0.5f)
+        assertEquals(want.width, pull.picture.width, 0.5f)
     }
 
     @Test
@@ -50,8 +71,7 @@ class PhonePullTest {
         assertFalse(pull.near)
         assertTrue(finger(300f))
         assertTrue(pull.near)
-        pull.drop(0f)
-        pull.lift()
+        drop()
         wait(0.1)
         assertTrue(arrived.isEmpty())
         wait(1.0)
@@ -69,7 +89,7 @@ class PhonePullTest {
     fun `let go too early, or taken by the system, it goes back and the app stays`() = playing {
         for (taken in listOf(false, true)) {
             assertTrue(finger(if (taken) 400f else 60f))
-            if (!taken) pull.drop(0f)
+            if (!taken) pull.drop(Offset.Zero)
             pull.lift()
             wait(1.0)
             assertEquals(1f, pull.page)
@@ -79,31 +99,79 @@ class PhonePullTest {
     }
 
     @Test
-    fun `the small player can be pulled up again at once, by any part of its bar`() = playing {
+    fun `small, the finger takes it to any of the four corners, and it stays there`() = playing(small = true) {
+        assertAt(left = false, top = false)
+        for ((by, to) in listOf(Offset(-150f, 0f) to (true to false), Offset(0f, -500f) to (true to true), Offset(160f, 0f) to (false to true), Offset(0f, 500f) to (false to false))) {
+            assertTrue(finger(by.y, by.x, on = pull.picture.center))
+            // Vai com ele, e as páginas ficam como estão.
+            assertFalse(pull.near)
+            drop()
+            wait(1.5)
+            assertAt(to.first, to.second)
+            assertEquals(to.second, pull.top)
+        }
+        assertEquals(listOf(true to false, true to true, false to true, false to false), kept)
+        // Atirada, vai para o canto do lado de lá; e se o sistema ficar com o dedo, fica no canto mais perto.
+        assertTrue(finger(-20f, -20f, on = low))
+        drop(-1_500f, -3_500f)
+        wait(1.5)
+        assertAt(left = true, top = true)
+        assertTrue(finger(30f, 30f, on = pull.picture.center))
+        pull.lift()
+        wait(1.5)
+        assertAt(left = true, top = true)
+        assertTrue(arrived.isEmpty())
+    }
+
+    @Test
+    fun `it can be carried away at once, while it is still on its way`() = playing {
         assertTrue(finger(400f))
-        pull.drop(0f)
-        pull.lift()
+        drop()
         wait(0.35)
-        // Ainda a assentar, e a app ainda não mudou.
         assertTrue(arrived.isEmpty())
-        assertTrue(pull.touch(Offset(390f, 800f), 32f))
-        pull.grab()
-        pull.drag(-300f)
-        pull.drop(0f)
-        pull.lift()
-        wait(1.0)
-        assertEquals(listOf(1f, 0f), listOf(pull.page, pull.bar))
-        assertTrue(arrived.isEmpty())
-        assertFalse(pull.near)
+        assertTrue(finger(-500f, on = pull.picture.center))
+        drop()
+        wait(1.5)
+        assertAt(left = false, top = true)
+        assertEquals(listOf(true), arrived)
+    }
+
+    @Test
+    fun `pulled down it lands at the bottom, on the side the finger went to, also when it was at the top`() = playing(small = true) {
+        assertTrue(finger(-500f, on = low))
+        drop()
+        wait(1.5)
+        assertTrue(pull.top)
+        pull.follow(video = true, small = false)
+        wait(1.5)
+        assertTrue(finger(300f, aside = -120f))
+        drop()
+        wait(1.5)
+        assertAt(left = true, top = false)
+        assertFalse(pull.top)
+        assertEquals(true to false, kept.last())
+    }
+
+    @Test
+    fun `a button takes it to the corner it was in, also one at the top`() = playing(small = true) {
+        assertTrue(finger(-500f, on = low))
+        drop()
+        wait(1.5)
+        pull.follow(video = true, small = false)
+        wait(1.5)
+        assertEquals(upright.big, pull.picture)
+        pull.follow(video = true, small = true)
+        wait(1.5)
+        assertAt(left = false, top = true)
     }
 
     @Test
     fun `where letting go is enough the words of the page are gone, before the next page can be read`() = playing {
         assertEquals(1f, pull.words)
-        val way = 775.5f + 23.5f - 140f
+        val way = 798f - 56f - 140f
         assertTrue(finger(way * 0.1f))
         assertTrue(pull.words > 0.6f)
-        pull.drag(way * 0.25f)
+        pull.drag(Offset(0f, way * 0.25f))
         assertEquals(0f, pull.words)
         assertTrue(pull.page > 0.6f)
         pull.lift()
@@ -124,17 +192,16 @@ class PhonePullTest {
     @Test
     fun `a touch on the page while it is still on its way finds the app as it will be`() = playing {
         finger(300f)
-        pull.drop(0f)
-        pull.lift()
+        drop()
         wait(0.1)
         pull.settle { arrived += it }
         assertEquals(listOf(true), arrived)
         pull.follow(video = true, small = true)
         // A imagem acaba o caminho dela.
         assertTrue(pull.near)
-        // Tocou-se já no mini-leitor: ele volta a crescer. (Com a app ainda "em grande", abri-lo não mudava nada.)
+        // Tocou-se já nela: volta a crescer. (Com a app ainda "em grande", abri-la não mudava nada.)
         wait(0.3)
-        assertTrue(pull.touch(Offset(300f, 800f), 32f))
+        assertTrue(pull.touch(low, 32f))
         pull.lift()
         pull.follow(video = true, small = false)
         wait(1.0)
@@ -144,7 +211,7 @@ class PhonePullTest {
     }
 
     @Test
-    fun `only the picture and the mini player are held, and nothing while something waits for an answer`() = playing {
+    fun `only the picture is held, big or small, and nothing while something waits for an answer`() = playing {
         assertFalse(pull.touch(Offset(200f, 400f), 32f))
         // Um canal que não abre: só se muda de canal, e as páginas ficam como estão.
         pull.free = { false }
@@ -159,12 +226,13 @@ class PhonePullTest {
         pull.lift()
         pull.follow(video = true, small = true)
         wait(1.0)
-        assertTrue(pull.touch(Offset(390f, 800f), 32f))
-        assertTrue(pull.isBar)
+        assertTrue(pull.touch(low, 32f))
+        assertTrue(pull.floats)
+        assertFalse(pull.near)
         pull.lift()
         assertFalse(pull.touch(onPicture, 32f))
         pull.follow(video = false, small = true)
-        assertFalse(pull.touch(Offset(390f, 800f), 32f))
+        assertFalse(pull.touch(low, 32f))
     }
 
     @Test
@@ -182,12 +250,11 @@ class PhonePullTest {
         pull.leave = { left++ }
         assertFalse(pull.touch(Offset(400f, 10f), 32f))
         finger(60f)
-        pull.drop(0f)
+        pull.drop(Offset.Zero)
         assertEquals(0, left)
         wait(1.0)
         finger(120f)
-        pull.drop(0f)
-        pull.lift()
+        drop()
         assertEquals(1, left)
         // Se não puder sair, a imagem volta para o sítio.
         wait(1.0)

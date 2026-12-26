@@ -876,7 +876,8 @@ final class PadTests: TouchTests {
 final class PhoneTests: TouchTests {
     /// O início, e o último canal. (O cartão dele é um botão inteiro.)
     private func watch(_ arguments: [String] = []) {
-        open(arguments, until: arguments.isEmpty ? "Groups" : nil)
+        // (O canal em pequeno começa sempre no mesmo canto, e não naquele onde o teste de antes o deixou.)
+        open(arguments + ["-phone_mini_left", "NO", "-phone_mini_top", "NO"], until: arguments.isEmpty ? "Groups" : nil)
         touch(0.45, 0.28, wait: 8)
         // (Às vezes o início ainda está a chegar.)
         if arguments.isEmpty, find("Subtitles", seconds: 3) == nil { touch(0.45, 0.28, wait: 8) }
@@ -906,7 +907,7 @@ final class PhoneTests: TouchTests {
         touch(0.02, 0.6)
         tap("Favourite")
         tap("Back", wait: 2.5); shot("12-small-player")
-        touch(0.4, 0.865, wait: 2)
+        mini.tap(); pause(2)
         swipe((0.9, 0.515), (0.2, 0.515))
         tap("News"); tap("Static 99", wait: 8)
         // (Entre duas tentativas diz outra vez que está a sintonizar.)
@@ -992,36 +993,39 @@ final class PhoneTests: TouchTests {
         sees("Groups")
         pause(3); shot("q3-small-later")
 
-        swipe((0.4, 0.865), (0.4, 0.4)); shot("q4-big-again")
+        mini.tap(); pause(2); shot("q4-big-again")
         sees("Subtitles")
         moving("q5-moves", least: 0)
         // Um piparote chega.
         app.descendants(matching: .any)["player:picture"].firstMatch.swipeDown(velocity: 2_500)
         pause(1.5); shot("q6-flicked")
         gone("Subtitles")
-        touch(0.4, 0.865, wait: 2)
+        mini.tap(); pause(2)
         sees("Subtitles")
         swipe((0.85, 0.17), (0.2, 0.17)); pause(6); shot("q7-next-channel")
         swipe((0.2, 0.17), (0.85, 0.17)); pause(6); shot("q8-channel-before")
         // Do guia volta-se ao guia.
         tap("Guide", wait: 2.5); shot("q9-guide")
-        touch(0.4, 0.865, wait: 2)
+        mini.tap(); pause(2)
         swipe((0.5, 0.17), (0.5, 0.55)); shot("q10-back-in-the-guide")
-        touch(0.4, 0.865, wait: 2)
+        mini.tap(); pause(2)
         tap("Full screen", wait: 3)
         swipe((0.5, 0.3), (0.5, 0.85)); pause(2); shot("q11-out-of-full-screen")
         sees("Subtitles")
         swipe((0.5, 0.17), (0.5, 0.55)); shot("q12-and-small")
         gone("Subtitles")
-        // Largada quase em baixo e ainda a assentar (aqui dez vezes mais devagar): a barra toda já se toca e já se puxa, também pela imagem.
+        // Largada quase em baixo e ainda a assentar (aqui dez vezes mais devagar): já se abre com um toque, e já se leva para outro canto.
         watch(["-PopSlow", "10"])
         pause(6)
-        for (name, x) in [("tap", 0.12), ("tap", 0.5), ("pull", 0.12), ("pull", 0.5)] {
-            at(0.5, 0.17).press(forDuration: 0.02, thenDragTo: at(0.5, 0.86), withVelocity: .default, thenHoldForDuration: 0.1)
-            shot("q15-\(name)-before-\(Int(x * 100))")
-            if name == "tap" { at(x, 0.865).tap() } else { at(x, 0.865).press(forDuration: 0.02, thenDragTo: at(x, 0.4), withVelocity: .default, thenHoldForDuration: 0.1) }
-            pause(9); shot("q15-\(name)-at-once-\(Int(x * 100))")
-            gone("Groups")
+        for name in ["tap", "carry"] {
+            at(0.5, 0.17).press(forDuration: 0.02, thenDragTo: at(0.5, 0.8), withVelocity: .default, thenHoldForDuration: 0.1)
+            shot("q15-\(name)-before")
+            if name == "tap" {
+                mini.tap(); pause(9); shot("q15-tap-at-once")
+                gone("Groups")
+            } else {
+                carry(0, -500, wait: 9); isAt("q15-carry-at-once", left: false, top: true)
+            }
         }
         // Parada a meio do caminho, e em árabe.
         for (name, words) in [("q13-on-the-way", [String]()), ("q14-on-the-way-arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"])] {
@@ -1030,7 +1034,91 @@ final class PhoneTests: TouchTests {
         }
     }
 
-    /// Um sítio do menu, contado do fim do ecrã: o meio da barra está a 52, o do leitor pequeno a 124, e encolhidos ficam os dois a 47.
+    // MARK: O canal em pequeno, nos quatro cantos
+
+    private var mini: XCUIElement { app.descendants(matching: .any)["mini:player"].firstMatch }
+
+    /// O dedo leva-o [dx], [dy], a partir do meio dele (por baixo dos botões).
+    private func carry(_ dx: CGFloat, _ dy: CGFloat, _ speed: XCUIGestureVelocity = .default, wait: TimeInterval = 1.5) {
+        let from = mini.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65))
+        from.press(forDuration: 0.02, thenDragTo: from.withOffset(CGVector(dx: dx, dy: dy)), withVelocity: speed, thenHoldForDuration: 0)
+        pause(wait)
+    }
+
+    /// Está nesse canto, encostado à margem.
+    private func isAt(_ name: String, left: Bool, top: Bool, line: UInt = #line) {
+        shot(name)
+        let size = app.frame.size, at = mini.frame
+        print("== \(name): the small picture is at \(Int(at.minX)), \(Int(at.minY)), \(Int(at.width)) by \(Int(at.height)), on \(Int(size.width)) by \(Int(size.height))")
+        guard !at.isEmpty else { return XCTFail("\(name): there is no small picture", line: line) }
+        XCTAssertEqual(left ? at.minX : size.width - at.maxX, 14, accuracy: 2, "\(name): not at that side", line: line)
+        XCTAssertEqual(at.midY < size.height / 2, top, "\(name): not at that end", line: line)
+        XCTAssertEqual(at.width / at.height, 16 / 9, accuracy: 0.05, line: line)
+    }
+
+    /// Puxado para baixo fica num canto, e o dedo leva-o para os outros; o menu a encolher, a procura, a pausa, o X, e o canto de que se lembra.
+    func testMiniCorners() {
+        watch(); swipe((0.5, 0.17), (0.5, 0.55)); isAt("n1-pulled-down", left: false, top: false)
+        gone("Subtitles"); sees("Groups")
+        carry(-180, 0); isAt("n2-low-left", left: true, top: false)
+        carry(0, -450); isAt("n3-high-left", left: true, top: true)
+        carry(180, 20); isAt("n4-high-right", left: false, top: true)
+        // Um piparote chega, e pouco volta ao sítio.
+        carry(-30, 90, 1_800); isAt("n5-flicked", left: true, top: false)
+        carry(40, -40, .slow); isAt("n6-a-little", left: true, top: false)
+        let still = mini.frame
+        moving("n7-moves", least: 0, only: CGRect(x: still.minX / app.frame.width + 0.05, y: (still.minY + 50) / app.frame.height, width: 0.3, height: 0.05), times: 5)
+        // Em baixo anda com o menu: do lado do botão por cima dele, do outro ao lado.
+        tap("Guide", wait: 2); tap("All", wait: 1.5)
+        swipe((0.7, 0.65), (0.7, 0.4)); isAt("n8-over-the-button", left: true, top: false)
+        shrunk()
+        carry(180, 0); isAt("n9-beside-the-button", left: false, top: false)
+        XCTAssertGreaterThan(mini.frame.maxY, app.frame.height - 24, "it does not come down when the menu shrinks")
+        // Em cima não tapa a procura.
+        foot(0.1, 47).tap(); pause(1.2); tap("Search", wait: 2)
+        carry(0, -450); isAt("n10-search", left: false, top: true)
+        XCTAssertGreaterThan(mini.frame.minY, app.textFields.firstMatch.frame.maxY, "it covers the search")
+        // A pausa, e grande outra vez a partir de cima.
+        tap("Pause", wait: 1.5); shot("n11-paused"); tap("Resume", wait: 1.5)
+        mini.tap(); pause(2.5); shot("n12-big-again"); sees("Subtitles")
+        // O botão devolve-o ao canto onde estava; puxado para baixo e para um lado, vai para esse, em baixo.
+        tap("Back", wait: 2.5); isAt("n13-back-at-the-top", left: false, top: true)
+        mini.tap(); pause(2.5)
+        swipe((0.8, 0.17), (0.25, 0.6)); isAt("n14-pulled-to-the-left", left: true, top: false)
+        // Da próxima vez está onde ficou.
+        carry(0, -450); isAt("n15-left-there", left: true, top: true)
+        open(until: "Groups"); touch(0.45, 0.28, wait: 8)
+        if find("Subtitles", seconds: 3) == nil { touch(0.45, 0.28, wait: 8) }
+        tap("Back", wait: 2.5); isAt("n16-remembered", left: true, top: true)
+        tap("Close", wait: 1.5); shot("n17-closed")
+        XCTAssertFalse(mini.exists, "the X does not close it")
+    }
+
+    /// Em árabe começa do outro lado; com dois canais tem a forma dos dois; e por cima de uma página clara.
+    func testMiniLooks() {
+        open(["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], until: nil); touch(0.55, 0.28, wait: 9)
+        swipe((0.5, 0.17), (0.5, 0.55)); pause(1); shot("o1-arabic")
+        watch(Self.stars); tap("More"); tap("Second channel", wait: 2); shot("o2-second")
+        tap("Orbit Movies", wait: 8); shot("o3-two")
+        swipe((0.5, 0.17), (0.5, 0.6)); pause(2); shot("o4-two-small")
+        watch(Self.stars); swipe((0.5, 0.17), (0.5, 0.55)); tap("Favourites", wait: 2.5); shot("o5-favourites")
+        carry(0, -450); shot("o6-favourites-high")
+        for (name, part) in [("o7", "0.3"), ("o8", "0.75")] {
+            watch(["-PullAt", part]); pause(4); shot("\(name)-on-the-way")
+        }
+    }
+
+    /// Um filme: puxado para baixo, pelos quatro cantos, a ler o guia, e grande outra vez. (Seis vezes mais devagar; depois acelera-se.)
+    func testMiniFilm() {
+        watch(["-PopSlow", "6"] + Self.stars); pause(4)
+        ask("film")
+        swipe((0.5, 0.17), (0.5, 0.6), 160); pause(4)
+        carry(0, -430, 160, wait: 4); carry(-190, 0, 100, wait: 4); carry(0, 430, 160, wait: 4); carry(190, 0, 100, wait: 4)
+        mini.tap(); pause(5)
+        ask("cut")
+    }
+
+    /// Um sítio do menu, contado do fim do ecrã: o meio da barra está a 52, e encolhido fica a 47.
     private func foot(_ x: CGFloat, _ up: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 1)).withOffset(CGVector(dx: 0, dy: -up)) }
 
     /// O separador [name] do menu, como o ouve quem não vê o ecrã. (O teste também encontra o que está escrito nele, que essa pessoa não ouve.)
@@ -1068,8 +1156,8 @@ final class PhoneTests: TouchTests {
         foot(0.1, 47).tap(); pause(1); tap("Favourites", wait: 1.5); shot("g8-favourites"); whole()
         tap("Guide", wait: 2); tap("All", wait: 1.5)
         swipe((0.5, 0.7), (0.5, 0.45)); shrunk()
-        // Ao lado do botão, o leitor ainda se toca, e o canal puxado para baixo volta a pousar nele.
-        foot(0.45, 47).tap(); pause(2); shot("g9-big-again"); sees("Subtitles")
+        // Ao lado do botão, o canal em pequeno ainda se toca, e puxado para baixo volta a pousar lá.
+        mini.tap(); pause(2); shot("g9-big-again"); sees("Subtitles")
         swipe((0.5, 0.75), (0.5, 0.5)); shot("g10-shrunk-under-the-channel")
         swipe((0.5, 0.17), (0.5, 0.6)); shot("g11-small-again")
         gone("Subtitles")
@@ -1155,7 +1243,7 @@ final class PhoneTests: TouchTests {
         let frame: CGRect
     }
 
-    /// O que está escrito e se pode tocar no ecrã, tirando o menu e o leitor pequeno.
+    /// O que está escrito e se pode tocar no ecrã, tirando o menu e o canal em pequeno.
     private func things() -> [Thing] {
         guard let root = try? app.snapshot() else { return [] }
         let whole = root.frame, kinds: Set<XCUIElement.ElementType> = [.button, .staticText, .switch, .textField, .secureTextField, .link, .image]
@@ -1163,7 +1251,7 @@ final class PhoneTests: TouchTests {
         // (Com o teclado aberto há botões dele por baixo das teclas, que não são da página.)
         let keys = ["Emoji", "Dictate", "Next keyboard"]
         func walk(_ s: any XCUIElementSnapshot) {
-            guard !s.identifier.hasPrefix("menu:"), s.elementType != .keyboard, !keys.contains(s.label) else { return }
+            guard !s.identifier.hasPrefix("menu:"), s.identifier != "mini:player", s.elementType != .keyboard, !keys.contains(s.label) else { return }
             if kinds.contains(s.elementType), !s.label.isEmpty || s.elementType == .textField, s.frame.height > 0, s.frame.height < 400, s.frame.intersects(whole) {
                 all.append(Thing(says: s.label, frame: s.frame))
             }
@@ -1188,10 +1276,10 @@ final class PhoneTests: TouchTests {
         shot("e-\(name)")
         let high = app.frame.height, keys = app.keyboards.firstMatch, small = !menu("menu").exists
         // (Com o canal em grande o leitor pequeno está lá, por ver.)
-        let player = menu("player").exists && find("Subtitles", seconds: 0.3) == nil
+        let player = mini.exists && find("Subtitles", seconds: 0.3) == nil ? mini.frame.height + 10 : 0
         guard let last = things().filter({ $0.frame.minY < high - 4 }).max(by: { $0.frame.maxY < $1.frame.maxY }) else { return XCTFail("\(name): nothing on the page", line: line) }
         // Encolhido tapa menos do que aberto: conta-se com ele aberto, que é como volta a ficar.
-        let covered = over ?? (keys.exists && keys.frame.height > 0 ? high - keys.frame.minY : player ? 154 : 84)
+        let covered = over ?? (keys.exists && keys.frame.height > 0 ? high - keys.frame.minY : 84 + player)
         print("== \(name): \"\(last.says.prefix(40))\" ends at \(Int(last.frame.maxY)), free until \(Int(high - covered))\(small ? ", the menu had shrunk" : "")")
         if last.frame.maxY > high - covered + 1 { XCTFail("\(name): \"\(last.says)\" ends at \(last.frame.maxY), under what starts at \(high - covered)", line: line) }
     }

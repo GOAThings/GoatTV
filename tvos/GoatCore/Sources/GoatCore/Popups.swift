@@ -504,8 +504,53 @@ public final class CornerFlight {
     }
 }
 
-/// O menu do telemóvel: uma barra a flutuar por cima da página, com o leitor pequeno por cima dela. A ler para baixo encolhe para um botão redondo, com o leitor
-/// ao lado; a cápsula do separador em que se está escorrega para outro, e com o dedo parado nela é uma lente que vai com ele.
+/// O canal em pequeno no telemóvel: uma janela num dos quatro cantos da página, que o dedo leva de um para outro. (O canto é de [PhoneMenu.corner].)
+public final class MiniWindow {
+    private let window = GoatShared.MiniWindow()
+
+    public init() {}
+
+    /// A largura dela numa página com [page] de largura. [tall]: dois canais, um por cima do outro.
+    public static func width(_ page: CGFloat, tall: Bool) -> CGFloat { CGFloat(GoatShared.MiniWindow.companion.width(page: Float(page), tall: tall)) }
+
+    public var still: Bool {
+        get { window.still }
+        set { window.still = newValue }
+    }
+
+    /// O canto: do lado esquerdo do ecrã, e em cima; e se o dedo a tem.
+    public var left: Bool { window.left }
+    public var top: Bool { window.top }
+    public var held: Bool { window.held }
+
+    /// Já está nesse canto, sem se mexer.
+    public func snap(left: Bool, top: Bool) { window.snap(left: left, top: top) }
+    public func grab(_ now: Double) { window.grab(now: now) }
+    public func drag(_ by: CGSize) { window.drag(dx: Float(by.width), dy: Float(by.height)) }
+    /// Largou-a em [at], a andar a [speed] por segundo, numa página deste tamanho: passa a ser do canto para onde ia. Falta mandá-la para lá ([go]).
+    public func drop(_ at: CGRect, speed: CGSize, page: CGSize) {
+        window.drop(at: spot(at), speedX: Float(speed.width), speedY: Float(speed.height), width: Float(page.width), height: Float(page.height))
+    }
+    /// A puxar a grande para baixo, o dedo foi [dx] para um lado. true: passou a ir para esse.
+    public func lean(_ dx: CGFloat, width: CGFloat) -> Bool { window.lean(dx: Float(dx), width: Float(width)) }
+    /// De onde se vê para o canto dela.
+    public func go(_ from: CGRect, to: CGRect, now: Double, speed: CGSize = .zero) {
+        window.go(from: spot(from), to: spot(to), now: now, speedX: Float(speed.width), speedY: Float(speed.height))
+    }
+
+    /// Onde se vê, com o canto dela em [corner].
+    public func at(_ corner: CGRect, _ now: Double) -> CGRect {
+        let at = window.at(corner: spot(corner), now: now)
+        return CGRect(x: CGFloat(at.left), y: CGFloat(at.top), width: CGFloat(at.width), height: CGFloat(at.height))
+    }
+
+    public func rests(_ now: Double) -> Bool { window.rests(now: now) }
+
+    private func spot(_ r: CGRect) -> GoatShared.Spot { GoatShared.Spot(left: Float(r.minX), top: Float(r.minY), width: Float(r.width), height: Float(r.height)) }
+}
+
+/// O menu do telemóvel: uma barra a flutuar por cima da página, que a ler para baixo encolhe para um botão redondo; a cápsula do separador em que se está
+/// escorrega para outro, e com o dedo parado nela é uma lente que vai com ele.
 public final class PhoneMenu {
     private let menu: GoatShared.PhoneMenu
     private let count: Int
@@ -518,7 +563,10 @@ public final class PhoneMenu {
     public static let side = CGFloat(GoatShared.PhoneMenu.companion.SIDE), inset = CGFloat(GoatShared.PhoneMenu.companion.INSET)
     /// Quanto a barra cresce em cada ponta com a lente (em [Frame.bar] já lá está).
     public static let swell = CGFloat(GoatShared.PhoneMenu.companion.SWELL)
-    public static func room(player: Bool) -> CGFloat { CGFloat(GoatShared.PhoneMenu.companion.room(player: player)) }
+    /// [window]: a altura do canal em pequeno, se está num canto de baixo.
+    public static func room(window: CGFloat) -> CGFloat { CGFloat(GoatShared.PhoneMenu.companion.room(window: Float(window))) }
+    /// Os cantos de cima, a contar do cimo da página; e o que fica entre a barra e o canal em pequeno.
+    public static let head = CGFloat(GoatShared.PhoneMenu.companion.HEAD), gap = CGFloat(GoatShared.PhoneMenu.companion.GAP)
 
     public var still: Bool {
         get { menu.still }
@@ -547,10 +595,15 @@ public final class PhoneMenu {
     }
     public func cancel(_ now: Double) { menu.cancel(now: now) }
 
+    /// Onde fica uma janela deste tamanho num canto da página: em baixo, por cima da barra, ou ao lado do botão quando ela encolhe.
+    public func corner(left: Bool, top: Bool, size: CGSize, now: Double) -> CGRect {
+        let at = menu.corner(left: left, top: top, width: Float(size.width), height: Float(size.height), head: Float(Self.head), now: now)
+        return CGRect(x: CGFloat(at.left), y: CGFloat(at.top), width: size.width, height: size.height)
+    }
+
     /// Onde está cada coisa num momento, a contar do canto da página.
     public struct Frame: Equatable, Sendable {
-        public var bar = CGRect.zero, player = CGRect.zero, lens = CGRect.zero
-        public var playerRound: CGFloat = 0
+        public var bar = CGRect.zero, lens = CGRect.zero
         /// Quanto já encolheu, e quanto a cápsula já é uma lente.
         public var shrunk: CGFloat = 0, held: CGFloat = 0
         /// Os separadores, e quanto se vê de cada um, dos nomes e da cápsula. [lit]: o que tem a cor de destaque.
@@ -564,8 +617,7 @@ public final class PhoneMenu {
     public func frame(_ now: Double) -> Frame {
         func rect(_ s: GoatShared.Spot) -> CGRect { CGRect(x: CGFloat(s.left), y: CGFloat(s.top), width: max(0, CGFloat(s.width)), height: max(0, CGFloat(s.height))) }
         var f = Frame()
-        (f.bar, f.player, f.lens) = (rect(menu.bar(now: now)), rect(menu.player(now: now)), rect(menu.lens(now: now)))
-        f.playerRound = CGFloat(menu.playerRound(now: now))
+        (f.bar, f.lens) = (rect(menu.bar(now: now)), rect(menu.lens(now: now)))
         (f.shrunk, f.held) = (CGFloat(menu.shrunk(now: now)), CGFloat(menu.held(now: now)))
         f.tabs = (0..<count).map { rect(menu.tab(i: Int32($0), now: now)) }
         f.seen = (0..<count).map { Double(menu.tabSeen(i: Int32($0), now: now)) }

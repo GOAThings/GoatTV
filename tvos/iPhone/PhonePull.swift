@@ -2,14 +2,15 @@ import GoatCore
 import SwiftUI
 
 /*
- * O leitor do telemóvel entre grande e pequeno: a mesma imagem vai de um sítio ao outro, com o dedo ou sozinha, sem parar de dar. Os sítios e os movimentos são
- * os partilhados com o Android (PlayerPull); aqui só se passa o dedo para lá, e se desenha. Enquanto se mexe só mudam o sítio, o tamanho e a opacidade: quem lê
+ * O leitor do telemóvel entre grande e pequeno, num dos quatro cantos da página: a mesma imagem vai de um sítio ao outro, com o dedo ou sozinha, sem parar de
+ * dar. Os sítios e os movimentos são os partilhados com o Android (PlayerPull, MiniWindow); aqui só se passa o dedo para lá, e se desenha. Enquanto se mexe só mudam o sítio, o tamanho e a opacidade: quem lê
  * a hora são os modificadores do fim, e nada do que está dentro deles se refaz.
  */
 @MainActor @Observable
 final class PhonePull {
     let clock = PopClock()
     @ObservationIgnored private let pull = PlayerPull(small: true)
+    @ObservationIgnored private let window = MiniWindow()
     /// Está pequena, ou vai para lá.
     private(set) var small = true {
         didSet {
@@ -23,15 +24,17 @@ final class PhonePull {
     private(set) var moving = false
     /// Com o dedo nela.
     private(set) var held = false
-    /// Onde a imagem está grande e onde está pequena, a contar do canto da página.
-    @ObservationIgnored private var big = CGRect.zero
-    @ObservationIgnored private var resting = CGRect.zero
-    /// No iPhone a pequena anda com o menu (ver PhoneMenuBar): o lugar dela é o de cada momento.
-    @ObservationIgnored private var landing: (() -> CGRect)?
-    private var little: CGRect { landing?() ?? resting }
+    /// Pequena, fica (ou ficou) num dos cantos de cima.
+    private(set) var top = false
+    /// Onde a imagem está grande, a contar do canto da página; e o canto onde fica pequena, que no iPhone anda com o menu (ver PhoneMenuBar).
+    @ObservationIgnored private var places: PulledPlaces?
+    @ObservationIgnored private var menu: MenuMotion?
+    private var big: CGRect { places?.big ?? .zero }
+    private var home: CGRect { places.map { $0.lying ? $0.away : $0.corner(left: window.left, top: window.top, menu) } ?? .zero }
+    private func little(_ now: Double) -> CGRect { places?.lying == true ? home : window.at(home, now) }
     /// Para onde o dedo vai: sabe-se ao fim dos primeiros pontos, e daí em diante é isso. E quanto ele já tinha andado.
     @ObservationIgnored private var finger: Finger?
-    @ObservationIgnored private var start: CGFloat = 0
+    @ObservationIgnored private var start = CGSize.zero
     /// Quando o dedo a largou. (O sistema também toma por um toque um puxão curto.)
     @ObservationIgnored private var left = Date.distantPast
     var justLeft: Bool { finger != nil || Date().timeIntervalSince(left) < 0.25 }
@@ -40,36 +43,57 @@ final class PhonePull {
 
     init() {
         clock.tick = { [weak self] now in
-            guard let self, !self.pull.rests(now) else {
-                if let self, !self.pull.held { self.moving = false }
-                return false
+            guard let self else { return false }
+            let goes = !self.pull.rests(now)
+            if !goes, self.moving {
+                // (Mesmo no sítio: a mola pára a uma fração de ponto dele, e a imagem ficava esticada um nada.)
+                self.pull.snap(small: self.small)
+                self.moving = false
             }
-            return true
+            return goes || !self.window.rests(now)
         }
     }
 
     var still: Bool {
         get { pull.still }
-        set { pull.still = newValue }
+        set { (pull.still, window.still) = (newValue, newValue) }
     }
 
-    var frame: PlayerPull.Frame { pull.frame(big, little, clock.now) }
+    var frame: PlayerPull.Frame {
+        let now = clock.now
+        return pull.frame(big, little(now), now)
+    }
     /// Quanto a imagem está esticada: faz-se do tamanho grande, e não se volta a medir.
     var scale: CGFloat { max(0.01, frame.picture.width / max(1, big.width)) }
-    private var way: CGFloat { max(1, PlayerPull.way(big, little)) }
+    private var way: CGFloat { max(1, PlayerPull.way(big, home)) }
 
+    /// [menu]: o do iPhone, com que os cantos de baixo andam.
     func place(_ places: PulledPlaces, menu: MenuMotion?) {
-        big = places.big
-        resting = places.little
-        landing = menu.flatMap { menu in places.lying ? nil : { places.landing(menu.frame.player) } }
+        if self.places == nil {
+            // O canto onde ficou da última vez; da primeira, em baixo, do lado contrário ao botão do menu.
+            let kept = UserDefaults.standard
+            window.snap(left: kept.object(forKey: Self.leftKey) as? Bool ?? places.rtl, top: kept.bool(forKey: Self.topKey))
+            top = window.top
+        }
+        (self.places, self.menu) = (places, menu)
         // (Desenha-se outra vez, já nos sítios novos.)
         _ = clock.start()
+    }
+
+    private static let leftKey = "phone_mini_left", topKey = "phone_mini_top"
+
+    /// Mudou de canto.
+    private func keep() {
+        if top != window.top { top = window.top }
+        UserDefaults.standard.set(window.left, forKey: Self.leftKey)
+        UserDefaults.standard.set(window.top, forKey: Self.topKey)
     }
 
     /// Com um botão, um toque, ou por se ter aberto um canal.
     func go(small: Bool) {
         guard small != self.small || pull.held else { return }
         (self.small, moving) = (small, true)
+        if top != window.top { top = window.top }
         pull.go(small: small, now: clock.start())
     }
 
@@ -88,15 +112,27 @@ final class PhonePull {
         if finger == nil {
             finger = !PlayerPull.upright(drag.translation) ? .sideways : may(drag.translation.height > 0) ? .pulling : .nothing
             // (Sem o bocado que ele andou até se perceber o que queria: senão ela dava um salto.)
-            start = drag.translation.height
+            start = drag.translation
             if finger == .pulling {
+                let now = clock.start()
+                // Puxada para baixo vai para um dos cantos de baixo, venha de onde vier.
+                if window.top, places?.lying == false {
+                    let from = little(now)
+                    window.snap(left: window.left, top: false)
+                    if moving { window.go(from, to: home, now: now) }
+                }
                 (moving, held) = (true, true)
-                pull.grab(clock.start())
+                pull.grab(now)
             }
         }
         guard finger == .pulling else { return false }
-        pull.drag(drag.translation.height - start, way: way)
-        _ = clock.start()
+        let now = clock.start(), by = drag.translation - start
+        pull.drag(by.height, way: way)
+        // E do lado para onde o dedo for.
+        if let places, !places.lying {
+            let from = little(now)
+            if window.lean(by.width, width: places.size.width) { window.go(from, to: home, now: now) }
+        }
         return true
     }
 
@@ -112,7 +148,28 @@ final class PhonePull {
             return nil
         }
         small = pull.drop(drag.velocity.height, way: way, now: clock.start())
+        if small, places?.lying == false { keep() }
         return small
+    }
+
+    /// Pequena, vai com o dedo para qualquer lado.
+    func carry(_ drag: DragGesture.Value) {
+        let now = clock.start()
+        if !window.held {
+            start = drag.translation
+            window.grab(now)
+        }
+        window.drag(drag.translation - start)
+    }
+
+    /// O dedo largou-a, a andar a [speed]: fica no canto para onde ia.
+    func settle(_ speed: CGSize) {
+        guard window.held, let places else { return }
+        let now = clock.start(), from = little(now)
+        window.drop(from, speed: speed, page: places.size)
+        window.go(from, to: home, now: now, speed: speed)
+        left = Date()
+        keep()
     }
 
     #if DEBUG
@@ -126,31 +183,35 @@ final class PhonePull {
     #endif
 }
 
-/// Os dois sítios da imagem, a contar do canto da página.
+private func - (a: CGSize, b: CGSize) -> CGSize { CGSize(width: a.width - b.width, height: a.height - b.height) }
+
+/// Os sítios da imagem, a contar do canto da página.
 struct PulledPlaces: Equatable {
     let size: CGSize
-    /// A altura da imagem grande, e a barra do leitor pequeno.
+    /// A altura da imagem grande; e até onde vai a página sem o menu, numa janela estreita do iPad.
     let high: CGFloat
-    let row: CGRect
+    let foot: CGFloat
     /// Deitado, em ecrã inteiro.
     let lying: Bool
     let rtl: Bool
 
     var big: CGRect { CGRect(x: 0, y: 0, width: size.width, height: high) }
 
-    /// Na barra do leitor pequeno, do lado por onde se começa a ler. Deitado, é para onde ela vai enquanto se puxa: mais abaixo, e mais pequena.
-    var little: CGRect {
-        guard !lying else { return CGRect(x: size.width * 0.25, y: size.height * 1.25, width: size.width * 0.5, height: size.height * 0.5) }
-        let slot = MiniPlayer.picture, tall = min(slot.height, slot.width * high / max(1, size.width)), wide = tall * size.width / max(1, high)
-        let left = rtl ? row.maxX - MiniPlayer.edge - slot.width : row.minX + MiniPlayer.edge
-        return CGRect(x: left + (slot.width - wide) / 2, y: row.midY - tall / 2, width: wide, height: tall)
+    /// O tamanho dela em pequena, com a forma da grande.
+    var mini: CGSize { Self.mini(size.width, high) }
+    static func mini(_ width: CGFloat, _ high: CGFloat) -> CGSize {
+        let wide = MiniWindow.width(width, tall: high > width).rounded()
+        return CGSize(width: wide, height: (wide * high / max(1, width)).rounded())
     }
 
-    /// No leitor pequeno do iPhone, que está em [player].
-    func landing(_ player: CGRect) -> CGRect {
-        let slot = MenuPlayer.picture(player.height), tall = min(slot.height, slot.width * high / max(1, size.width)), wide = tall * size.width / max(1, high)
-        let left = rtl ? player.maxX - MenuPlayer.edge - slot.width : player.minX + MenuPlayer.edge
-        return CGRect(x: left + (slot.width - wide) / 2, y: player.midY - tall / 2, width: wide, height: tall)
+    /// Deitado, para onde ela vai enquanto se puxa: mais abaixo, e mais pequena.
+    var away: CGRect { CGRect(x: size.width * 0.25, y: size.height * 1.25, width: size.width * 0.5, height: size.height * 0.5) }
+
+    /// Um dos cantos: com o menu do iPhone é ele que o diz.
+    @MainActor func corner(left: Bool, top: Bool, _ menu: MenuMotion?) -> CGRect {
+        let mini = mini
+        if let menu { return menu.corner(left: left, top: top, size: mini) }
+        return CGRect(x: left ? PhoneMenu.side : size.width - PhoneMenu.side - mini.width, y: top ? PhoneMenu.head : foot - PhoneMenu.gap - mini.height, width: mini.width, height: mini.height)
     }
 }
 
@@ -167,9 +228,7 @@ struct PulledPicture: ViewModifier {
 /// Os cantos dela, que só aparecem pelo caminho.
 struct PulledCorners: ViewModifier {
     let pull: PhonePull
-    /// Os da imagem no leitor pequeno do iPhone.
-    static let menu: CGFloat = 17
-    private static let small = UIDevice.current.userInterfaceIdiom == .phone ? menu : TouchCorners.player.miniPicture
+    static let small: CGFloat = 16
 
     func body(content: Content) -> some View {
         content.clipShape(RoundedRectangle(cornerRadius: Self.small * min(1, max(0, pull.frame.value)) / pull.scale, style: .continuous))
@@ -204,13 +263,22 @@ struct PulledBehind: ViewModifier {
     }
 }
 
-/// A barra do leitor pequeno, que aparece com a imagem no fim do caminho. [middle]: onde fica o meio dela.
-struct PulledBar: ViewModifier {
+/// O que acompanha a imagem pequena (a sombra dela, os botões): aparece com ela, no fim do caminho.
+struct PulledWith: ViewModifier {
     let pull: PhonePull
-    let middle: CGFloat
 
     func body(content: Content) -> some View {
         let f = pull.frame
-        content.offset(y: f.picture.midY - middle).opacity(f.bar)
+        content.frame(width: f.picture.width, height: f.picture.height).offset(x: f.picture.minX, y: f.picture.minY).opacity(f.bar)
+    }
+}
+
+/// A sombra dela, de uma forma à parte: a do vídeo refazia-se a cada imagem.
+struct PulledShade: View {
+    let pull: PhonePull
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: PulledCorners.small, style: .continuous).fill(.black).shadow(color: .black.opacity(0.45), radius: 20, y: 8)
+            .modifier(PulledWith(pull: pull)).allowsHitTesting(false).accessibilityHidden(true)
     }
 }

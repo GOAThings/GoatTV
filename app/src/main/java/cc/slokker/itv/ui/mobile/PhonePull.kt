@@ -22,34 +22,58 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import cc.slokker.itv.ui.lists.MotionTime
 import cc.slokker.itv.ui.morph.FrameClock
+import cc.slokker.itv.ui.morph.MiniWindow
 import cc.slokker.itv.ui.morph.PlayerPull
 import cc.slokker.itv.ui.morph.Spot
 import cc.slokker.itv.ui.tablet.StageShape
 
 /**
- * O canal a dar no telemóvel: em grande, no mini-leitor, e a ir de um para o outro com o dedo. Os sítios e os movimentos são de [PlayerPull] (os mesmos do
- * iPhone); aqui está a hora, o dedo e o que o ecrã é ([PhoneStage] diz os sítios, e desenha). Enquanto se mexe nada se compõe: só muda onde está cada coisa,
+ * O canal a dar no telemóvel: em grande, em pequeno num dos cantos da página, e a ir de um para o outro com o dedo. Os sítios e os movimentos são de
+ * [PlayerPull] e de [MiniWindow] (os mesmos do iPhone); aqui está a hora, o dedo e o que o ecrã é ([PhoneStage] diz os sítios, e desenha). Enquanto se mexe nada se compõe: só muda onde está cada coisa,
  * o tamanho dela e quanto se vê, e isso pergunta-se ao desenhar.
  */
 @Stable
 internal class PhonePull {
-    /** [full]: em ecrã inteiro, onde puxar só sai dele. [bar]: o mini-leitor, com a imagem dele em [small]. */
-    data class Places(val full: Boolean, val big: Rect, val small: Rect, val bar: Rect)
+    /** [full]: em ecrã inteiro, onde puxar só sai dele, e a imagem vai para [away]. [mini]: o tamanho em pequena, e [page] o da página onde anda. */
+    data class Places(val full: Boolean, val big: Rect, val mini: Size, val page: Size, val away: Rect = Rect.Zero)
 
     private val upright = PlayerPull()
     private val lying = PlayerPull()
+    private val window = MiniWindow()
     private val clock = FrameClock()
 
-    /** Onde está a imagem, em grande e pequena. (Escreve-se ao medir.) */
+    /** Onde está a imagem em grande, e que tamanho tem em pequena. (Escreve-se ao medir.) */
     var places by mutableStateOf<Places?>(null)
         private set
     private val rules: PlayerPull get() = if (places?.full == true) lying else upright
-    private val way: Float get() = places?.let { PlayerPull.way(it.big.spot(), it.small.spot()) } ?: 0f
+    private val way: Float get() = places?.let { PlayerPull.way(it.big.spot(), if (it.full) it.away.spot() else it.home()) } ?: 0f
+
+    /** Um canto da página ([left], [top]) agora, que anda com o menu; e o canto dela: [top], se é de cima. */
+    var corner: (left: Boolean, top: Boolean, size: Size) -> Rect = { _, _, _ -> Rect.Zero }
+    var top by mutableStateOf(false)
+        private set
+    private var kept: (left: Boolean, top: Boolean) -> Unit = { _, _ -> }
+
+    /** O canto onde ficou da última vez; e [keep] guarda os outros. */
+    fun start(left: Boolean, top: Boolean, keep: (left: Boolean, top: Boolean) -> Unit) {
+        window.snap(left, top)
+        this.top = top
+        kept = keep
+    }
+
+    /** Mudou de canto. */
+    private fun keep() {
+        top = window.top
+        kept(window.left, window.top)
+    }
+
+    private fun Places.home(): Spot = corner(window.left, window.top, mini).spot()
+    private fun Places.small(now: Double): Spot = if (full) away.spot() else window.at(home(), now)
 
     /** O dedo mexeu-a: pergunta-se outra vez onde está. */
     private var moved by mutableIntStateOf(0)
 
-    /** Mexe-se, ou o dedo já está em cima dela: as duas páginas estão no ecrã, uma por trás da outra. */
+    /** Mexe-se entre grande e pequena, ou o dedo já está em cima da grande: as duas páginas estão no ecrã, uma por trás da outra. */
     var near by mutableStateOf(false)
         private set
 
@@ -72,6 +96,7 @@ internal class PhonePull {
     fun reduce(still: Boolean) {
         upright.still = still
         lying.still = still
+        window.still = still
     }
 
     fun lay(at: Places) {
@@ -80,9 +105,12 @@ internal class PhonePull {
         places = at
     }
 
-    /** O que a app é agora: há um canal a dar, e está no mini-leitor. */
+    /** O que a app é agora: há um canal a dar, e está em pequeno. */
     private var playing = false
     private var isSmall = false
+
+    /** Já se disse à app que o dedo a levou. (Pequena, pode continuar a andar para outro canto.) */
+    private var told = false
 
     /** A app mudou: a imagem vai para lá, se o dedo não a levou já. Um canal que acabou de se abrir ([video]) já lá está. */
     fun follow(video: Boolean, small: Boolean) {
@@ -90,6 +118,8 @@ internal class PhonePull {
         playing = video
         if (!video || !opens && small == isSmall) return
         isSmall = small
+        told = false
+        top = window.top
         if (opens) {
             upright.snap(small)
             moved++
@@ -106,13 +136,19 @@ internal class PhonePull {
     suspend fun moves(arrived: (small: Boolean) -> Unit) = clock.run { now ->
         val goes = !rules.held && !rules.rests(now)
         see(now)
-        if (!goes && !rules.held) if (rules === upright && upright.small != isSmall) arrived(upright.small) else rest()
-        goes
+        if (!goes && !rules.held) if (rules === upright && upright.small != isSmall) tell(arrived) else rest()
+        goes || !window.held && !window.rests(now)
     }
 
-    /** O dedo levou-a, e ela ainda vai a caminho: quem tocar agora (na página, ou no mini-leitor para o abrir) já tem a app como vai ficar. */
+    /** O dedo levou-a, e ela ainda vai a caminho: quem tocar agora (na página, ou nela para a abrir) já tem a app como vai ficar. */
     fun settle(arrived: (small: Boolean) -> Unit) {
-        if (playing && !upright.held && upright.small != isSmall) arrived(upright.small)
+        if (playing && !upright.held && upright.small != isSmall) tell(arrived)
+    }
+
+    private fun tell(arrived: (small: Boolean) -> Unit) {
+        if (told) return
+        told = true
+        arrived(upright.small)
     }
 
     /** O dedo pousou e não puxou nada: a página escondida volta a sair do ecrã. true: já não há nada a esperar. */
@@ -122,6 +158,11 @@ internal class PhonePull {
     }
 
     private fun rest() {
+        // (Mesmo no sítio: a mola pára a uma fração de píxel dele, e a imagem ficava esticada um nada.)
+        if (upright.rests(clock.time) && upright.value(clock.time) != if (upright.small) 1f else 0f) {
+            upright.snap(upright.small)
+            moved++
+        }
         near = false
         barSeen = upright.small
         pageGone = upright.small
@@ -142,18 +183,17 @@ internal class PhonePull {
         private set
 
     /**
-     * O dedo pousou em [at]. true: na imagem em grande, ou no mini-leitor, e a outra página desenha-se já, por trás. Em ecrã inteiro, a [edge] píxeis de
-     * cima é do Android, que mostra as barras dele.
+     * O dedo pousou em [at]. true: na imagem. Em grande, a outra página desenha-se já, por trás. Em ecrã inteiro, a [edge] píxeis de cima é do Android, que
+     * mostra as barras dele.
      */
     fun touch(at: Offset, edge: Float): Boolean {
         val here = places ?: return false
         if (!playing || here.full && at.y < edge) return false
-        // (O mini-leitor é a barra toda, também com ela ainda a assentar.)
-        val on = if (here.full) here.big.contains(at) else picture().contains(at) || barSeen && here.bar.translate(0f, above).contains(at)
-        if (!on) return false
+        if (!(if (here.full) here.big else picture).contains(at)) return false
         loose = free()
         if (!loose) return zaps()
         touched = true
+        if (floats) return true
         near = true
         pageGone = false
         return true
@@ -163,28 +203,67 @@ internal class PhonePull {
     fun lift() {
         touched = false
         if (rules.held) rules.go(rules.small, clock.start())
+        if (window.held) settle(Offset.Zero)
     }
 
-    /** Está no mini-leitor. */
-    val isBar: Boolean get() = places?.full == false && upright.small && !upright.held
+    /** Está em pequena, ou vai para lá: o dedo leva-a para qualquer lado, e não só para baixo e para cima. */
+    val floats: Boolean get() = places?.full == false && upright.small && !upright.held
 
-    fun grab() = rules.grab(clock.time)
+    fun grab() {
+        if (floats) return window.grab(clock.time)
+        val here = places
+        // Puxada para baixo vai para um dos cantos de baixo, venha de onde vier.
+        if (window.top && here?.full == false) {
+            val now = clock.time
+            val from = here.small(now)
+            window.snap(window.left, top = false)
+            if (!upright.rests(now)) window.go(from, here.home(), now, 0f, 0f)
+        }
+        told = false
+        rules.grab(clock.time)
+    }
 
-    fun drag(by: Float) {
-        rules.drag(by, way)
+    /** O dedo já andou [by] desde que lhe pegou. */
+    fun drag(by: Offset) {
+        if (window.held) {
+            window.drag(by.x, by.y)
+        } else {
+            rules.drag(by.y, way)
+            lean(by.x)
+        }
         moved++
         see(clock.time)
     }
 
+    /** A puxá-la para baixo, vai para o lado para onde o dedo for. */
+    private fun lean(by: Float) {
+        val here = places?.takeUnless { it.full } ?: return
+        val from = here.small(clock.time)
+        if (window.lean(by, here.page.width)) window.go(from, here.home(), clock.start(), 0f, 0f)
+    }
+
     /** Largou-a, a andar a [speed] píxeis por segundo. (Contados na hora da mola, que com as animações do sistema mais lentas também anda mais devagar.) */
-    fun drop(speed: Float) {
+    fun drop(speed: Offset) {
+        if (window.held) return settle(speed * MotionTime.scale)
         val now = clock.start()
-        val small = rules.drop(speed * MotionTime.scale, way, now)
+        val small = rules.drop(speed.y * MotionTime.scale, way, now)
+        if (rules === upright && small) keep()
         if (rules === lying && small) {
             // O ecrã inteiro sai já; se não puder (a janela é que é deitada), ela volta para o sítio.
             rules.go(false, now)
             leave()
         }
+    }
+
+    /** Pequena e largada: vai para o canto para onde ia. */
+    private fun settle(speed: Offset) {
+        val here = places ?: return
+        val now = clock.start()
+        val from = here.small(now)
+        window.drop(from, speed.x, speed.y, here.page.width, here.page.height)
+        window.go(from, here.home(), now, speed.x, speed.y)
+        moved++
+        keep()
     }
 
     // ---- O que se vê (só se pergunta a pôr no sítio e a desenhar) ----
@@ -195,9 +274,9 @@ internal class PhonePull {
     }
 
     /** A imagem agora. */
-    private fun picture(): Rect {
+    val picture: Rect get() {
         val here = places ?: return Rect.Zero
-        return now { picture(here.big.spot(), here.small.spot(), it) }.let { Rect(Offset(it.left, it.top), Size(it.width, it.height)) }
+        return now { picture(here.big.spot(), here.small(it), it) }.let { Rect(Offset(it.left, it.top), Size(it.width, it.height)) }
     }
 
     val page: Float get() = now { page(it) }
@@ -214,16 +293,7 @@ internal class PhonePull {
     val hud: Float get() = (1 - now { value(it) } * HUD).coerceIn(0f, 1f)
 
     /** Quanto o que está por baixo da imagem já desceu com ela. */
-    val under: Float get() = places?.let { picture().bottom - it.big.bottom } ?: 0f
-
-    /** Quanto o mini-leitor ainda está acima do sítio dele. */
-    val above: Float get() = places?.let { picture().center.y - it.small.center.y } ?: 0f
-
-    /** Quanto a imagem ainda empurra para o lado o que está escrito ao lado dela. */
-    fun aside(rtl: Boolean): Float {
-        val here = places ?: return 0f
-        return if (rtl) picture().left - here.small.left else picture().right - here.small.right
-    }
+    val under: Float get() = places?.let { picture.bottom - it.big.bottom } ?: 0f
 
     /**
      * A imagem, que se mede sempre como em grande e é a camada dela que anda e encolhe: a superfície do vídeo nunca muda. [round]: os cantos em pequena.
@@ -231,9 +301,10 @@ internal class PhonePull {
      */
     fun GraphicsLayerScope.place(two: Boolean, round: Float) {
         val here = places ?: return
-        val at = picture()
+        val at = picture
         if (at == here.big) return
-        val small = maxOf(here.small.width / here.big.width, here.small.height / here.big.height)
+        val mini = if (here.full) here.away.size else here.mini
+        val small = maxOf(mini.width / here.big.width, mini.height / here.big.height)
         val scale = lerp(1f, small, now { value(it) })
         val left = at.center.x - here.big.width * scale / 2
         val top = if (two) at.top else at.center.y - here.big.height * scale / 2
@@ -258,7 +329,7 @@ internal class PhonePull {
 private fun Rect.spot() = Spot(left, top, width, height)
 
 /**
- * O dedo na imagem ou no mini-leitor: para baixo e para cima puxa-os, de lado muda de canal. Está por fora de tudo, onde nada se mexe. Quem está por cima da
+ * O dedo na imagem: em grande, para baixo puxa-a e de lado muda de canal; em pequena vai com ele. Está por fora de tudo, onde nada se mexe. Quem está por cima da
  * imagem ouve-o primeiro: a barra do programa fica com ele, e um botão ou um toque só se perdem quando ele já anda. [arrived]: ver [PhonePull.settle].
  */
 internal fun Modifier.pulls(pull: PhonePull, rtl: Boolean, arrived: (small: Boolean) -> Unit): Modifier = pointerInput(pull, rtl) {
@@ -287,18 +358,17 @@ private suspend fun AwaitPointerEventScope.pulling(pull: PhonePull, rtl: Boolean
         speed.addPointerInputChange(finger)
         val by = finger.position - down.position
         if (upright == null && by.getDistance() > slop) {
-            upright = PlayerPull.upright(by.x, by.y)
-            // (De lado, no mini-leitor, não é nada.)
-            if (if (upright) !pull.loose else pull.isBar) return
+            upright = pull.floats || PlayerPull.upright(by.x, by.y)
+            if (upright && !pull.loose) return
             if (upright) pull.grab()
             // (Conta-se daí, e não de onde ele já vai: com a app ocupada, o que andou chega todo de uma vez.)
             from = down.position + by * (slop / by.getDistance())
         }
-        if (upright == true) pull.drag(finger.position.y - from.y)
+        if (upright == true) pull.drag(finger.position - from)
         if (upright != null) finger.consume()
         if (finger.pressed) continue
         when (upright) {
-            true -> pull.drop(speed.calculateVelocity().y)
+            true -> pull.drop(speed.calculateVelocity().let { Offset(it.x, it.y) })
             false -> PlayerPull.channel(by.x, speed.calculateVelocity().x, size.width.toFloat(), rtl).let { if (it != 0) pull.channel(it) }
             null -> Unit
         }

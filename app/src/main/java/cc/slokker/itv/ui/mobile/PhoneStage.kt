@@ -1,5 +1,6 @@
 package cc.slokker.itv.ui.mobile
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +21,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -35,6 +39,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import cc.slokker.itv.ui.glass.behindGlass
 import cc.slokker.itv.ui.loading.OpeningChoice
+import cc.slokker.itv.ui.morph.MiniWindow
 import cc.slokker.itv.ui.morph.PhoneMenu
 import cc.slokker.itv.ui.theme.ItvColors
 import kotlinx.coroutines.delay
@@ -42,27 +47,21 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlin.math.roundToInt
 
 /** O que está no ecrã do telemóvel, de trás para a frente. */
-private enum class Plane { UNDER, CARD, PICTURE, BAR, TABS, OVER }
+private enum class Plane { UNDER, TABS, SHADE, PICTURE, BUTTONS, OVER }
 
 /** As páginas, por trás de tudo: a de trás, o fundo da do canal, e o que está escrito nela. */
 private enum class Page { BEHIND, VEIL, WORDS }
 
-/** A imagem dentro do mini-leitor: a mesma folga de cima, de baixo e do lado, e os cantos dela. */
-internal object MiniSizes {
-    val Edge = 7.dp
-    val Round = 17.dp
-}
-
 /**
  * O ecrã do telemóvel: a página onde se está ([behind]) e, com um canal a dar ([video]), a imagem dele ([picture]), que é sempre a mesma vista: em grande ([big])
- * tem por baixo a página do canal ([page]); pequena, está no mini-leitor ([bar] é o que se lê nele), junto do [menu] ([tabs]), que é de vidro ([glass]) e
- * encolhe a ler a página. De uma para a outra vai com o dedo (ver [PhonePull]): as duas páginas já estão escritas, e a que se vai ver só se desenha por trás. [over] é o que se abre por cima da página. Em
- * ecrã inteiro ([full]) só está a imagem, e o resto fica como estava. [two]: dois canais, um por cima do outro; [tallest]: a altura que a imagem pode ter.
+ * tem por baixo a página do canal ([page]); pequena, está num dos cantos dela, por cima de tudo, com os botões dela ([buttons]). O [menu] ([tabs]) é de vidro
+ * ([glass]) e encolhe a ler a página. De uma para a outra a imagem vai com o dedo (ver [PhonePull]): as duas páginas já estão escritas, e a que se vai ver só
+ * se desenha por trás. [over] é o que se abre por cima da página. Em ecrã inteiro ([full]) só está a imagem, e o resto fica como estava. [two]: dois canais, um por cima do outro; [tallest]: a altura que a imagem pode ter.
  */
 @Composable
 internal fun PhoneStage(
     pull: PhonePull, menu: PhoneMenuState, glass: MenuGlass, video: Boolean, big: Boolean, full: Boolean, two: Boolean, tallest: Dp, arrived: (small: Boolean) -> Unit, modifier: Modifier,
-    behind: @Composable () -> Unit, page: @Composable () -> Unit, picture: @Composable () -> Unit, bar: @Composable () -> Unit, tabs: @Composable () -> Unit, over: @Composable () -> Unit,
+    behind: @Composable () -> Unit, page: @Composable () -> Unit, picture: @Composable () -> Unit, buttons: @Composable () -> Unit, tabs: @Composable () -> Unit, over: @Composable () -> Unit,
 ) {
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val status = WindowInsets.statusBars
@@ -91,15 +90,10 @@ internal fun PhoneStage(
                     { Spacer(hold.fillMaxSize().drawBehind { drawRect(ItvColors.Background, alpha = pull.page) }) }, page,
                 )
             },
-            {
-                Spacer(
-                    Modifier.drawBehind {
-                        menu.rolled
-                        glass.run { player(menu.playerRound, on = menu.player.topLeft + Offset(0f, pull.above)) }
-                    },
-                )
-            },
-            picture, bar, tabs, over,
+            tabs,
+            // (A sombra dela, de uma forma à parte: a do vídeo refazia-se a cada imagem.)
+            { Spacer(Modifier.background(Color.Black)) },
+            picture, buttons, over,
         ),
         modifier.then(if (full) Modifier else Modifier.imePadding()).pulls(pull, rtl) { arrive(it) },
     ) { all, constraints ->
@@ -109,7 +103,7 @@ internal fun PhoneStage(
         val wide = width.toFloat()
         if (full) {
             val whole = Rect(0f, 0f, wide, height.toFloat())
-            pull.lay(PhonePull.Places(true, whole, whole.away(), Rect.Zero))
+            pull.lay(PhonePull.Places(true, whole, Size.Zero, whole.size, whole.away()))
             val shown = of(Plane.PICTURE).map { it.measure(Constraints.fixed(width, height)) }
             return@Layout layout(width, height) { shown.forEach { it.placeWithLayer(0, 0) { pull.run { place(two = false, LYING_ROUND.toPx()) } } } }
         }
@@ -118,49 +112,52 @@ internal fun PhoneStage(
         // (O teclado tapa o menu: a página é que acaba por cima dele.)
         val foot = maxOf(PhoneMenu.BOTTOM.dp.toPx(), bars.getBottom(this) + 8.dp.toPx())
         menu.place(width, height + typing.getBottom(this) - foot, rtl, this)
-        val strip = menu.player
-        val edge = MiniSizes.Edge.toPx()
-        val mini = Size((strip.height - 2 * edge) * 16 / 9, strip.height - 2 * edge)
-        val small = Rect(Offset(if (rtl) strip.right - edge - mini.width else strip.left + edge, strip.center.y - mini.height / 2), mini)
-        pull.lay(PhonePull.Places(false, Rect(0f, top.toFloat(), wide, (top + tall).toFloat()), small, strip))
+        val mini = MiniWindow.width(wide / density, tall = false).dp.roundToPx().let { Size(it.toFloat(), it * 9f / 16) }
+        val head = top + PhoneMenu.HEAD.dp.toPx()
+        pull.corner = { left, high, size -> menu.corner(left, high, size, head) }
+        pull.lay(PhonePull.Places(false, Rect(0f, top.toFloat(), wide, (top + tall).toFloat()), mini, Size(wide, height.toFloat())))
         val under = top + tall
         fun List<Measurable>.fill(height: Int, width: Int = constraints.maxWidth): List<Placeable> = map { it.measure(Constraints.fixed(width.coerceAtLeast(0), height.coerceAtLeast(0))) }
         val pages = of(Plane.UNDER).fill(height)
         val overTop = if (video && big) under else top
         val above = of(Plane.OVER).fill(height - overTop)
-        val stripHeight = strip.height.roundToInt()
-        val card = of(Plane.CARD).fill(stripHeight, strip.width.roundToInt())
-        val words = of(Plane.BAR).fill(stripHeight, strip.width.roundToInt())
+        val shade = of(Plane.SHADE).fill(mini.height.roundToInt(), mini.width.roundToInt())
+        val controls = of(Plane.BUTTONS).fill(mini.height.roundToInt(), mini.width.roundToInt())
         val shown = of(Plane.PICTURE).fill(tall)
         val menuBar = of(Plane.TABS).fill(height)
         val round = MiniSizes.Round.toPx()
-        val shape = RoundedCornerShape(menu.playerRound)
+        val corners = RoundedCornerShape(round)
+        // O que acompanha a imagem pequena: feito do tamanho dela, e esticado enquanto ela ainda é maior.
+        fun GraphicsLayerScope.follow() {
+            val at = pull.picture
+            transformOrigin = TransformOrigin(0f, 0f)
+            scaleX = at.width / mini.width
+            scaleY = at.height / mini.height
+            translationX = at.left
+            translationY = at.top
+            alpha = pull.bar
+            shape = corners
+            clip = true
+        }
         layout(width, height) {
             val near = pull.near
             pages.forEach { it.place(0, 0) }
+            menuBar.forEach { it.place(0, 0) }
             if (video) {
                 val barSeen = if (near) pull.barSeen else !big
                 if (barSeen) {
-                    card.forEach {
-                        it.placeWithLayer(strip.left.roundToInt(), strip.top.roundToInt()) {
-                            alpha = pull.bar
-                            translationY = pull.above
+                    shade.forEach {
+                        it.placeWithLayer(0, 0) {
+                            follow()
+                            shadowElevation = MiniSizes.Lift.toPx()
                         }
                     }
                 }
                 shown.forEach { it.placeWithLayer(0, top) { pull.run { place(two, round) } } }
                 if (barSeen) {
-                    words.forEach {
-                        it.placeWithLayer(strip.left.roundToInt(), strip.top.roundToInt()) {
-                            alpha = pull.bar
-                            translationY = pull.above
-                            this.shape = shape
-                            clip = true
-                        }
-                    }
+                    controls.forEach { it.placeWithLayer(0, 0) { follow() } }
                 }
             }
-            menuBar.forEach { it.place(0, 0) }
             above.forEach { it.place(0, overTop) }
         }
     }

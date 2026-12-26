@@ -68,6 +68,7 @@ import cc.slokker.itv.ui.glass.rememberGlassBend
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.morph.BLUR_RADIUS
 import cc.slokker.itv.ui.morph.FrameClock
+import cc.slokker.itv.ui.morph.MiniWindow
 import cc.slokker.itv.ui.morph.MorphShade
 import cc.slokker.itv.ui.morph.PhoneMenu
 import cc.slokker.itv.ui.morph.Spot
@@ -80,8 +81,7 @@ import cc.slokker.itv.ui.theme.Looks
 import kotlin.math.roundToInt
 
 /*
- * O menu do telemóvel: uma barra de vidro a flutuar por cima da página, que encolhe para um botão redondo a ler para baixo, com o leitor pequeno por cima dela
- * ou ao lado do botão. Os sítios, os movimentos e o que o dedo quer dizer são os partilhados com o iPhone ([PhoneMenu], em dp); aqui está a hora, e desenha-se.
+ * O menu do telemóvel: uma barra de vidro a flutuar por cima da página, que encolhe para um botão redondo a ler para baixo. Os sítios, os movimentos e o que o dedo quer dizer são os partilhados com o iPhone ([PhoneMenu], em dp); aqui está a hora, e desenha-se.
  */
 
 /** O menu, e a hora dele. Enquanto se mexe nada se compõe: os sítios perguntam-se a medir e a desenhar. */
@@ -191,8 +191,9 @@ internal class PhoneMenuState {
     private fun Spot.px() = Rect(Offset(left * density, top * density), Size(width.coerceAtLeast(0f) * density, height.coerceAtLeast(0f) * density))
 
     val bar: Rect get() = now { bar(it) }.px()
-    val player: Rect get() = now { player(it) }.px()
-    val playerRound: Float get() = now { playerRound(it) } * density
+
+    /** Um canto da página para o canal em pequeno, com [size] de tamanho; em cima, a [head] do cimo. */
+    fun corner(left: Boolean, top: Boolean, size: Size, head: Float): Rect = now { corner(left, top, size.width / density, size.height / density, head / density, it) }.px()
     val lens: Rect get() = now { lens(it) }.px()
     val held: Float get() = now { held(it) }
     val lensSeen: Float get() = now { lensSeen(it) }
@@ -220,9 +221,10 @@ internal fun BringsMenu() {
 @Composable
 internal fun menuFoot(): Dp = with(LocalDensity.current) { maxOf(PhoneMenu.BOTTOM.dp, WindowInsets.navigationBars.getBottom(this).toDp() + 8.dp) }
 
-/** O que uma página deixa livre no fim, para nada ficar por ler atrás do menu e do leitor pequeno ([player]). */
+/** O que uma página deixa livre no fim, para nada ficar por ler atrás do menu, nem do canal em pequeno quando está em baixo ([window]). */
 @Composable
-internal fun menuRoom(player: Boolean): Dp = menuFoot() - PhoneMenu.BOTTOM.dp + PhoneMenu.room(player).dp
+internal fun menuRoom(window: Boolean): Dp =
+    menuFoot() - PhoneMenu.BOTTOM.dp + PhoneMenu.room(if (window) MiniWindow.width(LocalConfiguration.current.screenWidthDp.toFloat(), tall = false) * 9 / 16 else 0f).dp
 
 /** Os vidros do menu, e o que está desenhado por trás deles. */
 @Stable
@@ -232,18 +234,14 @@ internal class MenuGlass(val page: Backdrop, private val bend: GlassBend?, priva
     /** Os ícones guardam-se só enquanto a lente está por cima deles. */
     fun icons(lensed: Boolean): Backdrop? = icons.takeIf { lensed && panes != null }
 
-    fun DrawScope.bar(at: Rect) = pane(0, at, at.height / 2)
-
-    /** O leitor pequeno, que se desenha à parte: está em [on]. */
-    fun DrawScope.player(round: Float, on: Offset) = pane(1, Rect(Offset.Zero, size), round, on)
-
-    private fun DrawScope.pane(i: Int, at: Rect, round: Float, on: Offset = at.topLeft) {
+    fun DrawScope.bar(at: Rect) {
+        val round = at.height / 2
         morphShape(at.left, at.top, at.width, at.height, round, ready = shade)
         val (top, bottom) = veil(if (panes == null) SOLID else 1f)
         if (panes == null) {
             drawRoundRect(Brush.verticalGradient(listOf(top, bottom), at.top, at.bottom), at.topLeft, at.size, CornerRadius(round))
         } else {
-            panes[i].run { draw(at, round, GlassLook(EDGE.toPx(), BEND.toPx(), SPLIT.toPx(), BLUR.toPx(), LINE.toPx(), top, bottom, vivid = 1.15f, dim = 0.85f), ItvColors.Background, page, on = on) }
+            panes[0].run { draw(at, round, GlassLook(EDGE.toPx(), BEND.toPx(), SPLIT.toPx(), BLUR.toPx(), LINE.toPx(), top, bottom, vivid = 1.15f, dim = 0.85f), ItvColors.Background, page) }
             return glassEdge(at, round)
         }
         glassRim(at, round)
@@ -254,7 +252,7 @@ internal class MenuGlass(val page: Backdrop, private val bend: GlassBend?, priva
         val more = held.coerceIn(0f, 1f)
         val round = at.height / 2
         if (panes != null) {
-            panes[2].run {
+            panes[1].run {
                 draw(at, round, GlassLook(LENS_EDGE.toPx(), LENS_BEND.toPx() * more, LENS_SPLIT.toPx() * more, 0f, LINE.toPx(), CLEAR, CLEAR, zoom = 1f + 0.04f * more, shine = 0.5f * more), ItvColors.Background, page, icons)
             }
             return glassEdge(at, round, more)
@@ -295,7 +293,7 @@ internal class MenuGlass(val page: Backdrop, private val bend: GlassBend?, priva
 internal fun rememberMenuGlass(): MenuGlass {
     val page = rememberGraphicsLayer()
     val icons = rememberGraphicsLayer()
-    val layers = listOf(rememberGraphicsLayer(), rememberGraphicsLayer(), rememberGraphicsLayer())
+    val layers = listOf(rememberGraphicsLayer(), rememberGraphicsLayer())
     val bend = rememberGlassBend()
     val shade = rememberMorphShade((PhoneMenu.HEIGHT / 2).dp)
     return remember(page, icons, bend, shade) { MenuGlass(Backdrop(page), bend, shade, Backdrop(icons), layers) }
