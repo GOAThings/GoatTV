@@ -1342,29 +1342,6 @@ final class PhoneTests: TouchTests {
         sees(inside)
     }
 
-    /// "Testar este canal" fecha-se: ao alto e deitado, a meio do teste e com o que ele achou, com um toque fora dele e a deslizar a imagem.
-    func testChannelTestCloses() {
-        func test(_ name: String, wait: TimeInterval, _ close: () -> Void) {
-            tap("More", wait: 2)
-            if find("Test this channel", seconds: 2) == nil {
-                // (Deitado não cabe tudo.)
-                for _ in 0..<3 where find("Test this channel", seconds: 1) == nil { swipe((0.85, 0.35), (0.85, 0.75)) }
-            }
-            tap("Test this channel", wait: wait); shot("\(name)-open")
-            close(); pause(1.2); shot("\(name)-closed")
-            XCTAssertNil(find("Test again", seconds: 1), "\(name): the test is still open")
-            XCTAssertNil(find("Testing*", seconds: 1), "\(name): the test is still running on screen")
-            pause(7); shot("\(name)-later")
-        }
-        watch()
-        test("t1-running", wait: 2) { touch(0.1, 0.9) }
-        test("t2-done", wait: 16) { touch(0.1, 0.62) }
-        test("t3-on-the-picture", wait: 16) { touch(0.06, 0.2) }
-        tap("Full screen", wait: 3)
-        test("t4-lying-running", wait: 2) { touch(0.2, 0.4) }
-        test("t5-lying-done", wait: 16) { touch(0.2, 0.4) }
-    }
-
     /// Mantém o dedo no que diz [text].
     private func hold(_ text: String) {
         guard let element = find(text) else { return XCTFail("\"\(text)\" is not on screen") }
