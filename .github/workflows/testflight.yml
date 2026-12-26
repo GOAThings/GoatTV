@@ -78,6 +78,12 @@ jobs:
         run: scripts/build-shared.sh
         env:
           GOATSHARED_SLICES: ${{ matrix.platform == 'tvos' && 'tvos' || 'ios' }}
+      # Some of GitHub's Macs come without Apple's Metal tools (seen 2026-12-26, same image as the day before): the lens and the old TV need them.
+      - name: Metal tools
+        if: steps.want.outputs.run == 'true'
+        run: |
+          for i in 1 2 3; do xcrun metal --version && break; xcodebuild -downloadComponent MetalToolchain || sleep 20; done
+          xcrun metal --version
       - name: XcodeGen
         if: steps.want.outputs.run == 'true'
         run: scripts/fetch-xcodegen.sh
