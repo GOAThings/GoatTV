@@ -1064,7 +1064,7 @@ final class PhoneTests: TouchTests {
         carry(0, -450); isAt("n3-high-left", left: true, top: true)
         carry(180, 20); isAt("n4-high-right", left: false, top: true)
         // Um piparote chega, e pouco volta ao sítio.
-        carry(-30, 90, 1_800); isAt("n5-flicked", left: true, top: false)
+        carry(-60, 160, 2_000); isAt("n5-flicked", left: true, top: false)
         carry(40, -40, .slow); isAt("n6-a-little", left: true, top: false)
         let still = mini.frame
         moving("n7-moves", least: 0, only: CGRect(x: still.minX / app.frame.width + 0.05, y: (still.minY + 50) / app.frame.height, width: 0.3, height: 0.05), times: 5)
@@ -1096,11 +1096,11 @@ final class PhoneTests: TouchTests {
 
     /// Em árabe começa do outro lado; com dois canais tem a forma dos dois; e por cima de uma página clara.
     func testMiniLooks() {
+        watch(Self.stars); tap("More"); tap("Second channel", wait: 2); tap("Movies", wait: 2); tap("Orbit Movies", wait: 8); shot("o0-two")
+        swipe((0.5, 0.17), (0.5, 0.6)); pause(2); shot("o0-two-small")
+        carry(0, -450); shot("o0-two-high"); mini.tap(); pause(2.5); shot("o0-two-big")
         open(["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], until: nil); touch(0.55, 0.28, wait: 9)
         swipe((0.5, 0.17), (0.5, 0.55)); pause(1); shot("o1-arabic")
-        watch(Self.stars); tap("More"); tap("Second channel", wait: 2); shot("o2-second")
-        tap("Orbit Movies", wait: 8); shot("o3-two")
-        swipe((0.5, 0.17), (0.5, 0.6)); pause(2); shot("o4-two-small")
         watch(Self.stars); swipe((0.5, 0.17), (0.5, 0.55)); tap("Favourites", wait: 2.5); shot("o5-favourites")
         carry(0, -450); shot("o6-favourites-high")
         for (name, part) in [("o7", "0.3"), ("o8", "0.75")] {
