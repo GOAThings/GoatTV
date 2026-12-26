@@ -26,11 +26,12 @@ class InstallResultReceiver : BroadcastReceiver() {
             else -> {
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 Log.w("ItvUpdate", "Instalação falhou ($status): $message")
-                // Cancelada pela pessoa: não é erro, mas a app deixa de dizer que está a instalar. O resto aparece por extenso nas Definições.
+                // Cancelada pela pessoa: não é erro, mas a app deixa de dizer que está a instalar. O texto do Android ("INSTALL_FAILED…")
+                // fica no registo: a quem vê diz-se só que não deu.
                 val updater = (context.applicationContext as ItvApp).container.updater
                 if (status == PackageInstaller.STATUS_FAILURE_ABORTED) updater.reportInstallFailure(null) else {
-                    val said = updater.reportInstallFailure(message ?: status.toString())
-                    if (!said) Toast.makeText(context, I18n.s.updateFailed(message ?: status.toString()), Toast.LENGTH_LONG).show()
+                    val said = updater.reportInstallFailure("")
+                    if (!said) Toast.makeText(context, I18n.s.updateFailed(""), Toast.LENGTH_LONG).show()
                 }
             }
         }

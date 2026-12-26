@@ -231,7 +231,8 @@ class Strings(context: Context) {
     val checkUpdates get() = s(R.string.check_updates)
     val checking get() = s(R.string.checking)
     val upToDate get() = s(R.string.up_to_date)
-    fun updateFailed(reason: String) = s(R.string.update_failed, reason)
+    /** Sem motivo, a frase acaba antes dos dois pontos. */
+    fun updateFailed(reason: String) = s(R.string.update_failed, reason).let { if (reason.isBlank()) it.trimEnd { c -> c.isWhitespace() || c in ":：\u00A0\u202F" } else it }
     val sendReport get() = s(R.string.send_report)
     val sendReportSub get() = s(R.string.send_report_sub)
     val closedUnexpectedly get() = s(R.string.closed_unexpectedly)

@@ -245,7 +245,7 @@ private fun updateItem(updateState: UpdateState, vm: AppViewModel, s: Strings, k
     is UpdateState.Ready -> Item.Action(key, s.updateTo(u.release.version), s.updateReadyLabel, icon) { vm.installUpdate() }
     is UpdateState.Installing -> Item.Action(key, s.updateTo(u.release.version), s.installing, icon) {}
     // Falhou: o motivo por extenso; carregar procura outra vez e volta a oferecer a atualização.
-    is UpdateState.Failed -> Item.Action(key, s.updateFailedTitle, u.message, icon) { vm.checkForUpdate(manual = true) }
+    is UpdateState.Failed -> Item.Action(key, s.updateFailedTitle, u.message.ifBlank { null }, icon) { vm.checkForUpdate(manual = true) }
     else -> null
 }
 
