@@ -470,14 +470,19 @@ struct IslandDemo: View {
             let island = model.island, s = model.strings, start = nowMs()
             let every = max(6, UserDefaults.standard.integer(forKey: "UITestIslandEvery"))
             let parts = Self.parts(channel, s)
-            for (i, part) in parts.enumerated() {
+            // ("-UITestIslandOnly '2 4'": só essas, com um intervalo entre elas, outra vez e outra vez, para um filme.)
+            let only = UserDefaults.standard.string(forKey: "UITestIslandOnly").map { $0.split(separator: " ").compactMap { Int($0) } }
+            repeat {
+            for (i, part) in parts.enumerated() where only?.contains(i) != false {
                 // As pequenas ao lado de algumas: uma, e as duas.
                 if i == 3 { island.set(small: Self.small(start, 1)) }
                 if i == 7 { island.set(small: Self.small(start, 2)) }
                 island.restart(.question, part)
                 try? await Task.sleep(for: .seconds(every))
                 island.finish(part.key)
+                if only != nil { try? await Task.sleep(for: .seconds(Double(every) * 0.6)) }
             }
+            } while only != nil && !Task.isCancelled
             island.set(small: [])
         }
     }

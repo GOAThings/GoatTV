@@ -118,6 +118,8 @@ public final class GrowShape {
     /// O cimo da linha [row], quanto se vê dela, e o tamanho do visto.
     public func rowTop(_ row: Int, _ now: Double) -> CGFloat { CGFloat(shape.rowTop(row: Int32(clamping: row), now: now)) }
     public func rowSeen(_ row: Int, _ now: Double) -> Double { Double(shape.rowSeen(row: Int32(clamping: row), now: now) * shape.inside(row: Int32(clamping: row), now: now)) }
+    /// Quanto as linhas já apareceram, estejam onde estiverem: o nome do menu não se apaga quando a primeira desliza para fora.
+    public func headSeen(_ now: Double) -> Double { Double(shape.rowSeen(row: 0, now: now)) }
     public func checkScale(_ row: Int, _ now: Double) -> CGFloat { max(0.01, CGFloat(shape.checkScale(row: Int32(clamping: row), now: now))) }
     /// A linha que está em [y]; nil se nenhuma.
     public func row(at y: CGFloat, _ now: Double) -> Int? {

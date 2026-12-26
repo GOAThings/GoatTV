@@ -336,6 +336,12 @@ final class IslandHost {
 
     func set(frame now: CGRect) { frame = now }
 
+    /// Num iPhone ao alto sai da ilha verdadeira.
+    private(set) var roof = false
+    func set(roof now: Bool) { if roof != now { roof = now } }
+    /// Está a dizer alguma coisa lá em cima, onde estão as horas e a bateria: elas saem da frente.
+    var covers: Bool { roof && big != nil && panel?.middle != true }
+
     /// O caminho de fonte em fonte diz-se aqui (ver ConnectionNotice).
     @ObservationIgnored var tellsSource = false
 

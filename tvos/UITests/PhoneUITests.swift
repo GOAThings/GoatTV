@@ -6,7 +6,7 @@ import XCTest
 class TouchTests: XCTestCase {
     let app = XCUIApplication()
     /// Para onde vão as imagens. (O simulador escreve no disco do Mac.)
-    private let folder = ProcessInfo.processInfo.environment["SHOTS"] ?? NSTemporaryDirectory()
+    let folder = ProcessInfo.processInfo.environment["SHOTS"] ?? NSTemporaryDirectory()
 
     override func setUp() {
         continueAfterFailure = true
@@ -376,7 +376,6 @@ final class PadTests: TouchTests {
         tap("TV guide", wait: 3); shot("27-guide")
         tapGroup(); shot("27-guide-groups"); tap("Movies")
         touch(0.62, 0.372); shot("28-guide-balloon")
-        touch(0.5, 0.75)
         swipe((0.9, 0.6), (0.4, 0.6)); shot("29-guide-later")
         // Pelos nomes, com três canais (não há para onde ir) e com todos.
         tapGroup(); tap("Movies")
@@ -933,6 +932,33 @@ final class PhoneTests: TouchTests {
         island("i3-arabic", ["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"])
     }
 
+    /// Num iPhone com a ilha verdadeira a nossa sai dela: um favorito, o canal que se muda, um que não abre, a gravação que pergunta, e o PIN; as horas saem da
+    /// frente enquanto ela lá está, e depois voltam.
+    func testRealIsland() {
+        watch(); shot("r0-nothing")
+        tap("Favourite", wait: 0.8); shot("r1-favourite")
+        pause(4); shot("r2-gone-again")
+        tap("Orbit Movies", wait: 0.4); shot("r3-opening")
+        pause(6)
+        tap("More"); tap("Record", wait: 1); shot("r4-recording-starts")
+        pause(6); shot("r5-small-one")
+        tap("Reel 24", wait: 1.5); shot("r6-question")
+        tap("Stop recording and switch", wait: 8)
+        swipe((0.9, 0.515), (0.1, 0.515))
+        tap("News"); tap("Static 99", wait: 9); shot("r7-does-not-open")
+    }
+
+    /// Um filme dela com os movimentos vinte vezes mais devagar (depois acelera-se), por cima de uma imagem parada: um aviso e uma pergunta.
+    func testRealIslandFilm() {
+        watch(); shot("still")
+        let still = URL(fileURLWithPath: folder).appendingPathComponent("still.png").path
+        open(["-IslandSlow", "20", "-UITestIsland", "1", "-UITestIslandEvery", "44", "-UITestIslandOnly", "2 4", "-UITestIslandStill", still], until: nil)
+        touch(0.45, 0.28, wait: 1)
+        ask("film")
+        pause(250)
+        ask("cut")
+    }
+
     func testLying() {
         watch()
         tap("Full screen", wait: 3); shot("20-lying")
@@ -1295,6 +1321,25 @@ final class PhoneTests: TouchTests {
         open(["-AppleLanguages", "(ar)", "-AppleLocale", "ar_AE"], until: nil)
         touch(0.55, 0.28, wait: 8)
         at(0.05, 0.085).tap(); pause(2); shot("m16-more-arabic")
+    }
+
+    /// O "Mais" deitado, onde não cabe todo: deslizar com o dedo numa linha só desliza (devagar, de repente, e a parar antes de largar); tocar nela abre-a.
+    /// O mesmo nas escolhas da barra, que deslizam para o lado.
+    func testMoreScrolls() {
+        watch()
+        tap("Full screen", wait: 3)
+        tap("More", wait: 2); shot("s0-more")
+        let row = "Aspect ratio", inside = "Stretch"
+        for (name, up, speed, rest) in [("slowly", 90.0, XCUIGestureVelocity.slow, 0.0), ("resting", -90.0, .slow, 0.6), ("flick", 70.0, .fast, 0.0)] {
+            guard let element = find(row) else { return XCTFail("\(row) is not on screen before \(name)") }
+            let was = element.frame, from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: was.midX, dy: was.midY))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -up)), withVelocity: speed, thenHoldForDuration: rest)
+            pause(1.5); shot("s1-\(name)")
+            XCTAssertNil(find(inside, seconds: 1), "scrolling (\(name)) opened the row under the finger")
+            print("== \(name): \(row) from \(was.midY) to \(find(row, seconds: 2)?.frame.midY ?? -1)")
+        }
+        tap(row, wait: 2); shot("s2-tapped")
+        sees(inside)
     }
 
     /// Mantém o dedo no que diz [text].

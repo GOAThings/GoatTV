@@ -155,7 +155,9 @@ pages() { # <app> <pasta>
 }
 
 run ipad '^ *iPad (Air 11|Pro 11|\(A16\))' PadTests
-run iphone '^ *iPhone 1[67]' PhoneTests
+# ("phone=iPhone_16e" em PARTS: outro iPhone.)
+for one in ${PARTS:-}; do case $one in phone=*) PHONE="^ *$(echo "${one#phone=}" | tr _ ' ') \(" ;; esac; done
+run iphone "${PHONE:-^ *iPhone 1[67]}" PhoneTests
 if part compare && [ -n "$BEFORE" ] && device '^ *iPhone 1[67]'; then
     note "iPhone pages, before and now"
     pages "$BEFORE" iphone-before

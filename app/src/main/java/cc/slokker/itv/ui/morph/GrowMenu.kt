@@ -572,6 +572,10 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
     val direction = LocalLayoutDirection.current
     val window = remember { arrayOf(IntSize.Zero) }
     val here = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    // Outra página, ou outras linhas, medem-se de novo mesmo que o que está escrito fique do mesmo tamanho: deitado, duas páginas que não cabem enchem as duas a
+    // altura toda, e a forma não chegava a saber que tinha mudado (o título não aparecia, e a pílula ficava na linha errada).
+    val at = menu.at
+    val count = page.items.size
     Layout(
         { Ink(menu, grow, page, pill, pillRound, rtl) },
 
@@ -582,6 +586,8 @@ private fun Grown(menu: GrowMenu, onGone: () -> Unit) {
         },
     ) { measurables, constraints ->
         menu.stale
+        at
+        count
         val size = IntSize(constraints.maxWidth, constraints.maxHeight)
         val area = Rect(
             bars.getLeft(this, direction) + edge, bars.getTop(this) + edge, size.width - bars.getRight(this, direction) - edge, size.height - bars.getBottom(this) - edge,
@@ -878,7 +884,7 @@ private fun BackArrow(sizes: GrowSizes, rtl: Boolean) =
 /** Com mais linhas do que isto não se escrevem todas. */
 private const val MANY = 40
 
-/** Aberto, tocar fora recolhe-o, a pílula vai atrás do rato e do dedo, e as teclas são dele. */
+/** Aberto, tocar fora recolhe-o, a pílula vai atrás do rato, e as teclas são dele. (O dedo pode vir só deslizar: a pílula só vai para a linha em que se toca.) */
 private fun Modifier.holds(menu: GrowMenu, rtl: Boolean): Modifier =
     pointerInput(menu) {
         awaitEachGesture {
@@ -888,8 +894,6 @@ private fun Modifier.holds(menu: GrowMenu, rtl: Boolean): Modifier =
             if (down.x !in shape.left(now)..shape.right(now) || down.y !in shape.top(now)..shape.bottom(now)) {
                 currentEvent.changes.forEach { it.consume() }
                 menu.close()
-            } else {
-                menu.point(shape.rowAt(down.y, now))
             }
         }
     }.pointerInput(menu) {
