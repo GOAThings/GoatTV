@@ -110,7 +110,7 @@ final class GoatTVUITests: XCTestCase {
     func testLongList() {
         app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
         app.launch()
-        pause(25); shot("long-playing")
+        loaded(); shot("long-playing")
         // ↑ dá a volta: do primeiro canal para o último.
         press(.up, wait: 6)
         press(.left, wait: 2); shot("long-last")
@@ -123,6 +123,14 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// A lista já chegou e o canal dá. (Num Mac lento a primeira vez demora mais de meio minuto.)
+    private func loaded() {
+        pause(12)
+        let loading = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Loading'")).firstMatch
+        for _ in 0..<40 where loading.exists { pause(3) }
+        pause(12)
+    }
+
     /// As linhas que se podem tocar no ecrã, dos grupos ou dos canais.
     private func seen(_ kind: String) -> [String] {
         // (O tamanho da app, na Apple TV, vem a zero.)
@@ -132,13 +140,13 @@ final class GoatTVUITests: XCTestCase {
 
     /// Deslizar depressa no comando leva a lista para longe da linha com foco: as linhas de lá têm de aparecer, e o foco pousar numa delas. (Ficava vazia até se
     /// fechar.) E com o dedo parado em ↓.
-    func testListsRunAhead() {
+    func testRunAheadLists() {
         for (kind, name) in [("channel", "channels"), ("group", "groups")] {
             // (O painel não se fecha sozinho a meio.)
             app.launchArguments = arguments("panel_timeout=0") + ["-ListRun", "6000"]
             app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
             app.launch()
-            pause(25)
+            loaded()
             press(.left, wait: 1)
             if kind == "group" { press(.left, wait: 1) }
             shot("\(name)-before")
@@ -155,7 +163,7 @@ final class GoatTVUITests: XCTestCase {
         app.launchArguments = arguments("panel_timeout=0")
         app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
         app.launch()
-        pause(25); press(.left, wait: 1); press(.left, wait: 2)
+        loaded(); press(.left, wait: 1); press(.left, wait: 2)
         remote.press(.down, forDuration: 5); pause(0.2); shot("held-down")
         pause(2); shot("held-down-later")
         let there = seen("group")
