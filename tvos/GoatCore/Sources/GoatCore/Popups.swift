@@ -418,7 +418,7 @@ public final class PlayerPull {
         /// Quanto já está pequena, e a imagem.
         public var value: CGFloat = 0
         public var picture = CGRect.zero
-        /// Quanto se vê da página do canal e da barra do leitor pequeno, e o tamanho da página de trás.
+        /// Quanto se vê da página do canal e do que acompanha a imagem em pequena, e o tamanho da página de trás.
         public var page = 1.0, bar = 0.0
         public var behind: CGFloat = 1
 

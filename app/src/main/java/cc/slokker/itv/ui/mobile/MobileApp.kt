@@ -528,5 +528,5 @@ private const val RESTED_MS = 2_500L
 /** Guarda o [PhoneNav] ao rodar e quando a app vai para trás. */
 private val PhoneNavSaver = listSaver<PhoneNav, Any?>({ it.toList() }, { PhoneNav.fromList(it) })
 
-/** O espaço por baixo das listas: o menu e, quando há, o leitor pequeno (ver [endRoom]). O dos tablets é o do mini-leitor deles. */
+/** O espaço por baixo das listas: o menu e, quando está em baixo, o canal em pequeno (ver [endRoom]). O dos tablets é o do mini-leitor deles. */
 internal val LocalBarSpace = compositionLocalOf { 92.dp }
