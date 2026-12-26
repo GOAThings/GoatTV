@@ -243,10 +243,6 @@ private val ShadowFocus = cc.slokker.itv.ui.glass.ShadowFocusFill
 /** No estilo Sombra o texto fica por cima do vídeo: uma sombra leve por baixo das letras mantém-no legível. */
 @Composable
 private fun ShadowText(on: Boolean, content: @Composable () -> Unit) {
-    if (!on) {
-        content()
-        return
-    }
     val t = MaterialTheme.typography
     val typography = remember(t) {
         val s = Shadow(Color.Black.copy(alpha = 0.5f), Offset(0f, 1.5f), 4f)
@@ -257,7 +253,8 @@ private fun ShadowText(on: Boolean, content: @Composable () -> Unit) {
             labelMedium = t.labelMedium.copy(shadow = s),
         )
     }
-    MaterialTheme(colorScheme = MaterialTheme.colorScheme, shapes = MaterialTheme.shapes, typography = typography, content = content)
+    // (Sempre com o mesmo à volta: a página das Definições que muda de tema fica onde está, com a linha escolhida.)
+    MaterialTheme(colorScheme = MaterialTheme.colorScheme, shapes = MaterialTheme.shapes, typography = if (on) typography else t, content = content)
 }
 
 /**
