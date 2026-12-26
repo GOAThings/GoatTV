@@ -96,8 +96,12 @@ final class WheelController {
 
     private func prepare() {
         guard let painter, !rows.isEmpty else { return }
-        let near = (0...10).flatMap { d in d == 0 ? [at] : [at + d, at - d] }.filter { rows.indices.contains($0) }.map { rows[$0] }
-        for case let tile? in near.map(\.tile) { load(tile, painter) }
+        // Da mais perto para a mais longe.
+        var near: [WheelRow] = []
+        for d in 0...10 {
+            for i in d == 0 ? [at] : [at + d, at - d] where rows.indices.contains(i) { near.append(rows[i]) }
+        }
+        for row in near { if let tile = row.tile { load(tile, painter) } }
         let missing = near.filter { words[$0.id]?.row != $0 }
         if words.count > 60 {
             let ids = Set(near.map(\.id))

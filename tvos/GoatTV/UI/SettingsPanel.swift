@@ -2179,7 +2179,10 @@ extension SettingsPanel {
         BesideItems(items: list.map { (id, name) -> BesideItem in
             let mine = moving == id
             var row = WheelRow(id: "o:" + id, name: name)
-            if mine { (row.more, row.tile) = (s.r("moving"), .sign("arrow.up.arrow.down", brand: true)) }
+            if mine {
+                row.more = s.r("moving")
+                row.tile = .sign("arrow.up.arrow.down", brand: true)
+            }
             return BesideItem(row: row, about: moving != nil ? "↑ ↓ · OK" : "OK · " + s.r("side_button_move"), act: { moving = mine ? nil : id })
         }, hand: moving.map { id in { (delta: Int) in move(id, delta) } }, onBack: back)
     }
@@ -2194,10 +2197,11 @@ extension SettingsPanel {
             // Os atalhos: pelo nome deles, sem o número do sítio.
             if page == .sideButtons, let i = Int(id.dropFirst(3)), model.prefs.sideButtons.indices.contains(i) {
                 let action = model.prefs.sideButtons[i]
-                (row.name, row.tile) = (SideActions.label(action, model), .sign(SideActions.symbol(action)))
+                row.name = SideActions.label(action, model)
+                row.tile = .sign(SideActions.symbol(action))
             }
             var out = BesideItem(row: row, about: about(id) ?? subtitle, opens: true, act: { push(to, from: id) })
-            if let choices = choices(to) {
+            if let choices = self.choices(to) {
                 (out.chips, out.chosen, out.pick) = choices
                 out.about = out.about ?? value
             }
