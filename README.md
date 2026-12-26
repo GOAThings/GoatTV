@@ -24,13 +24,12 @@ Xtream Codes or M3U lists, either on the device or in a GOAT account.
 |---|---|
 | ![Split screen](docs/screenshots/multiview-split.jpg) | ![Picture in picture](docs/screenshots/multiview-pip.jpg) |
 
-### Channel lists
+### Beside the picture
 
+The channel moves aside and your channels stand next to it. You find it in
 Settings → Appearance → Channel list.
 
-| Island at the side | Beside the picture | In the island |
-|---|---|---|
-| ![Island at the side](docs/screenshots/list-island.jpg) | ![Beside the picture](docs/screenshots/list-beside.jpg) | ![In the island](docs/screenshots/list-top.jpg) |
+![Beside the picture](docs/screenshots/list-beside.jpg)
 
 ### Themes
 
