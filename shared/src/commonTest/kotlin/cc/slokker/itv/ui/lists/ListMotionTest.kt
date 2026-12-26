@@ -32,7 +32,7 @@ class ListMotionTest {
         assertEquals(0, ListWheel.step(0, 1, 0))
         assertEquals(-1, ListWheel.item(0, 0))
         // Os que se veem de uma vez (o do meio, e os outros até à ponta) nunca chegam para se repetirem.
-        assertTrue(ListWheel.ENDLESS_FROM > 2 * BesideLines.REACH)
+        assertEquals(0f, BesideWheel().edge(ListWheel.ENDLESS_FROM / 2f))
     }
 
     @Test
