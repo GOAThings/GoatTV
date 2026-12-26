@@ -1297,6 +1297,25 @@ final class PhoneTests: TouchTests {
         at(0.05, 0.085).tap(); pause(2); shot("m16-more-arabic")
     }
 
+    /// O "Mais" deitado, onde não cabe todo: deslizar com o dedo numa linha só desliza (devagar, de repente, e a parar antes de largar); tocar nela abre-a.
+    /// O mesmo nas escolhas da barra, que deslizam para o lado.
+    func testMoreScrolls() {
+        watch()
+        tap("Full screen", wait: 3)
+        tap("More", wait: 2); shot("s0-more")
+        let row = "Aspect ratio", inside = "Stretch"
+        for (name, up, speed, rest) in [("slowly", 90.0, XCUIGestureVelocity.slow, 0.0), ("resting", -90.0, .slow, 0.6), ("flick", 70.0, .fast, 0.0)] {
+            guard let element = find(row) else { return XCTFail("\(row) is not on screen before \(name)") }
+            let was = element.frame, from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: was.midX, dy: was.midY))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -up)), withVelocity: speed, thenHoldForDuration: rest)
+            pause(1.5); shot("s1-\(name)")
+            XCTAssertNil(find(inside, seconds: 1), "scrolling (\(name)) opened the row under the finger")
+            print("== \(name): \(row) from \(was.midY) to \(find(row, seconds: 2)?.frame.midY ?? -1)")
+        }
+        tap(row, wait: 2); shot("s2-tapped")
+        sees(inside)
+    }
+
     /// Mantém o dedo no que diz [text].
     private func hold(_ text: String) {
         guard let element = find(text) else { return XCTFail("\"\(text)\" is not on screen") }
