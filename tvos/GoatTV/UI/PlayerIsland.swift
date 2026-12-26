@@ -208,7 +208,7 @@ struct ZapNotice: View {
                 // (Logo a seguir a mudar, o player ainda não sabe que vai abrir outro.)
                 try? await Task.sleep(for: .milliseconds(120))
                 while !Task.isCancelled, busy { try? await Task.sleep(for: .milliseconds(100)) }
-                if !Task.isCancelled { island.finish(Self.key, stay: model.failoverConnecting == nil ? Int64(stay * 1000) : 0) }
+                if !Task.isCancelled { island.finish(Self.key, stay: model.failoverConnecting == nil ? Int64(stay * 1000) : IslandRule.handMs) }
             }
             .onChange(of: part) { _, now in if shown, let now { model.island.change(now) } }
             .onDisappear { model.island.finish(Self.key) }

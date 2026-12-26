@@ -108,7 +108,8 @@ internal fun ConnectionNotice(
     // O caminho de fonte em fonte; e se o canal já tinha estado a dar.
     val show = remember(channel.key) { RouteShow() }
     val played = remember(channel.key) { booleanArrayOf(false) }
-    if (playback.ready) played[0] = true
+    // (Logo a seguir a mudar, o player ainda tem o canal de antes.)
+    if (playback.ready && playback.request?.let { it.backup?.main ?: it }?.channel?.key == channel.key) played[0] = true
     val kind = if (failed != null) IslandKind.FAILED else if (dropped) IslandKind.RECONNECTING else IslandKind.TUNING
     val part = failed ?: if (!connecting || hidden || told && !dropped && backup == null) null else when {
         dropped -> IslandPart(
@@ -488,7 +489,7 @@ internal fun ZapNotice(
     )
     val latest by rememberUpdatedState(part)
     val busy by rememberUpdatedState(opening)
-    val stay by rememberUpdatedState(if (other) 0L else stayMs)
+    val stay by rememberUpdatedState(if (other) Island.HAND_MS else stayMs)
     LaunchedEffect(channel.key, token, shown) {
         if (!shown) return@LaunchedEffect island.finish(ZAP)
         island.atOnce()
