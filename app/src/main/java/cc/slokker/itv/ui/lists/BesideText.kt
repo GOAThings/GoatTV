@@ -56,13 +56,12 @@ internal class ScaledName(type: ListType, info: ChannelInfo, room: Float) {
  * As palavras de um canal (ou de um programa, ou de uma definição) ao lado do mosaico dele: o nome e, por baixo quando é o escolhido, o que está a dar e a
  * barra com o que falta. [taken]: o que os sinais a seguir ao nome ocupam.
  */
-internal class BesideWords(type: ListType, private val info: ChannelInfo, taken: Int = 0) : ListText() {
+internal class BesideWords(type: ListType, private val info: ChannelInfo, taken: Int = 0, /** A largura que têm. */ val blockWidth: Float = BesideLines.NAME_WIDTH) : ListText() {
     private val u = type.unit
     private val k = type.scale
-    val name = ScaledName(type, info, BesideLines.NAME_WIDTH - taken)
-    private val programme = info.programme?.let { type.line(it, type.style(18f, 470, 23f, -0.15f), BesideLines.NAME_WIDTH) }
+    val name = ScaledName(type, info, blockWidth - taken)
+    private val programme = info.programme?.let { type.line(it, type.style(18f, 470, 23f, -0.15f), blockWidth) }
     private val left = info.left?.let { type.line(it, type.style(15.5f, 500, 19f).tabular) }
-    val blockWidth = BesideLines.NAME_WIDTH
     private val blockHeight = (programme?.let { it.size.height / u + 9 * k } ?: 0f) + (left?.let { it.size.height / u } ?: 0f)
     override val width = name.title.width
     override val height = name.title.height
@@ -97,12 +96,17 @@ internal class BesideWords(type: ListType, private val info: ChannelInfo, taken:
 
 /** Uma linha sem mosaico, como um grupo: o nome e, por baixo, quantos canais tem. [taken]: o que os sinais a seguir ao nome ocupam. */
 internal class BesideRow(type: ListType, title: String, below: String?, taken: Int) : ListText() {
-    private val room = BesideLines.NAME_WIDTH + BesideLines.NAME_LEFT - BesideLines.TILE_LEFT - taken
+    private val room = ROOM - taken
     val name = ScaledName(type, plain(title), room)
     val more = below?.let { type.line(it, type.style(18f, 470, 23f, -0.15f).tabular, room) }
     override val width = name.title.width
     override val height = name.title.height
     override fun bake(with: WordPaint) = name.bake(with) { scale, paint -> picture(with, name.title.width, name.title.height, scale, paint) }
+
+    companion object {
+        /** A largura das palavras de uma linha sem mosaico: começam no sítio dele. */
+        const val ROOM = BesideLines.NAME_WIDTH + BesideLines.NAME_LEFT - BesideLines.TILE_LEFT
+    }
 }
 
 /** Só um nome, sem nada do que um canal tem. */

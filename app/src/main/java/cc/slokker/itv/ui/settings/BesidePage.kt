@@ -133,7 +133,7 @@ internal fun BesideItems(
     val hand by rememberUpdatedState(carry)
     LaunchedEffect(state) { snapshotFlow { state.at }.collect { at -> now.getOrNull(at)?.let { reached(it.key) } } }
     fun item(): Item? = now.getOrNull(state.at)
-    fun choices(): Item.Choices? = (item() as? Item.Nav)?.choices?.takeIf { chipsFit(it.chips(), BesideLines.LEFT.let { left -> wide - left - BesideLines.EDGE }, look.type, ROWS) }
+    fun choices(): Item.Choices? = item()?.let { item -> (item as? Item.Nav)?.choices?.takeIf { chipsFit(it.chips(), about(item.key) ?: item.explains(), state.motion, look.type) } }
 
     val back = LocalInnerBack.current
     DisposableEffect(back) {
@@ -214,7 +214,7 @@ internal fun BesideItems(
                 // (Lê-se a linha de agora: uma escolha feita vê-se logo.)
                 shown.getOrNull(at)?.let { item ->
                     val choices = (item as? Item.Nav)?.choices
-                    val chips = choices?.chips()?.takeIf { chipsFit(it, state.motion.pictureWide, look.type, ROWS) }
+                    val chips = choices?.chips()?.takeIf { chipsFit(it, about(item.key) ?: item.explains(), state.motion, look.type) }
                     // (Escolhas a mais para aqui: diz-se a que está a valer, e OK abre-as todas.)
                     UnderWords(look.type, item.title(), about(item.key) ?: item.explains() ?: (item as? Item.Nav)?.value.takeIf { choices != null && chips == null }) {
                         if (choices != null && chips != null) {
@@ -300,9 +300,6 @@ private fun BesideLocals(content: @Composable () -> Unit) = CompositionLocalProv
 /** O mesmo para um painel dos outros temas que se escreve ou que vem com o seu título: recebe a largura que tem. */
 @Composable
 internal fun BesidePlain(content: @Composable (Dp) -> Unit) = BesideLocals { content(DESIGN * (BesideLines.LEFT - 18) - 24.dp) }
-
-/** Quantas filas de escolhas cabem por baixo da imagem; com mais do que isso, as escolhas são uma página. */
-private const val ROWS = 2
 
 private fun Item.Choices.chips(): List<Chip> = options.map { (value, label) -> Chip(label, swatches[value]) }
 

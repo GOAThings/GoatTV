@@ -47,6 +47,7 @@ import cc.slokker.itv.data.Channel
 import cc.slokker.itv.ui.player.ProgrammeTile
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.theme.tabular
+import kotlin.math.min
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -97,7 +98,7 @@ internal fun <T : Any> AtRest(of: () -> T?, rest: Long = 150, content: @Composab
 internal fun UnderWords(type: ListType, title: String, text: String?, lines: Int = 3, more: @Composable () -> Unit = {}) = Column {
     BasicText(title, style = type.style(30f, 680, 38f, -0.6f).copy(color = Color.White), maxLines = 1, overflow = TextOverflow.Ellipsis)
     if (!text.isNullOrBlank()) BasicText(
-        text, Modifier.padding(top = DESIGN * 8), style = type.style(20f, 450, 28f, -0.1f).copy(color = Color.White.copy(alpha = 0.62f)), maxLines = lines, overflow = TextOverflow.Ellipsis,
+        text, Modifier.padding(top = DESIGN * 8), style = type.about().copy(color = Color.White.copy(alpha = 0.62f)), maxLines = lines, overflow = TextOverflow.Ellipsis,
     )
     more()
 }
@@ -183,14 +184,22 @@ internal fun Chips(chips: List<Chip>, chosen: Int, at: Int, type: ListType) {
     }
 }
 
-/** As escolhas cabem em [rows] filas por baixo da imagem (medidas do desenho). */
-internal fun chipsFit(chips: List<Chip>, wide: Float, type: ListType, rows: Int): Boolean {
+private fun ListType.about() = style(20f, 450, 28f, -0.1f)
+
+/** As escolhas cabem por baixo da imagem: em duas filas quando muito, a seguir ao que se diz da linha ([about]) e antes do fim do ecrã. */
+internal fun chipsFit(chips: List<Chip>, about: String?, lines: BesideLines, type: ListType): Boolean {
+    val wide = lines.pictureWide
     // (Tantas nunca cabem, por mais curtas que sejam: medir os nomes de todas as línguas parava a TV 130 ms, com as letras delas por carregar.)
-    if (chips.size * SMALLEST_CHIP > wide * rows) return false
+    if (chips.size * SMALLEST_CHIP > wide * CHIP_ROWS) return false
+    // (As mesmas medidas de [UnderWords] e [Chips].)
+    val words = 38 * type.scale + if (about.isNullOrBlank()) 0f else 8 + type.block(about, type.about(), wide, 3).size.height / type.unit
+    val high = 25 * type.scale + 22
+    val rows = min(CHIP_ROWS, ((lines.screen - lines.wordsTop - words - 20 - 10 + 12) / (high + 12)).toInt())
+    if (rows < 1) return false
     var line = 1
     var x = 0f
     for (chip in chips) {
-        val w = type.line(chip.label, type.style(19f, 620, 25f, -0.2f)).size.width / type.unit + 44 + (if (chip.brush != null) 28 else 0)
+        val w = type.line(chip.label, type.style(19f, 620, 25f, -0.2f)).size.width / type.unit + 44 + (if (chip.brush != null) 28 else 0) + 2 // (Os arredondamentos ao píxel.)
         if (x > 0 && x + w > wide) {
             if (++line > rows) return false
             x = 0f
@@ -202,3 +211,6 @@ internal fun chipsFit(chips: List<Chip>, wide: Float, type: ListType, rows: Int)
 
 /** Uma escolha com duas letras, e o espaço a seguir. */
 private const val SMALLEST_CHIP = 76f
+
+/** Quantas filas de escolhas cabem por baixo da imagem; com mais do que isso, as escolhas são uma página. */
+private const val CHIP_ROWS = 2

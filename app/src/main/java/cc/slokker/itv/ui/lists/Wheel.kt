@@ -151,11 +151,12 @@ internal fun Wheel(state: WheelState, rows: List<WheelRow>, type: ListType, logo
                 val words = text[i]
                 if (words is BesideWords) {
                     val x = BesideLines.TILE_LEFT + BesideLines.TILE_WIDTH / 2
+                    val start = if (row.tile == null) BesideLines.TILE_LEFT else BesideLines.NAME_LEFT
                     row.tile?.let { plate(it, (if (rtl) size.width - x * unit else x * unit), lines.rowY(d) * unit, lines.tileScale(d) * unit, alpha * lines.tileAlpha(d), tiles, pictures, signs, accent) }
-                    rowName(words.name, BesideLines.NAME_LEFT, d, lines, unit, rtl, alpha, icons)
-                    rowSigns(after, words.name, BesideLines.NAME_LEFT, d, lines, unit, rtl, alpha)
+                    rowName(words.name, start, d, lines, unit, rtl, alpha, icons)
+                    rowSigns(after, words.name, start, d, lines, unit, rtl, alpha)
                     val more = lines.moreAlpha(d) * alpha
-                    val from = (BesideLines.NAME_LEFT + 1) * unit
+                    val from = (start + 1) * unit
                     if (more >= 0.01f) words.run { more(round(if (rtl) size.width - from - blockWidth * unit else from), lines.moreY(d) * unit, more, accent) }
                 } else if (words is BesideRow) {
                     rowName(words.name, BesideLines.TILE_LEFT, d, lines, unit, rtl, alpha, icons)
@@ -168,8 +169,11 @@ internal fun Wheel(state: WheelState, rows: List<WheelRow>, type: ListType, logo
 }
 
 private fun WheelRow.words(type: ListType): ListText =
-    if (tile == null && left == null) BesideRow(type, name, more, 32 * signs.size)
-    else BesideWords(type, ChannelInfo(name, number, more, left, done, favorite = false, locked = false, live = false, quality = null), 32 * signs.size)
+    if (tile == null && left == null && number == null) BesideRow(type, name, more, 32 * signs.size)
+    else BesideWords(
+        type, ChannelInfo(name, number, more, left, done, favorite = false, locked = false, live = false, quality = null), 32 * signs.size,
+        if (tile == null) BesideRow.ROOM else BesideLines.NAME_WIDTH,
+    )
 
 /** O mosaico de uma linha, com o meio em [cx], [cy]; [k]: um ponto do desenho em píxeis, no tamanho a que ele está. */
 private fun DrawScope.plate(
