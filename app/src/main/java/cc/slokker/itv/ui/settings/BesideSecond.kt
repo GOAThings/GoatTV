@@ -76,7 +76,7 @@ internal fun BesideSecond(vm: AppViewModel, state: SecondPickerState, replacing:
         else -> s.secondPickPlaylist
     }
     PanelScale(prefs.textScale) {
-        Box(Modifier.fillMaxSize().leftGoesBack(enabled = content != null) { state.back() }) {
+        Box(Modifier.fillMaxSize().leftGoesBack(enabled = content != null, mirrored = true) { state.back() }) {
             key(state.loading, content, group) {
                 BesideItems(items, if (content == null) fromPlaylist else if (group == null) fromGroup else null, rememberBesideLook(prefs), root = content == null, about = { step })
             }

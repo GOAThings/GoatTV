@@ -105,6 +105,8 @@ internal sealed class Item(val key: String) {
         val showLogo: Boolean = false,
         /** É uma escolha entre poucas coisas: no tema "ao lado da imagem" escolhe-se logo ali, sem abrir outra página. */
         val choices: Choices? = null,
+        /** Pede o PIN (no tema "ao lado da imagem", um cadeado a seguir ao nome). */
+        val locked: Boolean = false,
         val onClick: () -> Unit,
     ) : Item(key)
     /** As escolhas de uma linha: o valor e o texto de cada uma, a que está a valer, e as amostras de cor. [direct]: OK na linha faz o dela, e só → entra nelas. */

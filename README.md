@@ -31,6 +31,10 @@ recordings and settings. It is one of the four themes: Settings → Appearance �
 
 ![Beside the picture](docs/screenshots/list-beside.jpg)
 
+| The guide of a channel | The settings |
+|---|---|
+| ![Guide](docs/screenshots/beside-guide.jpg) | ![Settings](docs/screenshots/beside-settings.jpg) |
+
 ### Themes
 
 Settings → Appearance → Theme.

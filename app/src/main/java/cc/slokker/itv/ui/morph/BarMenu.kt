@@ -340,7 +340,7 @@ private fun BarMenuRow(home: BarHome, menu: BarMenu, sizes: BarSizes, modifier: 
             {
                 page.items.forEachIndexed { i, item ->
                     if (menu.writes(i)) key(menu.at, item.key) {
-                        BarOption(item, sizes, check = { motion.checkScale(menu.clock.now) }, Modifier.clickable(null, null, enabled = menu.open, role = Role.Button) { menu.pick(i) }.focusProperties { canFocus = false })
+                        BarOption(item, sizes, check = { motion.checkScale(menu.clock.now) }, Modifier.focusProperties { canFocus = false }.clickable(null, null, enabled = menu.open, role = Role.Button) { menu.pick(i) })
                     }
                 }
                 if (page.items.isEmpty() && page.note != null) BarOption(MorphItem("note", page.note, tint = Color.White.copy(alpha = 0.7f)), sizes, check = { 1f })
@@ -430,7 +430,7 @@ private fun DrawScope.pill(motion: BarChoices, now: Double, rtl: Boolean, height
 @Composable
 private fun BarTitle(page: MorphPage, sizes: BarSizes, rtl: Boolean, chevron: () -> Float, word: () -> Float, onBack: () -> Unit) {
     Row(
-        Modifier.fillMaxHeight().clickable(null, null, role = Role.Button) { onBack() }.focusProperties { canFocus = false },
+        Modifier.fillMaxHeight().focusProperties { canFocus = false }.clickable(null, null, role = Role.Button) { onBack() },
         horizontalArrangement = Arrangement.spacedBy(sizes.beside), verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(ItvIcons.Back, null, Modifier.size(sizes.chevron).graphicsLayer { alpha = chevron() }.rotate(if (rtl) 180f else 0f), tint = Color.White.copy(alpha = 0.62f))

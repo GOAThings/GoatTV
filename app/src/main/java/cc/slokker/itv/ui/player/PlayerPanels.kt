@@ -54,6 +54,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.text.font.FontWeight
 import cc.slokker.itv.data.ChannelMatch
 import cc.slokker.itv.data.FavoriteLists
@@ -74,6 +75,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -693,7 +695,12 @@ private fun GroupList(
         },
     ) {
         // Por cima dos grupos: o nome de um botão lateral com foco aparece ao lado dele, sobre a lista.
-        Column(Modifier.zIndex(1f).padding(start = 4.dp, top = 4.dp, end = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // (↑ no primeiro botão e ↓ no último ficam.)
+        Column(
+            Modifier.zIndex(1f).padding(start = 4.dp, top = 4.dp, end = 12.dp)
+                .focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) cancelFocusChange() } }.focusGroup(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             if (pickList) {
                 GlassIconButton(
                     ItvIcons.SwapPlaylist,
@@ -1070,11 +1077,13 @@ internal fun SettingsSheet(
     val close by rememberUpdatedState(onClose)
     val track by rememberUpdatedState(onManualTrack)
     val wide by rememberUpdatedState(beside)
+    // (Mudar o buffer ou o descodificador faz outro leitor: lê-se o de agora.)
+    val engine by rememberUpdatedState(player)
     // Escolher outro tema muda o que está à volta, mas fica-se na mesma página.
-    val pages = remember(vm, player) {
+    val pages = remember(vm) {
         movableContentOf {
             SettingsContent(
-                vm, player, now, { close() }, startAtEpgFor = now.takeIf { startAtEpg }, startAtConnection = startAtConnection, startAtNewPlaylist = startAtNewPlaylist,
+                vm, engine, now, { close() }, startAtEpgFor = now.takeIf { startAtEpg }, startAtConnection = startAtConnection, startAtNewPlaylist = startAtNewPlaylist,
                 onManualTrack = { type, group, index -> track(type, group, index) }, beside = wide,
             )
         }

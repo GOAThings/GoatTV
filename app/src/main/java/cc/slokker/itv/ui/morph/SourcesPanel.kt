@@ -484,7 +484,7 @@ private fun Page(card: SourcesCard, title: String, state: String?, note: String?
     Row(
         Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = SIDE, end = SIDE + 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val name = Modifier.weight(1f).then(if (back) Modifier.clip(CircleShape).clickable(null, null, role = Role.Button) { card.open(SourcesPage.LIST) }.focusProperties { canFocus = false } else Modifier)
+        val name = Modifier.weight(1f).then(if (back) Modifier.clip(CircleShape).focusProperties { canFocus = false }.clickable(null, null, role = Role.Button) { card.open(SourcesPage.LIST) } else Modifier)
         Row(name.padding(start = 13.dp).heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             if (back) Icon(ItvIcons.Back, null, Modifier.size(17.dp).rotate(if (rtl) 180f else 0f), tint = DIM)
             Text(title, color = Color.White, style = islandType(16.5f, FontWeight.Bold), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -596,7 +596,7 @@ private fun Line(card: SourcesCard, row: SourceRow, index: Int, lifts: Boolean, 
                     if (event.type == PointerEventType.Enter || event.type == PointerEventType.Move && !event.changes.first().pressed) if (card.at != at) card.point(at)
                 }
             }
-        }.combinedClickable(
+        }.focusProperties { canFocus = false }.combinedClickable(
             null, null, role = Role.Button,
             onLongClick = if (!lifts) null else ({
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -605,7 +605,7 @@ private fun Line(card: SourcesCard, row: SourceRow, index: Int, lifts: Boolean, 
         ) {
             card.point(at)
             if (!lifts) current.act()
-        }.focusProperties { canFocus = false }.semantics(mergeDescendants = true) { if (row.on) selected = true }.padding(start = PILL_SIDE + 16.dp, end = PILL_SIDE + if (lifts && !remote) 6.dp else 15.dp).fillMaxHeight(),
+        }.semantics(mergeDescendants = true) { if (row.on) selected = true }.padding(start = PILL_SIDE + 16.dp, end = PILL_SIDE + if (lifts && !remote) 6.dp else 15.dp).fillMaxHeight(),
         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (row.numbered) Text("${index + 1}", Modifier.width(15.dp), color = Color.White.copy(alpha = 0.5f), style = islandType(14f, FontWeight.Medium).tabular, maxLines = 1)
@@ -648,7 +648,7 @@ private fun Handles(card: SourcesCard, at: () -> Int, chosen: Boolean, touch: Bo
             contentAlignment = Alignment.Center,
         ) { if (shown) Icon(ItvIcons.DragHandle, handle, Modifier.size(20.dp), tint = Color.White.copy(alpha = if (chosen) 1f else 0.5f)) }
         Box(
-            Modifier.fillMaxHeight().width(34.dp).then(if (!chosen) Modifier else Modifier.clickable(null, null, role = Role.Button) { card.remove(row()) }.focusProperties { canFocus = false }),
+            Modifier.fillMaxHeight().width(34.dp).then(if (!chosen) Modifier else Modifier.focusProperties { canFocus = false }.clickable(null, null, role = Role.Button) { card.remove(row()) }),
             contentAlignment = Alignment.Center,
         ) { if (chosen) Icon(ItvIcons.Close, remove, Modifier.size(17.dp), tint = Color.White) }
     }

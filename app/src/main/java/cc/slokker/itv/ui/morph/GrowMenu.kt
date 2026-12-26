@@ -637,13 +637,13 @@ private fun Ink(menu: GrowMenu, grow: GrowShape, page: MorphPage, pill: Dp, pill
                 for (i in from..last) if (menu.writes(i - from)) key(menu.at, page.items[i].key) {
                     GrowRow(
                         page.items[i], sizes, check = { grow.checkScale(i, clock.now) },
-                        Modifier.clickable(null, null, page.items[i].enabled, role = Role.Button) { menu.pick(i) }.focusProperties { canFocus = false },
+                        Modifier.focusProperties { canFocus = false }.clickable(null, null, page.items[i].enabled, role = Role.Button) { menu.pick(i) },
                     )
                 }
             },
             { leaving?.let { old -> gone.forEach { GrowRow(old.items[it], sizes, check = { 1f }) } } },
             { page.note?.let { GrowNote(it, sizes) } },
-            { Box(Modifier.clickable(null, null) { menu.back() }.focusProperties { canFocus = false }) { menu.face() } },
+            { Box(Modifier.focusProperties { canFocus = false }.clickable(null, null) { menu.back() }) { menu.face() } },
             { if (carried != null) GrowTitle(carried, sizes, rtl) { menu.back() } },
             { if (parked != null) GrowTitle(parked, sizes, rtl) { menu.back() } },
             { if (page.field != null) GrowField(page.field, menu, pill, rtl) else if (beside) GrowName(page.title, sizes) },
@@ -837,7 +837,7 @@ private fun GrowNote(text: String, sizes: GrowSizes) = Text(
 /** O título de umas escolhas, no pé: a linha de onde se entrou, com a seta de voltar antes dela. */
 @Composable
 private fun GrowTitle(page: MorphPage, sizes: GrowSizes, rtl: Boolean, onBack: () -> Unit) {
-    Box(Modifier.fillMaxWidth().clickable(null, null) { onBack() }.focusProperties { canFocus = false }, contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth().focusProperties { canFocus = false }.clickable(null, null) { onBack() }, contentAlignment = Alignment.CenterStart) {
         BackArrow(sizes, rtl)
         GrowRow(MorphItem("title", page.title, page.icon), sizes, check = { 1f })
     }
@@ -858,7 +858,7 @@ private fun GrowField(field: PopupField, menu: GrowMenu, pill: Dp, rtl: Boolean)
     Row(verticalAlignment = Alignment.CenterVertically) {
         val back = LocalStrings.current.backKeyName
         if (menu.at == null) Spacer(Modifier.width(sizes.side)) else Box(
-            Modifier.width(pill).fillMaxHeight().clickable(null, null, role = Role.Button) { menu.back() }.focusProperties { canFocus = false }.semantics { contentDescription = back },
+            Modifier.width(pill).fillMaxHeight().focusProperties { canFocus = false }.clickable(null, null, role = Role.Button) { menu.back() }.semantics { contentDescription = back },
             contentAlignment = Alignment.CenterStart,
         ) { BackArrow(sizes, rtl) }
         PopupInput(field, Modifier.weight(1f).focusRequester(focus).focusProperties { canFocus = menu.open }, ItvIcons.Search, ImeAction.Search) { menu.pick() }

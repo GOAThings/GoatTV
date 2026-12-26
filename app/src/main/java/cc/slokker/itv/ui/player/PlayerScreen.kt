@@ -1394,7 +1394,8 @@ fun PlayerScreen(vm: AppViewModel) {
             val still = !playback.ready && playback.failure == null
             val connecting = (playback.reconnects > 0 && playback.failure == null || still) && !tsShifted()
             val said = zapInIsland && zapSaid == current.key
-            ConnectionNotice(island, current, playback, connecting, hidden = showGuide || showSports, trouble, told = said)
+            // (Uma gravação é do canal dela, que pode não ser o que se estava a ver.)
+            ConnectionNotice(island, catchup?.channel ?: current, playback, connecting, hidden = showGuide || showSports, trouble, told = said)
             ZapNotice(island, vm, current, playback, connecting, shown = said && !showGuide && !showSports, zapToken, stayMs = prefs.infoSeconds * 1_000L)
             // Enquanto o vídeo por trás não anda, o fundo do vidro não se copia (60 fps nas animações).
             SideEffect { backdrop.hold = (connecting || still) && !showGuide && !showSports }

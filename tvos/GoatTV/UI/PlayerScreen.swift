@@ -386,7 +386,8 @@ struct PlayerScreen: View {
                 }
             }
 
-            if let list = newList, newListReady || listOpen || besidePages { newListView(list) }
+            // (Aberta antes de haver canal, fica até acabar de se fechar: é ela que leva a imagem de volta ao sítio.)
+            if let list = newList, newListReady || listOpen || besidePages || list.shown { newListView(list) }
 
             if listOpen && newList == nil {
                 HStack(alignment: .top, spacing: 20) {
@@ -1528,9 +1529,7 @@ struct PlayerScreen: View {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 0) {
                     if channels.isEmpty, !model.switching {
-                        Text(browseGroup == SpecialCategory.favorites
-                             ? model.strings.t("No favourites yet.\nHold OK on a channel to add it.", "Ainda não tens favoritos.\nMantém OK num canal para o juntar.")
-                             : model.strings.noChannels)
+                        Text(model.strings.nothing(in: browseGroup))
                             .font(Fonts.rowSubtitle)
                             .foregroundStyle(Theme.textDim)
                             .multilineTextAlignment(.leading)

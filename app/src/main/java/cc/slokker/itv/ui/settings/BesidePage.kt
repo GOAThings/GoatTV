@@ -115,10 +115,13 @@ internal fun BesideItems(
         val at = shown.indexOfFirst { it.key == returnTo }.takeIf { it >= 0 } ?: shown.indexOfFirst { it is Item.Check && it.checked }
         WheelState(at.coerceAtLeast(0))
     }
-    // As linhas mudaram (chegaram da rede, ou uma apareceu): fica-se na mesma.
+    /** A escolha em que se está, dentro das da linha; −1: na linha. */
+    var chip by remember { mutableIntStateOf(-1) }
+    // As linhas mudaram (chegaram da rede, ou uma apareceu): fica-se na mesma. Se foi a escolhida que saiu, saiu-se também das escolhas dela.
     val key = remember { arrayOf(shown.getOrNull(state.at)?.key) }
     remember(shown) {
         val at = shown.indexOfFirst { it.key == key[0] }
+        if (at < 0) chip = -1
         state.jump(if (at >= 0) at else state.at.coerceIn(0, (shown.size - 1).coerceAtLeast(0)))
         shown
     }
@@ -127,8 +130,6 @@ internal fun BesideItems(
     val rows = remember(shown, s, carried) { shown.map { it.row(s, carried == it.key) } }
     val reached by rememberUpdatedState(onAt)
 
-    /** A escolha em que se está, dentro das da linha; −1: na linha. */
-    var chip by remember { mutableIntStateOf(-1) }
     val now by rememberUpdatedState(shown)
     val hand by rememberUpdatedState(carry)
     LaunchedEffect(state) { snapshotFlow { state.at }.collect { at -> now.getOrNull(at)?.let { reached(it.key) } } }
@@ -185,6 +186,11 @@ internal fun BesideItems(
                 val on = (e.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) != rtl
                 val count = choices()?.options?.size ?: 0
                 when {
+                    // (A linha pode ter ficado sem escolhas entretanto.)
+                    chip >= 0 && count == 0 -> {
+                        chip = -1
+                        true
+                    }
                     chip >= 0 -> {
                         if (down && (on || chip > 0)) chip = (chip + if (on) 1 else -1).coerceIn(0, count - 1) else if (first) chip = -1
                         true
@@ -327,7 +333,7 @@ private fun Item.row(s: Strings, hand: Boolean): WheelRow {
     fun logo(name: String, url: String?) = WheelTile.Logo(Channel(uid = (name + url).hashCode(), key = "settings:$name:$url", num = 0, name = name, logo = url, categoryId = ""))
     fun sign(icon: ImageVector?) = icon?.let { WheelTile.Sign(it) }
     return when (this) {
-        is Item.Nav -> WheelRow(key, title, more = value ?: subtitle, tile = if (showLogo) logo(title, logo) else sign(icon ?: settingIcon(key)))
+        is Item.Nav -> WheelRow(key, title, more = value ?: subtitle, signs = if (locked) listOf(ItvIcons.Lock) else emptyList(), tile = if (showLogo) logo(title, logo) else sign(icon ?: settingIcon(key)))
         is Item.Toggle -> WheelRow(key, title, more = if (checked) s.on else s.off, tile = if (eye) WheelTile.Sign(if (checked) ItvIcons.Visible else ItvIcons.Hidden) else WheelTile.Switch(checked), faint = eye && !checked)
         is Item.Check -> WheelRow(
             key, title, more = subtitle, signs = if (checked) listOf(ItvIcons.Check) else emptyList(),

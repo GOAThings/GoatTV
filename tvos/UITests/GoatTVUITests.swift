@@ -448,6 +448,27 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// Um grupo sem canais diz porquê; e com a app a abrir num canal que não dá, a imagem volta ao sítio ao fechar a lista ou as Definições.
+    func testBesideEdges() {
+        app.launchArguments = arguments("list_style=beside") + ["-UITestSpare", "1"]
+        app.launch()
+        pause(24)
+        press(.left, wait: 2); press(.left, wait: 2)
+        for _ in 0..<4 { press(.up, wait: 0.5) }
+        press(.select, wait: 2.5); shot("edge-empty")
+        press(.left, wait: 1.5); press(.menu, wait: 1); press(.menu, wait: 2)
+        press(.up, wait: 12); shot("edge-dead")
+        app.terminate()
+        app.launch()
+        pause(14); shot("edge-dead-start")
+        press(.menu, wait: 1.5)
+        press(.left, wait: 2.5); shot("edge-dead-list")
+        press(.left, wait: 1.5); press(.left, wait: 1.5); press(.select, wait: 2.5); shot("edge-dead-settings")
+        for _ in 0..<4 where app.buttons["current"].exists || app.buttons["newlist"].exists { press(.menu, wait: 1.5) }
+        pause(1.5); shot("edge-dead-closed")
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
     /// A procura e o segundo canal no mesmo tema: a imagem fica ao lado; na procura a linha escolhida é branca, sem caixa à volta; e o segundo canal escolhe-se em
     /// três passos (a lista, o grupo e o canal), em que ← e Voltar recuam um, para a linha de onde se veio.
     func testBesideSearch() {

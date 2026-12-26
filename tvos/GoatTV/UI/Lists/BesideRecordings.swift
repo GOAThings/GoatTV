@@ -53,9 +53,10 @@ struct BesideRecordings: View {
         let s = model.strings, recordings = model.recordings, room = s.r("recordings_free", recordingSizeLabel(free))
         // (Na Apple só se grava com a app aberta, e as gravações ficam na cache.)
         let warning = AppModel.openAppWarning(s) + " " + AppModel.cacheWarning(s)
-        func item(_ id: String, _ title: String, _ line: String, _ channel: String?, play: (() -> Void)?) -> BesideItem {
+        func item(_ id: String, _ title: String, _ line: String, _ channel: String?, locked: Bool = false, play: (() -> Void)?) -> BesideItem {
             let known = channel.flatMap { model.content?.byKey[$0] }, extra = self.extra(id)
             var row = WheelRow(id: id, name: title, more: line)
+            if locked { row.signs = ["lock.fill"] }
             row.tile = known.map { WheelTile.logo(model.logo(for: $0), name: $0.name) } ?? WheelTile.sign("record.circle")
             var item = BesideItem(row: row, about: line + "  ·  " + room, direct: true, act: { play?() })
             item.chips = (play == nil ? [] : [Chip(label: s.r("watch"))]) + [Chip(label: confirm == id ? s.r("press_again_to_confirm") : extra?.label ?? "")]
@@ -72,7 +73,7 @@ struct BesideRecordings: View {
         }
         let scheduled = recordings.schedule.recordings.map { r in item("s:" + r.id, r.title, scheduledLine(s, r), r.channelKey, play: nil) }
         let recorded = recordings.list.map { info in
-            item("r:" + info.id, info.title, recordingLine(s, info) + " · " + recordingSizeLabel(info.bytes), info.channelKey, play: info.state == RecordingState.failed ? nil : { onPlay(info) })
+            item("r:" + info.id, info.title, recordingLine(s, info) + " · " + recordingSizeLabel(info.bytes), info.channelKey, locked: model.recordingLocked(info), play: info.state == RecordingState.failed ? nil : { onPlay(info) })
         }
         let all = scheduled + recorded
         if !all.isEmpty { return all }

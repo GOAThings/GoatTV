@@ -70,7 +70,7 @@ struct NewChannelList: View {
                 StageSurface(stage: controller.stage)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
-                BesideUnder(controller: controller, look: look, now: now)
+                BesideUnder(controller: controller, look: look, now: now, empty: level == .channels && !model.switching && channels.isEmpty ? group : nil)
                 if let logo = held?.logo {
                     // (Os sítios contam-se da esquerda.)
                     Color.clear.holdRing(spot, round: held?.logoRound ?? 0, color: .white).frame(width: logo.width, height: logo.height).offset(x: logo.minX, y: logo.minY)
@@ -252,6 +252,19 @@ private struct BesideUnder: View {
     let controller: ListController
     let look: BesideLook
     let now: Int64
+    /// O grupo aberto, se não tem canais.
+    let empty: String?
+
+    /// O nome de um atalho (ou do grupo sem canais) e o que há a dizer dele.
+    private struct Said: Equatable {
+        let title: String
+        let text: String?
+    }
+
+    private func said(_ shortcut: ListShortcut?) -> Said? {
+        if let shortcut { return Said(title: shortcut.name, text: shortcut.about) }
+        return empty.map { id in Said(title: model.groups.first { $0.id == id }?.name ?? "", text: model.strings.nothing(in: id)) }
+    }
 
     var body: some View {
         let spot = controller.spot, shortcut = spot?.shortcut, picture = look.picture
@@ -263,7 +276,7 @@ private struct BesideUnder: View {
                     }
                 }
                 UnderPicture(look: look, top: picture.wordsTop) {
-                    AtRest(value: shortcut, rest: .milliseconds(60)) { UnderWords(look: look, title: $0.name, text: $0.about) }
+                    AtRest(value: said(shortcut), rest: .milliseconds(60)) { UnderWords(look: look, title: $0.title, text: $0.text) }
                 }
             }
             .modifier(Seen(controller: controller))

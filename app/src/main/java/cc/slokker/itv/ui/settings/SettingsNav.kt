@@ -347,7 +347,7 @@ fun SettingsContent(
         Column(
             Modifier
                 .fillMaxSize()
-                .leftGoesBack(enabled = entry.parent != null && !typing) { pop() },
+                .leftGoesBack(enabled = entry.parent != null && !typing, mirrored = look != null) { pop() },
         ) {
             // A página de uma lista mostra o nome atual (pode ter mudado aqui, no site ou noutra TV).
             val playlistsNow by vm.playlists.collectAsStateWithLifecycle()
@@ -434,20 +434,20 @@ fun SettingsContent(
         val s = LocalStrings.current
         val at = { key: String -> if (outgoing[entry] == null && entry === stack.last()) entry.returnKey = key }
         when (val route = entry.route) {
-            is Route.SideButtons -> return Box(Modifier.fillMaxSize().leftGoesBack(enabled = true) { pop() }) {
+            is Route.SideButtons -> return Box(Modifier.fillMaxSize().leftGoesBack(enabled = true, mirrored = true) { pop() }) {
                 BesideShortcuts(
                     vm, route, entry.returnKey, look, at, onChange = { i -> push(Route.SideButtonPick(i), "sb:$i") }, onOptions = { i -> push(Route.SideButtonOptions(i, route), "sb:$i") },
                     onAdd = { push(Route.SideButtonPick(null), "sb:add") },
                 )
             }
-            Route.GroupsOrder -> return Box(Modifier.fillMaxSize().leftGoesBack(enabled = true) { pop() }) { BesideOrder(groupsInOrder(vm), look) { id, delta -> vm.moveGroup(id, delta) } }
-            is Route.ChannelsOrder -> return Box(Modifier.fillMaxSize().leftGoesBack(enabled = true) { pop() }) {
+            Route.GroupsOrder -> return Box(Modifier.fillMaxSize().leftGoesBack(enabled = true, mirrored = true) { pop() }) { BesideOrder(groupsInOrder(vm), look) { id, delta -> vm.moveGroup(id, delta) } }
+            is Route.ChannelsOrder -> return Box(Modifier.fillMaxSize().leftGoesBack(enabled = true, mirrored = true) { pop() }) {
                 BesideOrder(channelsInOrder(vm, route.groupId), look) { key, delta -> vm.moveChannel(route.groupId, key, delta) }
             }
             else -> if (!route.isRows) return BesideOther { PanelPage(entry) }
         }
         val items = settingItems(entry.route, vm, player, playing, onManualTrack, ::push, ::pop, ::popNested, ::replace, ::popToCurrent)
-        Box(Modifier.fillMaxSize().leftGoesBack(enabled = entry.parent != null) { pop() }) {
+        Box(Modifier.fillMaxSize().leftGoesBack(enabled = entry.parent != null, mirrored = true) { pop() }) {
             // Páginas que carregam da rede: quando chegam as linhas, começa-se pela primeira.
             key(items.any { it.key == LOADING_KEY }) {
                 BesideItems(
