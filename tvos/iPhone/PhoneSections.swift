@@ -70,66 +70,6 @@ struct PlaylistMenu<Name: View>: View {
     }
 }
 
-// MARK: Mini-leitor
-
-/// O canal a dar fora do ecrã do canal: uma barra por cima dos separadores com o vídeo pequeno, o programa, pausa e
-/// fechar. Tocar nela volta ao canal em grande.
-struct MiniPlayer: View {
-    @Environment(AppModel.self) private var model
-    static let height: CGFloat = 62, edge: CGFloat = 8
-    /// O lugar da imagem: ela é a mesma do leitor grande, e vem pousar aqui (ver PhonePull).
-    static let picture = CGSize(width: 84, height: 47)
-    let onOpen: () -> Void
-    let onClose: () -> Void
-
-    var body: some View {
-        // O programa, os minutos que faltam e a barra andam com as horas.
-        TimelineView(.periodic(from: .now, by: 30)) { _ in bar }
-    }
-
-    private var bar: some View {
-        let s = model.strings
-        let now = nowMillis()
-        // (De uma gravação: o título dela, e quanto já se viu.)
-        let current = model.catchup == nil ? model.current.flatMap { model.nowNext(for: $0).now } : nil
-        let seen = model.catchup.map { min(1, max(0, Double(model.catchupPosition) / Double(max(1, $0.durationMs)))) }
-        return HStack(spacing: 12) {
-            Color.black
-                .frame(width: Self.picture.width, height: Self.picture.height)
-                .clipShape(RoundedRectangle(cornerRadius: TouchCorners.player.miniPicture, style: .continuous))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(model.channelShown?.name ?? "").font(.goat(size: 15, weight: .bold)).lineLimit(1)
-                if let current {
-                    Text("\(current.title) · \(s.r("minutes_left", "\(max(0, (current.endMs - now + 59_999) / 60_000))"))")
-                        .font(.goat(.caption1)).foregroundStyle(Theme.textDim).lineLimit(1)
-                } else if let title = model.currentProgramme {
-                    Text(title).font(.goat(.caption1)).foregroundStyle(Theme.textDim).lineLimit(1)
-                }
-            }
-            Spacer(minLength: 0)
-            Button { model.pauseOrResume() } label: {
-                Image(systemName: model.halted ? "play.fill" : "pause.fill").font(.system(size: 20)).frame(width: 40, height: 44)
-            }
-            .buttonStyle(.plain)
-            Button(action: onClose) {
-                Image(systemName: "xmark").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.textDim).frame(width: 36, height: 44)
-            }
-            .buttonStyle(.plain)
-        }
-        .foregroundStyle(Theme.text)
-        .padding(.leading, Self.edge).padding(.trailing, 6)
-        .frame(height: Self.height)
-        .background(Theme.mini)
-        .overlay(alignment: .bottom) {
-            if let part = seen ?? current.map({ Double($0.progress(now: now)) }) { ProgressBarLine(value: part, tint: AnyShapeStyle(Theme.accent(model.prefs.accent))) }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: TouchCorners.player.miniBar, style: .continuous))
-        .shadow(color: .black.opacity(0.5), radius: 14, y: 6)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onOpen)
-    }
-}
-
 // MARK: Guia
 
 /// O guia do telemóvel: o que dá em cada canal à hora escolhida (Agora, ou de meia em meia hora para trás, para o

@@ -25,7 +25,7 @@ internal object PhoneColors {
     /** A folha da versão nova. */
     /** O aviso de um lembrete, no topo. */
     val Reminder: Color get() = if (Looks.on) Looks.now.balloon else REMINDER
-    /** O vidro do menu e do mini-leitor, num computador. */
+    /** O vidro do menu, num computador. */
     val MiniPlayer: Color get() = if (Looks.on) Looks.now.balloon else MINI_PLAYER
     /** O gradiente dos cartões em destaque: "Continuar" no início e a lista em uso nas Definições. */
     val HeroTop: Color get() = if (Looks.on) Looks.now.over(0.10f) else HERO_TOP

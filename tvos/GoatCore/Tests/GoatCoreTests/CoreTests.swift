@@ -16,6 +16,7 @@ enum CoreTests {
         ("configWaitSteps", configWaitSteps),
         ("accentsInLight", accentsInLight),
         ("popupMenu", popupMenu),
+        ("popupMini", popupMini),
         ("popupPull", popupPull),
         ("popupCornerPull", popupCornerPull),
         ("popupCorner", popupCorner),

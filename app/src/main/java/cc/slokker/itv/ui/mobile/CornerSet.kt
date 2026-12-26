@@ -23,8 +23,8 @@ internal class CornerSet(
     val button: RoundedCornerShape, val pill: RoundedCornerShape, val chip: RoundedCornerShape,
     /** As imagens dos canais numa fila, e as placas dos logótipos. */
     val picture: RoundedCornerShape, val plate: RoundedCornerShape, val smallPlate: RoundedCornerShape,
-    /** Os canais lado a lado, o mini-leitor no canto, e o do telemóvel, em baixo, com a imagem dele. */
-    val tile: Dp, val mini: Dp, val miniBar: RoundedCornerShape, val miniPicture: RoundedCornerShape,
+    /** Os canais lado a lado, e o mini-leitor no canto. */
+    val tile: Dp, val mini: Dp,
 ) {
     companion object {
         private val HALF = RoundedCornerShape(50)
@@ -36,7 +36,7 @@ internal class CornerSet(
             bar = HALF, barButton = HALF, barEnd = HALF,
             button = HALF, pill = HALF, chip = HALF,
             picture = RoundedCornerShape(18.dp), plate = RoundedCornerShape(22.dp), smallPlate = RoundedCornerShape(16.dp),
-            tile = 20.dp, mini = 20.dp, miniBar = RoundedCornerShape(22.dp), miniPicture = RoundedCornerShape(14.dp),
+            tile = 20.dp, mini = 20.dp,
         )
 
         /** Os de sempre. */
@@ -46,7 +46,7 @@ internal class CornerSet(
             bar = RoundedCornerShape(17.dp), barButton = RoundedCornerShape(12.dp), barEnd = RoundedCornerShape(9.dp),
             button = RoundedCornerShape(13.dp), pill = RoundedCornerShape(12.dp), chip = RoundedCornerShape(9.dp),
             picture = RoundedCornerShape(13.dp), plate = RoundedCornerShape(18.dp), smallPlate = RoundedCornerShape(12.dp),
-            tile = 12.dp, mini = 14.dp, miniBar = RoundedCornerShape(16.dp), miniPicture = RoundedCornerShape(10.dp),
+            tile = 12.dp, mini = 14.dp,
         )
 
         fun of(round: Boolean) = if (round) Round else Ours

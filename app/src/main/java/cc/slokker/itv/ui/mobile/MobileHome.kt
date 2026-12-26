@@ -31,17 +31,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,8 +56,6 @@ import java.util.Calendar
 import cc.slokker.itv.data.at
 import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.common.BoxedLogo
-import cc.slokker.itv.ui.tablet.ON_PLATE
-import cc.slokker.itv.ui.tablet.PadLogo
 
 /**
  * O ecrã inicial do telemóvel (a app já não abre a dar o último canal): os canais vistos há pouco em cartões
@@ -316,42 +309,6 @@ private fun GroupTile(vm: AppViewModel, group: GroupTileInfo, showLogos: Boolean
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp),
         )
         Text(if (group.locked) " " else s.groupChannels(channels.size), color = ItvColors.TextFaint, fontSize = 13.sp, maxLines = 1)
-    }
-}
-
-/**
- * O canal a dar fora do ecrã do canal: o que está escrito no leitor pequeno, com o lugar da imagem (que é de [PhoneStage], por trás disto): o programa,
- * pausa e fechar. O vidro é do [menu]. Tocar nele ou puxá-lo volta ao canal em grande: pelo caminho, a imagem empurra o que está escrito.
- */
-@Composable
-internal fun MiniPlayer(vm: AppViewModel, channel: Channel, playback: MobilePlayback, pull: PhonePull, menu: PhoneMenuState, onOpen: () -> Unit, onClose: () -> Unit) {
-    val s = LocalStrings.current
-    val now = rememberNow()
-    val epg = rememberEpg(channel, vm::cachedEpg, vm::epgFor)
-    val current = remember(epg, now, channel.key) { vm.programmes(channel, epg).at(now) }
-    val shown = playback.shown
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Box(Modifier.fillMaxSize().clickable(onClick = onOpen)) {
-        Row(Modifier.fillMaxSize().padding(start = MiniSizes.Edge, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.fillMaxHeight().padding(vertical = MiniSizes.Edge).aspectRatio(16 / 9f, matchHeightConstraintsFirst = true)) {
-                // Uma rádio não tem imagem: aqui, tão pequeno, só o logótipo.
-                if (playback.radio) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(MiniSizes.Round)).background(Color.Black), contentAlignment = Alignment.Center) { PadLogo(shown.channel, 52.dp, 28.dp, ink = ON_PLATE) }
-            }
-            Spacer(Modifier.width(11.dp))
-            Column(Modifier.weight(1f).clipToBounds().graphicsLayer { translationX = pull.aside(rtl) }) {
-                Text(shown.channel.name, color = ItvColors.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                // (Ao lado do botão não há lugar para os minutos.)
-                val sub = if (shown.past) shown.title else current?.let { if (menu.small) it.title else "${it.title} · ${s.minutesLeft(it.minutesLeft(now))}" }
-                if (sub != null) Text(sub, color = ItvColors.TextDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Icon(
-                if (playback.playing) ItvIcons.Pause else ItvIcons.Play, null, tint = ItvColors.Text,
-                modifier = Modifier.size(44.dp).clip(CircleShape)
-                    .clickable { if (playback.playing) playback.player.pause() else playback.player.play() }
-                    .padding(10.dp),
-            )
-            Icon(ItvIcons.Close, null, tint = ItvColors.TextDim, modifier = Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onClose).padding(11.dp))
-        }
     }
 }
 

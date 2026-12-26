@@ -14,11 +14,9 @@ struct TouchCorners {
     /// A imagem de um canal nas páginas, e na fila por cima do vídeo.
     let picture: CGFloat
     let strip: CGFloat
-    /// Cada uma de várias imagens ao mesmo tempo, o mini-leitor, e o do iPhone, que é uma barra em baixo, com a imagem dele.
+    /// Cada uma de várias imagens ao mesmo tempo, e o mini-leitor.
     let tile: CGFloat
     let mini: CGFloat
-    let miniBar: CGFloat
-    let miniPicture: CGFloat
     /// Uma caixa (a lista em uso, um interruptor), as linhas de uma lista, as altas com a placa de um logótipo, e um programa no guia.
     let box: CGFloat
     let row: CGFloat
@@ -46,10 +44,10 @@ struct TouchCorners {
     static func inside(_ outer: CGFloat, _ gap: CGFloat) -> CGFloat { max(6, outer - gap) }
 
     /// Como a ilha dos avisos.
-    static let round = TouchCorners(menu: 22, menuRow: 16, menuInset: 6, card: 28, picture: 14, strip: 18, tile: 20, mini: 20, miniBar: 22, miniPicture: 14, box: 18, row: 16, tallRow: 18,
+    static let round = TouchCorners(menu: 22, menuRow: 16, menuInset: 6, card: 28, picture: 14, strip: 18, tile: 20, mini: 20, box: 18, row: 16, tallRow: 18,
                                cell: 10, tag: 8, sheet: 28, barPart: 0.5, buttonPart: 0.5, platePart: 1 / 3, grown: 1.6)
     /// Os de sempre.
-    static let ours = TouchCorners(menu: 14, menuRow: 9, menuInset: 7, card: 17, picture: 12, strip: 12, tile: 12, mini: 14, miniBar: 16, miniPicture: 10, box: 12, row: 11, tallRow: 14,
+    static let ours = TouchCorners(menu: 14, menuRow: 9, menuInset: 7, card: 17, picture: 12, strip: 12, tile: 12, mini: 14, box: 12, row: 11, tallRow: 14,
                               cell: 9, tag: 7, sheet: nil, barPart: 0.3, buttonPart: 0.28, platePart: 0.21, grown: 1)
 
     /// O leitor: o que está por cima da imagem e o que se abre a partir daí, os botões por baixo dela, os canais lado a lado e o mini-leitor.

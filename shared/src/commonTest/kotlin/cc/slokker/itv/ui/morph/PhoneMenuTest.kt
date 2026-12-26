@@ -28,14 +28,21 @@ class PhoneMenuTest {
     fun theMeasuresOfTheDesign() {
         val m = menu()
         assertSpot(14f, 808f, 384f, 64f, m.bar(0.0))
-        assertSpot(14f, 738f, 384f, 60f, m.player(0.0))
+        // O canal em pequeno, em cada canto: em baixo, por cima da barra.
+        assertSpot(198f, 688f, 200f, 110f, m.corner(left = false, top = false, 200f, 110f, PhoneMenu.HEAD, 0.0))
+        assertSpot(14f, 688f, 200f, 110f, m.corner(left = true, top = false, 200f, 110f, PhoneMenu.HEAD, 0.0))
+        assertSpot(198f, 104f, 200f, 110f, m.corner(left = false, top = true, 200f, 110f, PhoneMenu.HEAD, 0.0))
+        assertEquals(94f, PhoneMenu.room(0f))
+        assertEquals(892f - 688f + PhoneMenu.GAP, PhoneMenu.room(110f))
         assertSpot(18f, 812f, 75.2f, 56f, m.lens(0.0))
         assertSpot(18f + 4 * 75.2f, 808f, 75.2f, 64f, m.tab(4, 0.0))
         m.read(0f, 200f, 1.0)
         assertTrue(m.small)
         assertSpot(14f, 818f, 54f, 54f, m.bar(9.0))
-        assertSpot(76f, 818f, 322f, 54f, m.player(9.0))
-        assertEquals(27f, m.playerRound(9.0), 0.1f)
+        // Encolhida: do lado do botão fica por cima dele, do outro desce até ao fim; em cima não se mexe.
+        assertSpot(14f, 698f, 200f, 110f, m.corner(left = true, top = false, 200f, 110f, PhoneMenu.HEAD, 9.0))
+        assertSpot(198f, 762f, 200f, 110f, m.corner(left = false, top = false, 200f, 110f, PhoneMenu.HEAD, 9.0))
+        assertSpot(14f, 104f, 200f, 110f, m.corner(left = true, top = true, 200f, 110f, PhoneMenu.HEAD, 9.0))
         // O ícone da página fica no meio do botão; os outros, os nomes e a cápsula já não se veem.
         assertEquals(14f + 27f, m.tab(0, 9.0).let { it.left + it.width / 2 }, 0.1f)
         assertEquals(listOf(1f, 0f, 0f, 0f), listOf(m.tabSeen(0, 9.0), m.tabSeen(1, 9.0), m.wordSeen(9.0), m.lensSeen(9.0)))
@@ -171,7 +178,9 @@ class PhoneMenuTest {
         assertEquals(4, m.release(1.05))
         m.read(0f, 200f, 2.0)
         assertSpot(412f - 14f - 54f, 818f, 54f, 54f, m.bar(9.0))
-        assertSpot(14f, 818f, 322f, 54f, m.player(9.0))
+        // O botão está à direita: é desse lado que o canal em pequeno fica por cima dele.
+        assertSpot(198f, 698f, 200f, 110f, m.corner(left = false, top = false, 200f, 110f, PhoneMenu.HEAD, 9.0))
+        assertSpot(14f, 762f, 200f, 110f, m.corner(left = true, top = false, 200f, 110f, PhoneMenu.HEAD, 9.0))
     }
 
     @Test

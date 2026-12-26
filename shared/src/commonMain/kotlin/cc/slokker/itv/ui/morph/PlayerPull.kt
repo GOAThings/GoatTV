@@ -90,7 +90,7 @@ class PlayerPull(small: Boolean = false) {
     /** O tamanho da página de trás: vem de um pouco mais longe. */
     fun behind(now: Double): Float = mix(FAR_AWAY, 1f, value(now).coerceIn(0f, 1f))
 
-    /** Quanto se vê da barra do leitor pequeno, que vem com a imagem. */
+    /** Quanto se vê do que acompanha a imagem em pequena (a sombra, a pausa, o X). */
     fun bar(now: Double): Float = smooth((value(now) - BAR) / (1 - BAR))
 
     /** Os cantos da imagem pequena, a meio do caminho. */
