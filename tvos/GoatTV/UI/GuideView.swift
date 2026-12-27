@@ -100,7 +100,7 @@ struct GuideSlot: Equatable {
 /// canais nas linhas, horas nas colunas, com o vídeo em ecrã inteiro por trás (escurecido atrás da grelha). O foco é
 /// gerido à mão (linha + hora): ← → seguem os programas, ↑ ↓ mantêm a hora. ↑ na primeira linha passa para o grupo
 /// (← → muda de grupo). OK: em direto vê o canal; já passou e há arquivo vê em catch-up; ainda vai dar marca um
-/// lembrete. Play/pausa volta à hora atual.
+/// lembrete. Play/pausa volta à hora atual. Manter ← ou → salta um dia, para a mesma hora ([DayJump]).
 struct GuideView: View {
     @Environment(AppModel.self) private var model
 
@@ -122,6 +122,9 @@ struct GuideView: View {
     // No topo, o botão de atualizar o guia (ao lado da hora): ↑ dos grupos, ou → no último grupo (como no Android).
     @State private var onRefresh = false
     @State private var now = nowMs()
+    @State private var days = DayJump()
+    /// A saltar de dia: enquanto a tecla não se larga, as repetições dela não andam de programa em programa.
+    @State private var jumping = false
     @FocusState private var focused: Bool
     private let opened: Int64
 
@@ -171,12 +174,11 @@ struct GuideView: View {
         // o Siri Remote não a tem). O menu sai do bloco dele.
         .holds(spot, model.strings.r("record")) { if !onHeader, let current, let entry = selected?.entry { hold(current, entry) } }
         .onMoveCommand(perform: move)
-        .onExitCommand(perform: onClose)
-        .onPlayPauseCommand {
-            let t = nowMs()
-            windowStart = GuideView.floorHalfHour(t) - (stage != nil ? halfHour : 0)
-            focusTime = t
+        .background {
+            HeldArrows(first: DayJump.firstSeconds, every: DayJump.everySeconds, down: { days.press(focusTime, at: nowMs()) }, held: jump, up: { jumping = false })
         }
+        .onExitCommand(perform: onClose)
+        .onPlayPauseCommand { showTime(nowMs()) }
         .ignoresSafeArea()
         .onAppear {
             if row < 0 { row = max(0, list.firstIndex { $0.key == playing.key } ?? 0) }
@@ -193,6 +195,18 @@ struct GuideView: View {
                 now = nowMs()
             }
         }
+    }
+
+    /// Põe a grelha na hora [t], com um bocado do que vem antes quando a imagem está em cima.
+    private func showTime(_ t: Int64) {
+        windowStart = GuideView.floorHalfHour(t) - (stage != nil ? halfHour : 0)
+        focusTime = t
+    }
+
+    private func jump(_ forward: Bool) {
+        guard focused, !onHeader, row >= 0 else { return }
+        jumping = true
+        if let t = days.held(forward: forward, at: nowMs(), min: minTime, max: maxTime) { showTime(t) }
     }
 
     private func hold(_ channel: Channel, _ entry: EpgEntry) {
@@ -393,8 +407,9 @@ struct GuideView: View {
             }
             Spacer(minLength: 0)
             ViewThatFits(in: .horizontal) {
-                hints(ch, e, live: live, backToNow: true)
-                hints(ch, e, live: live, backToNow: false)
+                hints(ch, e, live: live, backToNow: true, changeDay: true)
+                hints(ch, e, live: live, backToNow: true, changeDay: false)
+                hints(ch, e, live: live, backToNow: false, changeDay: false)
             }
         }
     }
@@ -422,6 +437,7 @@ struct GuideView: View {
             }
         case .left, .right:
             let forward = direction == .right
+            if jumping { return }
             if onRefresh {
                 if !forward { onRefresh = false }
             } else if onHeader {
@@ -569,8 +585,9 @@ struct GuideView: View {
                 }
                 // Numa só linha: a última dica só aparece se couber (línguas com palavras longas), em vez de ficar espremida.
                 ViewThatFits(in: .horizontal) {
-                    hints(ch, e, live: live, backToNow: true)
-                    hints(ch, e, live: live, backToNow: false)
+                    hints(ch, e, live: live, backToNow: true, changeDay: true)
+                    hints(ch, e, live: live, backToNow: true, changeDay: false)
+                    hints(ch, e, live: live, backToNow: false, changeDay: false)
                 }
                 .padding(.top, 8)
             }
@@ -586,7 +603,7 @@ struct GuideView: View {
     }
 
     /// O que as teclas fazem no programa escolhido.
-    private func hints(_ ch: Channel, _ e: EpgEntry?, live: Bool, backToNow: Bool) -> some View {
+    private func hints(_ ch: Channel, _ e: EpgEntry?, live: Bool, backToNow: Bool, changeDay: Bool) -> some View {
         let s = model.strings
         return HStack(spacing: 34) {
             if onRefresh {
@@ -605,16 +622,19 @@ struct GuideView: View {
                 Text(s.t("Not available on catch-up", "Sem catch-up")).font(.goat(size: 25)).foregroundStyle(Theme.textFaint)
             }
             if !onHeader, let e, e.endMs > now { KeyHint(key: s.t("Hold OK", "Manter OK"), label: s.r("record")) }
-            if !onHeader, backToNow { KeyHint(key: "▶︎❚❚", label: s.t("Back to now", "Voltar a agora")) }
+            if !onHeader, backToNow, now < windowStart || now >= windowStart + windowMs { KeyHint(key: "▶︎❚❚", label: s.t("Back to now", "Voltar a agora")) }
+            if !onHeader, changeDay { KeyHint(key: s.r("hold_sides"), label: s.r("change_day")) }
         }
     }
 
 
     private func ruler(_ timelineWidth: CGFloat) -> some View {
         HStack(spacing: 0) {
-            Text(GuideView.dayLabel(model.strings, windowStart))
+            // Noutro dia, o nome dele vê-se bem: a grelha é igual em todos.
+            let day = GuideView.dayLabel(model.strings, windowStart)
+            Text(day)
                 .font(.goat(size: 25, weight: .medium))
-                .foregroundStyle(Theme.textDim)
+                .foregroundStyle(day == GuideView.dayLabel(model.strings, now) ? Theme.textDim : Theme.text)
                 .frame(width: channelColumn, alignment: .leading)
             ZStack(alignment: .leading) {
                 ForEach(0..<4, id: \.self) { i in

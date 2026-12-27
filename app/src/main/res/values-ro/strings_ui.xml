@@ -54,7 +54,6 @@
     <string name="search_hint">Canal sau program</string>
     <string name="search_min_chars">Scrie cel puțin 2 litere.</string>
     <string name="search_no_results">Niciun rezultat.</string>
-    <string name="now_on">Acum · %1$s</string>
     <string name="add_favorite">Favorit</string>
     <string name="remove_favorite">Elimină din favorite</string>
     <string name="start_over">De la început</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Amintește-mi</string>
     <string name="remove_reminder">Elimină mementoul</string>
     <string name="back_to_now">acum</string>
+    <string name="change_day">schimbă ziua</string>
+    <string name="hold_sides">Ține apăsat ← →</string>
     <string name="today">Azi</string>
     <string name="yesterday">Ieri</string>
     <string name="tomorrow">Mâine</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Lista de canale</string>
     <string name="section_panels_colour">Panouri și culoare</string>
     <string name="sleep_set">GoatTV se va opri în %1$s min</string>
+    <string name="sleep_programme">Sfârșitul programului</string>
     <string name="sleep_off">Oprire programată dezactivată</string>
     <string name="sleep_soon">GoatTV se va opri în %1$s s</string>
     <string name="keep_watching">continuă vizionarea</string>

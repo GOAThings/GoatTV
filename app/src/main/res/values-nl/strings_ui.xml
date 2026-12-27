@@ -54,7 +54,6 @@
     <string name="search_hint">Zender of programma</string>
     <string name="search_min_chars">Typ minstens 2 letters.</string>
     <string name="search_no_results">Geen resultaten.</string>
-    <string name="now_on">Nu · %1$s</string>
     <string name="add_favorite">Favoriet</string>
     <string name="remove_favorite">Favoriet verwijderen</string>
     <string name="start_over">Vanaf het begin</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Herinner mij</string>
     <string name="remove_reminder">Herinnering verwijderen</string>
     <string name="back_to_now">nu</string>
+    <string name="change_day">andere dag</string>
+    <string name="hold_sides">← → vasthouden</string>
     <string name="today">Vandaag</string>
     <string name="yesterday">Gisteren</string>
     <string name="tomorrow">Morgen</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Zenderlijst</string>
     <string name="section_panels_colour">Panelen &amp; kleur</string>
     <string name="sleep_set">GoatTV stopt over %1$s min</string>
+    <string name="sleep_programme">Einde van het programma</string>
     <string name="sleep_off">Slaaptimer uit</string>
     <string name="sleep_soon">GoatTV stopt over %1$s s</string>
     <string name="keep_watching">verder kijken</string>

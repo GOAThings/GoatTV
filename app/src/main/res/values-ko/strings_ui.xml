@@ -54,7 +54,6 @@
     <string name="search_hint">채널 또는 프로그램</string>
     <string name="search_min_chars">2자 이상 입력하세요.</string>
     <string name="search_no_results">결과가 없어요.</string>
-    <string name="now_on">지금 · %1$s</string>
     <string name="add_favorite">즐겨찾기</string>
     <string name="remove_favorite">즐겨찾기 삭제</string>
     <string name="start_over">처음부터</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">알림 받기</string>
     <string name="remove_reminder">알림 삭제</string>
     <string name="back_to_now">지금</string>
+    <string name="change_day">날짜 변경</string>
+    <string name="hold_sides">← → 길게</string>
     <string name="today">오늘</string>
     <string name="yesterday">어제</string>
     <string name="tomorrow">내일</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">채널 목록</string>
     <string name="section_panels_colour">패널 및 색상</string>
     <string name="sleep_set">%1$s분 후 GoatTV가 종료돼요</string>
+    <string name="sleep_programme">프로그램이 끝날 때</string>
     <string name="sleep_off">취침 타이머 꺼짐</string>
     <string name="sleep_soon">%1$s초 후 GoatTV가 종료돼요</string>
     <string name="keep_watching">계속 보기</string>

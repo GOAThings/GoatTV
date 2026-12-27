@@ -56,9 +56,10 @@ out = ['<?xml version="1.0" encoding="UTF-8"?>', '<tv generator-info-name="goatt
 for cid, name, logo in channels:
     out.append(f'  <channel id={quoteattr(cid)}><display-name>{escape(name)}</display-name><icon src={quoteattr(logo)}/></channel>')
 for i, (cid, _, _) in enumerate(channels):
-    t = now - datetime.timedelta(hours=6)
+    # De ontem a depois de amanhã: o guia da TV salta de dia em dia.
+    t = now - datetime.timedelta(hours=30)
     k = i
-    while t < now + datetime.timedelta(hours=18):
+    while t < now + datetime.timedelta(hours=42):
         title, desc = SHOWS[k % len(SHOWS)]
         length = datetime.timedelta(minutes=(30, 60, 90)[(k + i) % 3])
         film = length > datetime.timedelta(minutes=75)

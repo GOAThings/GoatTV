@@ -58,6 +58,9 @@ import cc.slokker.itv.data.ProLineup
 import cc.slokker.itv.data.SendRequest
 import cc.slokker.itv.data.SendToTv
 import cc.slokker.itv.playback.IdleWatch
+import cc.slokker.itv.playback.SleepEnd
+import cc.slokker.itv.playback.SleepRules
+import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.playback.SourceHistory
 import cc.slokker.itv.playback.SourceReliability
 import cc.slokker.itv.playback.SourceStats
@@ -301,6 +304,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Hora a que o temporizador para a app (null = desligado). Só nesta TV, até a app fechar. */
     private val _sleepAt = MutableStateFlow<Long?>(null)
     val sleepAt: StateFlow<Long?> = _sleepAt.asStateFlow()
+
+    /** O programa até ao fim do qual ele espera ([SleepEnd.id]); null = os minutos que se escolheram, ou desligado. */
+    private val _sleepUntil = MutableStateFlow<String?>(null)
+    val sleepUntil: StateFlow<String?> = _sleepUntil.asStateFlow()
+    private var sleepFollow: Job? = null
 
     /**
      * "Ouvir em segundo plano" ligado ou desligado no leitor do telemóvel, só até a app fechar; null = o das definições
@@ -1964,11 +1972,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Resultado da pesquisa: um canal, ou um programa (a dar agora ou mais logo) num canal. */
     data class SearchHit(val channel: Channel, val programme: EpgEntry? = null)
 
+    /** O que se encontrou, por secções: os canais, o que está a dar, o que ainda vai dar e o que já deu. */
+    class SearchParts(hits: List<SearchHit>, now: Long) {
+        val channels = hits.filter { it.programme == null }
+        val live = hits.filter { it.programme?.isOn(now) == true }
+        val later = hits.filter { h -> h.programme?.let { it.startMs > now } == true }
+        val past = hits.filter { h -> h.programme?.let { it.endMs <= now } == true }
+    }
+
     /**
-     * Procura canais pelo nome e programas pelo título (sem acentos nem maiúsculas). Com [withPast], também os das
-     * últimas 24 h que ainda se podem ver em catch-up.
+     * Procura canais pelo nome e programas pelo título (sem acentos nem maiúsculas): os que estão a dar ou ainda vão dar, e os das últimas 24 h que
+     * ainda se podem ver em catch-up, do mais recente para trás.
      */
-    fun search(query: String, withPast: Boolean = false): List<SearchHit> {
+    fun search(query: String): List<SearchHit> {
         val content = content.value ?: return emptyList()
         val q = searchKey(query)
         if (q.length < 2) return emptyList()
@@ -1979,13 +1995,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val channels = visible.asSequence().filter { q in (names[it.key] ?: searchKey(it.name)) }.take(MAX_SEARCH).map { SearchHit(it) }.toList()
         val now = System.currentTimeMillis()
         val until = now + 12 * 3600_000L
-        val programmes = visible.asSequence().flatMap { ch ->
-            guideEntries(ch).asSequence()
-                .filter { (it.endMs > now || (withPast && it.endMs > now - 24 * 3600_000L && canCatchup(ch, it))) && it.startMs < until && q in searchKey(it.title) }
-                .take(if (withPast) 3 else 2)
-                .map { SearchHit(ch, it) }
-        }.take(MAX_SEARCH).toList().sortedBy { it.programme?.startMs }
-        return channels + programmes
+        val ahead = ArrayList<SearchHit>()
+        val past = ArrayList<SearchHit>()
+        // Os que já deram não contam para o limite: tiravam o lugar aos que estão a dar.
+        for (ch in visible) {
+            if (ahead.size >= MAX_SEARCH) break
+            val (old, new) = guideEntries(ch).filter { it.endMs > now - 24 * 3600_000L && it.startMs < until && q in searchKey(it.title) }.partition { it.endMs <= now }
+            new.take(2).mapTo(ahead) { SearchHit(ch, it) }
+            if (past.size < MAX_SEARCH) old.filter { canCatchup(ch, it) }.takeLast(2).mapTo(past) { SearchHit(ch, it) }
+        }
+        return channels + ahead.take(MAX_SEARCH).sortedBy { it.programme?.startMs } + past.take(MAX_SEARCH).sortedByDescending { it.programme?.startMs }
     }
 
     private fun searchKey(s: String): String =
@@ -2116,10 +2135,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Liga o temporizador para daqui a [minutes] minutos (null desliga). */
     fun setSleepTimer(minutes: Int?, announce: Boolean = true) {
+        sleepFollow?.cancel()
+        _sleepUntil.value = null
         _sleepAt.value = minutes?.let { System.currentTimeMillis() + it * 60_000L }
         if (!announce) return
         val s = I18n.s
         notify(AppNotice(minutes?.let { s.sleepSet(it) } ?: s.sleepOff, NoticeMark.SLEEP, title = s.sleepTimer, sub = minutes?.let { s.sleepSet(it) } ?: s.off, key = "sleep"))
+    }
+
+    /** O fim do que está a dar no canal principal: o programa do guia (em direto ou atrás dele), o que já deu ou a gravação. null sem guia, ou já no último minuto. */
+    fun sleepEnd(): SleepEnd? = watchedEnd()?.takeIf { SleepRules.offers(it, System.currentTimeMillis()) }
+
+    private fun watchedEnd(): SleepEnd? {
+        val main = mainPlayback ?: return null
+        val now = System.currentTimeMillis()
+        catchup.value?.let { cu ->
+            return SleepRules.archive(cu.channel.key, cu.title, cu.startMs, cu.endMs, main.programmePositionMs() ?: cu.positionMs, (main.player?.playbackParameters?.speed ?: 1f).toDouble(), now)
+        }
+        val channel = playing.value ?: return null
+        val behind = main.timeshift?.takeIf { it.available }?.behindMs ?: 0L
+        return guideEntries(channel).at(now - behind)?.let { SleepRules.live(channel.key, it.title, it.startMs, it.endMs, behind) }
+    }
+
+    /** Liga o temporizador para o fim de [end], e vai atrás dele: uma pausa, um salto ou o guia a mudar também mudam a hora. */
+    fun sleepAfter(end: SleepEnd) {
+        sleepFollow?.cancel()
+        _sleepUntil.value = end.id
+        _sleepAt.value = end.atMs
+        val s = I18n.s
+        val text = s.sleepProgrammeAt(formatTime(end.atMs))
+        notify(AppNotice(text, NoticeMark.SLEEP, title = s.sleepTimer, sub = text, key = "sleep"))
+        sleepFollow = viewModelScope.launch {
+            while (true) {
+                delay(SleepRules.CHECK_MS)
+                val at = _sleepAt.value ?: break
+                _sleepAt.value = SleepRules.follow(at, end.id, watchedEnd(), System.currentTimeMillis())
+            }
+        }
     }
 
     /** Uma tecla que foi para o PIN ou para outro painel da ilha: no último minuto do temporizador também mostra que há alguém a ver. */

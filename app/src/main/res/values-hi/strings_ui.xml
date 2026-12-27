@@ -54,7 +54,6 @@
     <string name="search_hint">चैनल या प्रोग्राम</string>
     <string name="search_min_chars">कम से कम 2 अक्षर लिखें।</string>
     <string name="search_no_results">कोई नतीजा नहीं।</string>
-    <string name="now_on">अभी · %1$s</string>
     <string name="add_favorite">पसंदीदा</string>
     <string name="remove_favorite">पसंदीदा से हटाएँ</string>
     <string name="start_over">शुरू से देखें</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">मुझे याद दिलाएँ</string>
     <string name="remove_reminder">रिमाइंडर हटाएँ</string>
     <string name="back_to_now">अभी</string>
+    <string name="change_day">दिन बदलें</string>
+    <string name="hold_sides">← → दबाए रखें</string>
     <string name="today">आज</string>
     <string name="yesterday">कल</string>
     <string name="tomorrow">कल</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">चैनल सूची</string>
     <string name="section_panels_colour">पैनल और रंग</string>
     <string name="sleep_set">GoatTV %1$s मिनट में रुक जाएगा</string>
+    <string name="sleep_programme">कार्यक्रम खत्म होने पर</string>
     <string name="sleep_off">स्लीप टाइमर बंद</string>
     <string name="sleep_soon">GoatTV %1$s सेकंड में रुक जाएगा</string>
     <string name="keep_watching">देखते रहें</string>

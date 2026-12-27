@@ -288,20 +288,17 @@ struct PhoneSearch: View {
                     } else if hits.isEmpty {
                         if searched == query { Text(s.r("search_no_results")).foregroundStyle(Theme.textFaint).padding(16) }
                     } else {
-                        let channels = hits.filter { $0.programme == nil }
-                        let live = hits.filter { h in h.programme.map { $0.startMs <= now && $0.endMs > now } == true }
-                        let later = hits.filter { h in h.programme.map { $0.startMs > now } == true }
-                        let past = hits.filter { h in h.programme.map { $0.endMs <= now } == true }
-                        if filter != 2, !channels.isEmpty {
+                        let parts = AppModel.SearchParts(hits, now: now)
+                        if filter != 2, !parts.channels.isEmpty {
                             caption(s.r("search_channels"))
-                            ForEach(channels) { h in ChannelCard(channel: h.channel, group: model.groupFor(h.channel), epgFor: $epgFor) }
+                            ForEach(parts.channels) { h in ChannelCard(channel: h.channel, group: model.groupFor(h.channel), epgFor: $epgFor) }
                                 .padding(.horizontal, 6)
                                 .simultaneousGesture(TapGesture().onEnded { remember() })
                         }
                         if filter != 1 {
-                            if !live.isEmpty {
+                            if !parts.live.isEmpty {
                                 caption(s.r("search_now"))
-                                ForEach(live) { h in
+                                ForEach(parts.live) { h in
                                     let e = h.programme!
                                     result(h.channel, e.title, "\(h.channel.name) · \(hhmm(e.start)) – \(hhmm(e.end))", progress: Double(e.progress(now: now)), action: s.r("watch")) {
                                         remember()
@@ -310,9 +307,9 @@ struct PhoneSearch: View {
                                     }
                                 }
                             }
-                            if !later.isEmpty {
+                            if !parts.later.isEmpty {
                                 caption(s.r("search_later"))
-                                ForEach(later) { h in
+                                ForEach(parts.later) { h in
                                     let e = h.programme!
                                     result(h.channel, e.title, "\(phoneDayLabel(s, e.startMs)) \(hhmm(e.start)) · \(h.channel.name)", bell: model.hasReminder(h.channel, e)) {
                                         remember()
@@ -320,9 +317,9 @@ struct PhoneSearch: View {
                                     }
                                 }
                             }
-                            if !past.isEmpty {
+                            if !parts.past.isEmpty {
                                 caption(s.r("search_past"))
-                                ForEach(past) { h in
+                                ForEach(parts.past) { h in
                                     let e = h.programme!
                                     result(h.channel, e.title, "\(phoneDayLabel(s, e.startMs)) \(hhmm(e.start)) · \(h.channel.name)", action: s.r("watch_again")) {
                                         remember()
@@ -342,7 +339,7 @@ struct PhoneSearch: View {
         .onChange(of: typed?.wrappedValue, initial: true) { _, text in if let text { query = text } }
         .task(id: "\(model.content?.playlist.id ?? "")|\(model.guideVersion)|\(query)") {
             let text = query
-            let found = await model.search(text, withPast: true)
+            let found = await model.search(text)
             guard !Task.isCancelled else { return }
             hits = found
             searched = text

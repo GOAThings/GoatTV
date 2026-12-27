@@ -54,7 +54,6 @@
     <string name="search_hint">チャンネルまたは番組</string>
     <string name="search_min_chars">2文字以上入力してください。</string>
     <string name="search_no_results">結果がありません。</string>
-    <string name="now_on">放送中 · %1$s</string>
     <string name="add_favorite">お気に入り</string>
     <string name="remove_favorite">お気に入りから削除</string>
     <string name="start_over">最初から見る</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">リマインダーを設定</string>
     <string name="remove_reminder">リマインダーを削除</string>
     <string name="back_to_now">現在に戻る</string>
+    <string name="change_day">日付を切り替え</string>
+    <string name="hold_sides">← →長押し</string>
     <string name="today">今日</string>
     <string name="yesterday">昨日</string>
     <string name="tomorrow">明日</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">チャンネル一覧</string>
     <string name="section_panels_colour">パネルと色</string>
     <string name="sleep_set">GoatTV は %1$s 分後に停止します</string>
+    <string name="sleep_programme">番組の終わり</string>
     <string name="sleep_off">スリープタイマーをオフにしました</string>
     <string name="sleep_soon">GoatTV は %1$s 秒後に停止します</string>
     <string name="keep_watching">視聴を続ける</string>

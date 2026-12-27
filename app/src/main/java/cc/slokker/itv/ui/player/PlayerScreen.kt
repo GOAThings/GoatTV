@@ -1360,7 +1360,8 @@ fun PlayerScreen(vm: AppViewModel) {
 
             // Guia de TV: por cima do vídeo, que continua em ecrã inteiro (escurecido por trás da grelha).
             // O da imagem em cima desvanece-se com a transição, em vez de desaparecer logo.
-            if (showGuide || (guideStage != null && stageVisible)) {
+            // As horas andam sempre da esquerda para a direita, também em árabe (e o vídeo fica do lado direito): só o texto é que se lê ao contrário.
+            if (showGuide || (guideStage != null && stageVisible)) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 TvGuide(
                     vm = vm,
                     playing = current,
@@ -1572,8 +1573,12 @@ fun PlayerScreen(vm: AppViewModel) {
             ) {
                 val pick = { hit: AppViewModel.SearchHit ->
                     val p = hit.programme
-                    if (p != null && p.startMs > System.currentTimeMillis()) {
+                    val now = System.currentTimeMillis()
+                    if (p != null && p.startMs > now) {
                         vm.toggleReminder(hit.channel, p)
+                    } else if (p != null && p.endMs <= now) {
+                        orBack({ showSearch = true }) { vm.playCatchup(hit.channel, p) }
+                        showSearch = false
                     } else {
                         orBack({ showSearch = true }) { vm.play(hit.channel, vm.groupFor(hit.channel)) }
                         showSearch = false

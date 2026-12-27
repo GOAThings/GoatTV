@@ -124,6 +124,7 @@ enum CoreTests {
         ("openRetryBusyTriesFourTimesInThreeSeconds", openRetryBusyTriesFourTimesInThreeSeconds),
         ("playbackRulesFromTheSharedCore", playbackRulesFromTheSharedCore),
         ("hudRulesFromTheSharedCore", hudRulesFromTheSharedCore),
+        ("sleepAndDayJumpFromTheSharedCore", sleepAndDayJumpFromTheSharedCore),
         ("islandFromTheSharedCore", islandFromTheSharedCore),
         ("channelListsFromTheSharedCore", channelListsFromTheSharedCore),
         ("besideWheelFromTheSharedCore", besideWheelFromTheSharedCore),

@@ -11,6 +11,7 @@ import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.playback.SourceHistory
 import cc.slokker.itv.data.minutesLeft
 import cc.slokker.itv.ui.AppViewModel
+import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
@@ -107,15 +108,20 @@ internal fun channelAspect(vm: AppViewModel, channel: Channel): String {
     return rememberChannelAspect(vm, list, channel.key, prefs.aspect)
 }
 
-/** O temporizador para adormecer. */
+/** O temporizador para adormecer: no fim do que está a dar (com a hora), ou daqui a uns minutos. */
 @Composable
 internal fun sleepPage(vm: AppViewModel): MorphPage {
     val s = LocalStrings.current
     val at by vm.sleepAt.collectAsStateWithLifecycle()
+    val until by vm.sleepUntil.collectAsStateWithLifecycle()
+    val now = rememberNow()
+    val end = remember(vm, now, at) { vm.sleepEnd() }
     return MorphPage(
         s.sleepTimer, ItvIcons.Sleep,
-        listOf(MorphItem("off", s.off, on = at == null, after = After.SHOW) { vm.setSleepTimer(null) }) +
-            SLEEP_MINUTES.map { minutes -> MorphItem("sleep$minutes", s.minutes(minutes), after = After.CLOSE) { vm.setSleepTimer(minutes) } },
+        listOfNotNull(
+            MorphItem("off", s.off, on = at == null, after = After.SHOW) { vm.setSleepTimer(null) },
+            end?.let { MorphItem("programme", s.sleepProgramme, value = formatTime(it.atMs), on = until == it.id, after = After.CLOSE) { vm.sleepAfter(it) } },
+        ) + SLEEP_MINUTES.map { minutes -> MorphItem("sleep$minutes", s.minutes(minutes), after = After.CLOSE) { vm.setSleepTimer(minutes) } },
     )
 }
 

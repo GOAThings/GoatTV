@@ -54,7 +54,6 @@
     <string name="search_hint">Канал или передача</string>
     <string name="search_min_chars">Введите хотя бы 2 буквы.</string>
     <string name="search_no_results">Ничего не найдено.</string>
-    <string name="now_on">Сейчас · %1$s</string>
     <string name="add_favorite">В избранное</string>
     <string name="remove_favorite">Убрать из избранного</string>
     <string name="start_over">Смотреть сначала</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Напомнить</string>
     <string name="remove_reminder">Удалить напоминание</string>
     <string name="back_to_now">сейчас</string>
+    <string name="change_day">сменить день</string>
+    <string name="hold_sides">Удерживать ← →</string>
     <string name="today">Сегодня</string>
     <string name="yesterday">Вчера</string>
     <string name="tomorrow">Завтра</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Список каналов</string>
     <string name="section_panels_colour">Панели и цвет</string>
     <string name="sleep_set">GoatTV остановится через %1$s мин</string>
+    <string name="sleep_programme">Конец передачи</string>
     <string name="sleep_off">Таймер сна выключен</string>
     <string name="sleep_soon">GoatTV остановится через %1$s с</string>
     <string name="keep_watching">продолжить просмотр</string>

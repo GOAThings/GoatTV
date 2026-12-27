@@ -54,7 +54,6 @@
     <string name="search_hint">Canal o programa</string>
     <string name="search_min_chars">Escribe al menos 2 letras.</string>
     <string name="search_no_results">Sin resultados.</string>
-    <string name="now_on">Ahora · %1$s</string>
     <string name="add_favorite">Favorito</string>
     <string name="remove_favorite">Quitar de favoritos</string>
     <string name="start_over">Desde el principio</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Recordármelo</string>
     <string name="remove_reminder">Quitar recordatorio</string>
     <string name="back_to_now">ahora</string>
+    <string name="change_day">cambiar de día</string>
+    <string name="hold_sides">Mantén ← →</string>
     <string name="today">Hoy</string>
     <string name="yesterday">Ayer</string>
     <string name="tomorrow">Mañana</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Lista de canales</string>
     <string name="section_panels_colour">Paneles y color</string>
     <string name="sleep_set">GoatTV se detendrá en %1$s min</string>
+    <string name="sleep_programme">Fin del programa</string>
     <string name="sleep_off">Temporizador de apagado desactivado</string>
     <string name="sleep_soon">GoatTV se detendrá en %1$s s</string>
     <string name="keep_watching">seguir viendo</string>

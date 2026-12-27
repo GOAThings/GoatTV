@@ -54,7 +54,6 @@
     <string name="search_hint">Kanal eller program</string>
     <string name="search_min_chars">Skriv minst 2 bokstäver.</string>
     <string name="search_no_results">Inga resultat.</string>
-    <string name="now_on">Nu · %1$s</string>
     <string name="add_favorite">Favorit</string>
     <string name="remove_favorite">Ta bort favorit</string>
     <string name="start_over">Börja om</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Påminn mig</string>
     <string name="remove_reminder">Ta bort påminnelse</string>
     <string name="back_to_now">nu</string>
+    <string name="change_day">byt dag</string>
+    <string name="hold_sides">Håll in ← →</string>
     <string name="today">I dag</string>
     <string name="yesterday">I går</string>
     <string name="tomorrow">I morgon</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Kanallista</string>
     <string name="section_panels_colour">Paneler &amp; färg</string>
     <string name="sleep_set">GoatTV stoppas om %1$s min</string>
+    <string name="sleep_programme">När programmet slutar</string>
     <string name="sleep_off">Insomningstimer av</string>
     <string name="sleep_soon">GoatTV stoppas om %1$s s</string>
     <string name="keep_watching">fortsätt titta</string>

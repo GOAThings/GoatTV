@@ -54,7 +54,6 @@
     <string name="search_hint">Kanal veya program</string>
     <string name="search_min_chars">En az 2 harf yazın.</string>
     <string name="search_no_results">Sonuç yok.</string>
-    <string name="now_on">Şimdi · %1$s</string>
     <string name="add_favorite">Favori</string>
     <string name="remove_favorite">Favorilerden çıkar</string>
     <string name="start_over">Baştan başlat</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Bana hatırlat</string>
     <string name="remove_reminder">Hatırlatıcıyı kaldır</string>
     <string name="back_to_now">şimdi</string>
+    <string name="change_day">gün değiştir</string>
+    <string name="hold_sides">← → basılı tut</string>
     <string name="today">Bugün</string>
     <string name="yesterday">Dün</string>
     <string name="tomorrow">Yarın</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Kanal listesi</string>
     <string name="section_panels_colour">Paneller ve renk</string>
     <string name="sleep_set">GoatTV %1$s dk sonra duracak</string>
+    <string name="sleep_programme">Programın sonu</string>
     <string name="sleep_off">Uyku zamanlayıcısı kapalı</string>
     <string name="sleep_soon">GoatTV %1$s sn sonra duracak</string>
     <string name="keep_watching">izlemeye devam et</string>

@@ -54,7 +54,6 @@
     <string name="search_hint">Saluran atau acara</string>
     <string name="search_min_chars">Ketik minimal 2 huruf.</string>
     <string name="search_no_results">Tidak ada hasil.</string>
-    <string name="now_on">Sekarang · %1$s</string>
     <string name="add_favorite">Favorit</string>
     <string name="remove_favorite">Hapus dari favorit</string>
     <string name="start_over">Tonton dari awal</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Ingatkan saya</string>
     <string name="remove_reminder">Hapus pengingat</string>
     <string name="back_to_now">sekarang</string>
+    <string name="change_day">ganti hari</string>
+    <string name="hold_sides">Tahan ← →</string>
     <string name="today">Hari ini</string>
     <string name="yesterday">Kemarin</string>
     <string name="tomorrow">Besok</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Daftar saluran</string>
     <string name="section_panels_colour">Panel &amp; warna</string>
     <string name="sleep_set">GoatTV akan berhenti dalam %1$s mnt</string>
+    <string name="sleep_programme">Akhir acara</string>
     <string name="sleep_off">Timer tidur nonaktif</string>
     <string name="sleep_soon">GoatTV akan berhenti dalam %1$s dtk</string>
     <string name="keep_watching">terus menonton</string>

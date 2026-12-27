@@ -286,6 +286,8 @@ struct PlayerScreen: View {
                     },
                     onClose: { closeGuide(fromBack: guideFromBack) }
                 )
+                // As horas andam sempre da esquerda para a direita, também em árabe (e o vídeo fica do lado direito): só o texto é que se lê ao contrário.
+                .environment(\.layoutDirection, .leftToRight)
                 // Enquanto se monta fica quase invisível (a 0 não recebia o foco).
                 .opacity(guideShown ? 1 : 0.02)
                 // Gravar um canal com PIN pede-o por cima do guia: o foco passa para o teclado do PIN.
@@ -925,6 +927,10 @@ struct PlayerScreen: View {
     private func pickSearch(_ hit: AppModel.SearchHit) {
         if let p = hit.programme, p.startMs > nowMs() {
             model.toggleReminder(hit.channel, p)
+        } else if let p = hit.programme, p.endMs <= nowMs() {
+            closePanel()
+            model.playCatchup(hit.channel, p)
+            showCatchupBar()
         } else {
             model.play(hit.channel, from: model.groupFor(hit.channel))
             closePanel()

@@ -204,6 +204,9 @@ final class AppModel {
     private(set) var reminders: [Reminder] = []
     /// Quando o temporizador desliga (nil = desligado).
     private(set) var sleepAt: Date?
+    /// O programa até ao fim do qual ele espera ([SleepEnd.id]); nil = os minutos que se escolheram, ou desligado.
+    private(set) var sleepUntil: String?
+    @ObservationIgnored private var sleepFollow: Task<Void, Never>?
     /// A última resposta de [isRadio], e para quê.
     @ObservationIgnored var radioKnown: (channel: Channel, audioOnly: Bool?, radio: Bool)?
     /// Canais desta lista com o guia trocado na conta (channelKey → canal de guia).
@@ -1981,39 +1984,51 @@ final class AppModel {
         var id: String { "\(channel.uid):\(programme?.startMs ?? 0)" }
     }
 
-    /// Procura canais pelo nome e programas pelo título (sem acentos nem maiúsculas), como no Android. Com
-    /// [withPast], também os das últimas 24 h que ainda se podem ver em catch-up. Corre fora da thread principal: numa lista
-    /// grande são dezenas de milhares de canais e o guia deles.
-    func search(_ query: String, withPast: Bool = false) async -> [SearchHit] {
+    /// O que se encontrou, por secções: os canais, o que está a dar, o que ainda vai dar e o que já deu.
+    struct SearchParts {
+        let channels, live, later, past: [SearchHit]
+
+        init(_ hits: [SearchHit], now: Int64) {
+            channels = hits.filter { $0.programme == nil }
+            live = hits.filter { $0.programme?.isOn(at: now) == true }
+            later = hits.filter { h in h.programme.map { $0.startMs > now } == true }
+            past = hits.filter { h in h.programme.map { $0.endMs <= now } == true }
+        }
+    }
+
+    /// Procura canais pelo nome e programas pelo título (sem acentos nem maiúsculas), como no Android: os que estão a dar ou ainda vão
+    /// dar, e os das últimas 24 h que ainda se podem ver em catch-up, do mais recente para trás. Corre fora da thread principal: numa
+    /// lista grande são dezenas de milhares de canais e o guia deles.
+    func search(_ query: String) async -> [SearchHit] {
         guard let content, let library else { return [] }
         let q = Self.searchKey(query)
         guard q.count >= 2 else { return [] }
         let guides = self.guides
         let now = nowMs()
-        let perChannel = withPast ? 3 : 2
         let found = await Task.detached(priority: .userInitiated) { () -> (channels: [Channel], shows: [(Channel, [EpgEntry])]) in
             let visible = content.channels.filter {
                 !(library.isGroupLocked($0.categoryId) || library.isGroupHidden($0.categoryId) || library.isChannelHidden($0))
             }
             let channels = Array(visible.lazy.filter { Self.searchKey($0.name).contains(q) }.prefix(40))
-            let from = withPast ? now - 86_400_000 : now
-            let until = now + 12 * 3_600_000
+            let from = now - 86_400_000, until = now + 12 * 3_600_000
             var shows: [(Channel, [EpgEntry])] = []
-            // Os que ainda não acabaram contam de certeza; os que já passaram, só se houver catch-up (vê-se a seguir).
-            var certain = 0
-            for ch in visible where certain < 40 {
+            // Os que já deram não contam para o limite: tiravam o lugar aos que estão a dar.
+            var ahead = 0
+            for ch in visible where ahead < 40 {
                 let hits = guides.programmes(for: ch).filter { $0.endMs > from && $0.startMs < until && Self.searchKey($0.title).contains(q) }
                 if hits.isEmpty { continue }
                 shows.append((ch, hits))
-                certain += min(perChannel, hits.lazy.filter { $0.endMs > now }.count)
+                ahead += min(2, hits.lazy.filter { $0.endMs > now }.count)
             }
             return (channels, shows)
         }.value
-        var shows: [SearchHit] = []
-        for (ch, hits) in found.shows where shows.count < 40 {
-            shows += hits.lazy.filter { $0.endMs > now || self.canCatchup(ch, $0) }.prefix(perChannel).map { SearchHit(channel: ch, programme: $0) }
+        var ahead: [SearchHit] = [], past: [SearchHit] = []
+        for (ch, hits) in found.shows {
+            ahead += hits.lazy.filter { $0.endMs > now }.prefix(2).map { SearchHit(channel: ch, programme: $0) }
+            if past.count < 40 { past += hits.filter { $0.endMs <= now && self.canCatchup(ch, $0) }.suffix(2).map { SearchHit(channel: ch, programme: $0) } }
         }
-        return found.channels.map { SearchHit(channel: $0) } + shows.prefix(40).sorted { ($0.programme?.startMs ?? 0) < ($1.programme?.startMs ?? 0) }
+        func start(_ hit: SearchHit) -> Int64 { hit.programme?.startMs ?? 0 }
+        return found.channels.map { SearchHit(channel: $0) } + ahead.prefix(40).sorted { start($0) < start($1) } + past.prefix(40).sorted { start($0) > start($1) }
     }
 
     nonisolated private static func searchKey(_ s: String) -> String {
@@ -2255,6 +2270,8 @@ final class AppModel {
     // MARK: Temporizador
 
     func setSleepTimer(_ minutes: Int?, announce: Bool = true) {
+        sleepFollow?.cancel()
+        sleepUntil = nil
         sleepAt = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
         guard announce else { return }
         let title = strings.t("Sleep timer", "Temporizador")
@@ -2270,8 +2287,45 @@ final class AppModel {
         }
     }
 
+    /// O fim do que está a dar no canal principal: o programa do guia (em direto ou atrás dele), o que já deu ou a gravação. nil sem guia, ou já no
+    /// último minuto.
+    var sleepEnd: SleepEnd? {
+        let end = watchedEnd
+        return SleepRules.offers(end, nowMs: nowMs()) ? end : nil
+    }
+
+    private var watchedEnd: SleepEnd? {
+        let now = nowMs()
+        if let cu = catchup {
+            return SleepRules.archive(cu.channel.key, title: cu.title, startMs: cu.startMs, endMs: cu.endMs, positionMs: catchupPosition, speed: Double(player.speed), nowMs: now)
+        }
+        guard let channel = current else { return nil }
+        let behind = player.timeshift.available ? player.timeshift.behindMs : 0
+        return programmes(for: channel).first { $0.isOn(at: now - behind) }
+            .map { SleepRules.live(channel.key, title: $0.title, startMs: $0.startMs, endMs: $0.endMs, behindMs: behind) }
+    }
+
+    /// Liga o temporizador para o fim de [end], e vai atrás dele: uma pausa, um salto ou o guia a mudar também mudam a hora.
+    func sleepAfter(_ end: SleepEnd) {
+        sleepFollow?.cancel()
+        sleepUntil = end.id
+        sleepAt = Date(timeIntervalSince1970: Double(end.atMs) / 1000)
+        let text = strings.r("sleep_programme") + " · " + Self.time(end.atMs)
+        notify(AppNotice(text, .sleep, title: strings.t("Sleep timer", "Temporizador"), sub: text, key: "sleep"))
+        sleepFollow = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(SleepRules.checkSeconds))
+                guard !Task.isCancelled, let self, let at = self.sleepAt else { return }
+                let ms = Int64(at.timeIntervalSince1970 * 1000), next = SleepRules.follow(ms, id: end.id, end: self.watchedEnd, nowMs: nowMs())
+                if next != ms { self.sleepAt = Date(timeIntervalSince1970: Double(next) / 1000) }
+            }
+        }
+    }
+
     /// O temporizador acabou: para o vídeo e sai para o ecrã inicial do Apple TV.
     func sleepNow() {
+        sleepFollow?.cancel()
+        sleepUntil = nil
         sleepAt = nil
         flushWatched()
         player.stop()

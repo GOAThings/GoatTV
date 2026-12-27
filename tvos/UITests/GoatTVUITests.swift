@@ -231,6 +231,60 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// Manter ← ou → no guia salta um dia, para a mesma hora; Play volta a agora e uma só vez anda um programa. Em árabe as horas andam na mesma da
+    /// esquerda para a direita, e o texto fica fora da imagem (ver as capturas).
+    func testGuideDays() {
+        app.launch()
+        pause(20)
+        guide(open: true); shot("days-now")
+        hold(.right, 0.8); shot("days-tomorrow")
+        press(.playPause, wait: 1.5); shot("days-now-again")
+        hold(.left, 0.8); shot("days-yesterday")
+        press(.playPause, wait: 1.5); press(.right, wait: 1.5); shot("days-one-press")
+        hold(.right, 2.6); shot("days-end")
+        guide(open: false)
+        pickAppearance("guide_style", downs: 1)
+        guide(open: true); shot("days-stage")
+        hold(.right, 0.8); shot("days-stage-tomorrow")
+        guide(open: false)
+        for language in ["ar", "de"] {
+            app.terminate()
+            app.launchArguments = arguments(language: language, locale: language)
+            app.launch()
+            pause(20)
+            guide(open: true); hold(.right, 0.8); shot("days-\(language)")
+        }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// A procura diz também o que já deu, e OK vê-o do início. Aí, e em direto, o temporizador oferece o fim do programa.
+    func testSearchAiredAndSleep() {
+        app.launch()
+        pause(22)
+        guard openHud("more"), choose("more:search") else { return XCTFail("o Mais não abriu") }
+        press(.select, wait: 2.5)
+        let field = app.textFields.firstMatch
+        press(.select, wait: 2.5)
+        field.typeText("sintel")
+        pause(1.5); press(.menu, wait: 2); shot("aired-found")
+        press(.down, wait: 1); shot("aired-first")
+        for _ in 0..<34 { press(.down, wait: 0.25) }
+        pause(1); shot("aired-last")
+        press(.select, wait: 9); shot("aired-playing")
+        for _ in 0..<2 {
+            guard openHud("more"), choose("more:sleep") else { return XCTFail("o temporizador não abriu") }
+            press(.select, wait: 2); shot("sleep-page")
+            press(.up, wait: 0.6)
+            XCTAssertTrue(app.buttons["more:programme"].exists, "o temporizador não oferece o fim do programa")
+            press(.select, wait: 1.2); shot("sleep-said")
+            closeHud(); pause(1); shot("sleep-small")
+            XCTAssertTrue(app.descendants(matching: .any)["island:small:sleep"].exists, "sem a pequena do temporizador")
+            // A segunda vez, em direto: outro canal.
+            press(.menu, wait: 4); press(.down, wait: 10)
+        }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
     /// O HUD (OK): abre com um botão escolhido, ↓ mostra os últimos canais vistos (primeiro o de antes: OK, OK vai e volta), ↑ volta
     /// aos botões, o "Mais" regressa ao botão dele e "Canais" abre a lista. Em alemão e em árabe a barra cabe (ver as capturas).
     func testHud() {
@@ -1028,6 +1082,12 @@ final class GoatTVUITests: XCTestCase {
 
     private func pause(_ seconds: Double) {
         Thread.sleep(forTimeInterval: seconds)
+    }
+
+    /// Mantém a tecla carregada tantos segundos.
+    private func hold(_ button: XCUIRemote.Button, _ seconds: Double) {
+        remote.press(button, forDuration: seconds)
+        pause(1.5)
     }
 
     private func press(_ button: XCUIRemote.Button, wait: Double = 0.6) {

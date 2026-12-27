@@ -138,6 +138,23 @@ extension CoreTests {
         try expect(IslandRule.button(spots, from: 0, dx: -1, dy: 0), nil)
     }
 
+    /// O temporizador até ao fim do programa e o salto de dia do guia (SleepRulesTest e DayJumpTest têm o resto).
+    static func sleepAndDayJumpFromTheSharedCore() throws {
+        let end = SleepRules.live("k1", title: "News", startMs: 0, endMs: 6_000_000, behindMs: 600_000)
+        try expect(end.atMs, 6_600_000)
+        try expect(SleepRules.offers(end, nowMs: 1_000_000), true)
+        try expect(SleepRules.offers(nil, nowMs: 1_000_000), false)
+        try expect(SleepRules.follow(6_000_000, id: end.id, end: end, nowMs: 1_000_000), 6_600_000)
+        try expect(SleepRules.follow(6_000_000, id: "other", end: end, nowMs: 1_000_000), 6_000_000)
+        try expect(SleepRules.archive("k1", title: "Film", startMs: 0, endMs: 6_000_000, positionMs: 1_000_000, speed: 2, nowMs: 0).atMs, 2_500_000)
+        try expect(SleepRules.checkSeconds, 5)
+        let days = DayJump(), day: Int64 = 86_400_000
+        days.press(10 * day, at: 1_000)
+        try expect(days.held(forward: true, at: 1_100, min: 0, max: 20 * day), nil)
+        try expect(days.held(forward: true, at: 1_000 + Int64(DayJump.firstSeconds * 1000), min: 0, max: 20 * day), 11 * day)
+        try expect(days.held(forward: false, at: 9_000, min: 0, max: 20 * day), 10 * day)
+    }
+
     /// As regras do HUD também vêm de lá (HudRulesTest): aqui confere-se que cada botão chega ao Swift.
     static func hudRulesFromTheSharedCore() throws {
         var state = HudState()
