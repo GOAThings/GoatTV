@@ -3938,14 +3938,15 @@ extension AppModel {
         if busy { airedAsk = p } else { notify(.of(s.r("recording_now", p.title), p.title, .record, channel: channel, key: "recording")) }
     }
 
-    /// A resposta a [airedAsk]: já ([now]: o canal pára enquanto se grava), ou quando ninguém estiver a ver.
-    func answerAired(now: Bool) {
+    /// A resposta a [airedAsk]: já ([now]: o canal pára enquanto se grava; [say]: diz-se num aviso), ou quando ninguém estiver a ver.
+    func answerAired(now: Bool, say: Bool = false) {
         guard let p = airedAsk else { return }
         airedAsk = nil
         guard recordings.schedule.aired.contains(where: { $0.id == p.id }) else { return }
         if now {
             recordings.airedFirst(p.id)
             holdForAired(p.id)
+            if say { notify(.of(strings.r("recording_now", p.title), p.title, .record, channel: channel(p.playlistId, p.channelKey), key: "recording")) }
         } else {
             let waits = strings.r("recording_waits")
             notify(AppNotice(waits, .record, channel: channel(p.playlistId, p.channelKey), title: p.title, sub: waits, key: "recording"))

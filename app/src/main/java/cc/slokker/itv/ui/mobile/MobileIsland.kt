@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -64,7 +65,7 @@ internal fun TouchIsland(host: IslandHost, logos: Boolean) {
 @Composable
 internal fun MobileNotices(
     vm: AppViewModel, current: Channel, playback: MobilePlayback, watching: Boolean, several: Boolean, trouble: ChannelTrouble, sleepLeft: State<Int?>,
-    reminder: Reminder?, reminderIn: Int?, onReminder: (Reminder, watch: Boolean) -> Unit, onSwitched: () -> Unit,
+    reminder: Reminder?, reminderIn: Int?, onReminder: (Reminder, watch: Boolean) -> Unit, onSwitched: () -> Unit, onMinimize: (() -> Unit)? = null,
 ) {
     val island = LocalIsland.current ?: return
     val s = LocalStrings.current
@@ -78,10 +79,10 @@ internal fun MobileNotices(
     val opening = !playback.ready || playback.reconnects > 0
     ConnectionNotice(island, playback.shown.channel, playback.core, connecting = opening && playback.failure == null && !ts.shifted, hidden = !watching || several, trouble)
     SwitchNotice(island, vm, current, recording, onSwitched) { ts.behindMs }
-    AiredNotice(island, vm)
+    AiredNotice(island, vm, say = !watching)
     PlannedRecordingNotice(island, vm, prompt, plan.paddingBeforeMin, plan.paddingAfterMin, onSwitched)
     SleepNotice(island, sleepLeft, sleepAt) { vm.setSleepTimer(null) }
-    StillWatching(vm) { playback.core.onStart() }
+    StillWatching(vm, watching, onBack = onMinimize, onMinimize = onMinimize) { playback.core.onStart() }
     ReminderNotice(
         island, vm, reminder, rememberUpdatedState(reminderIn), onWatch = { onReminder(it, true) }, onDismiss = { reminder?.let { onReminder(it, false) } },
     )
@@ -93,9 +94,12 @@ internal fun MobileNotices(
     LaunchedEffect(current.key, watching, playback.playing) { island.stir() }
 }
 
-/** "Ainda estás a ver?" e, sem resposta, parado até se dizer que sim ([onWatchAgain]). [onBack]: o Voltar de um comando, já com ele parado. */
+/**
+ * "Ainda estás a ver?" e, sem resposta, parado até se dizer que sim ([onWatchAgain]). [onBack]: o Voltar, já com ele parado. Parado para gravar um
+ * programa que já deu, só se diz no lugar do canal ([watching]), que se pode minimizar ([onMinimize]) para se andar pela app enquanto grava.
+ */
 @Composable
-internal fun StillWatching(vm: AppViewModel, onBack: (() -> Unit)? = null, onWatchAgain: () -> Unit) {
+internal fun StillWatching(vm: AppViewModel, watching: Boolean = true, onBack: (() -> Unit)? = null, onMinimize: (() -> Unit)? = null, onWatchAgain: () -> Unit) {
     val s = LocalStrings.current
     val phase by vm.idlePhase.collectAsStateWithLifecycle()
     when (phase) {
@@ -112,8 +116,8 @@ internal fun StillWatching(vm: AppViewModel, onBack: (() -> Unit)? = null, onWat
             }
             val held by vm.airedHold.collectAsStateWithLifecycle()
             val hold = held
-            if (hold == null) MiddleNotice("stopped", s.idleStoppedTitle, ItvIcons.Sleep, IslandColors.Violet, listOf(again), shade = 0.95f, onBack = onBack)
-            else {
+            if (hold == null) MiddleNotice("stopped", s.idleStoppedTitle, ItvIcons.Sleep, IslandColors.Violet, listOf(again), shade = 0.95f, onBack = onBack.takeIf { onMinimize == null })
+            else if (watching) {
                 // Parou-se para gravar um programa que já deu: quanto falta e, no fim, que já está.
                 val schedule by vm.recordingSchedule.collectAsStateWithLifecycle()
                 val list by vm.recordingList.collectAsStateWithLifecycle()
@@ -121,10 +125,11 @@ internal fun StillWatching(vm: AppViewModel, onBack: (() -> Unit)? = null, onWat
                 val left = now?.takeIf { it.id == hold } ?: schedule.aired.firstOrNull { it.id == hold }
                 val saved = list.firstOrNull { it.id == hold }
                 val title = left?.let { s.recordingNow(it.title) } ?: saved?.takeIf { it.state != RecordingState.FAILED }?.let { s.recordingSaved(it.title) } ?: s.recordingStoppedConnection
-                MiddleNotice(
-                    if (left != null) "airedHold" else "airedSaved", title, if (left != null) ItvIcons.Record else ItvIcons.Check, if (left != null) IslandColors.Red else IslandColors.Green, listOf(again),
-                    listOfNotNull(left?.let { "${it.percent} %" }), shade = 0.95f, onBack = onBack,
-                )
+                val buttons = listOf(again) + listOfNotNull(onMinimize?.let { PopupButton(s.minimizePlayer, it) })
+                key(left != null) {
+                    if (left != null) MiddleNotice("airedHold", title, ItvIcons.Record, IslandColors.Red, buttons, listOf("${left.percent} %"), shade = 0.95f, onBack = onBack)
+                    else MiddleNotice("airedSaved", title, ItvIcons.Check, IslandColors.Green, buttons, shade = 0.95f, onBack = onBack)
+                }
             }
         }
     }

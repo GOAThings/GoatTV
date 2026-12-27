@@ -756,7 +756,7 @@ struct PhoneMain: View {
         }
         .sensoryFeedback(.selection, trigger: model.current?.key)
         // "Ainda estás a ver?" e o ecrã de parado (definição idle_stop).
-        .overlay { IdleOverlay() }
+        .overlay { IdleOverlay(watching: tab == .tv && !home, onMinimize: { back() }) }
         // Numa janela do iPad, a barra das horas é do sistema: escondê-la só levava os botões da janela.
         .onGeometryChange(for: Bool.self) { $0.windowButtons != .zero } action: { windowed = $0 }
         .statusBarHidden(filled && !windowed)

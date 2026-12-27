@@ -120,8 +120,17 @@ struct RecordingsPanel: View {
         .task(id: recorded.count) { free = recordings.freeBytes() }
         .task {
             try? await Task.sleep(for: .milliseconds(80))
-            focus = aired.first.map { "a:" + $0.id } ?? scheduled.first.map { "s:" + $0.id } ?? recorded.first.map { "r:" + $0.id } ?? "empty"
+            focus = rows.first ?? "empty"
         }
+    }
+
+    /// As linhas, pela ordem: as que já deram e faltam gravar, as marcadas e as gravadas.
+    private var rows: [String] {
+        let schedule = model.recordings.schedule
+        var ids: [String] = schedule.aired.map { "a:" + $0.id }
+        ids += schedule.recordings.map { "s:" + $0.id }
+        ids += model.recordings.list.map { "r:" + $0.id }
+        return ids
     }
 
     /// O que manter OK faz na linha com foco: desmarcar, parar ou apagar.
@@ -182,8 +191,7 @@ struct RecordingsPanel: View {
     private func back(_ id: String) {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(120))
-            let recordings = model.recordings, schedule = recordings.schedule
-            let rows = schedule.aired.map { "a:" + $0.id } + schedule.recordings.map { "s:" + $0.id } + recordings.list.map { "r:" + $0.id }
+            let rows = self.rows
             focus = rows.contains(id) ? id : rows.first ?? "empty"
         }
     }
@@ -191,9 +199,10 @@ struct RecordingsPanel: View {
     private func recordedRow(_ info: RecordingInfo) -> some View {
         let s = model.strings
         let running = model.recordings.isRunning(info.id)
+        let line: String = [recordingLine(s, info), model.deletesLine(info)].compactMap { $0 }.joined(separator: " · ")
         let row = HStack(spacing: 16) {
             if running { Circle().fill(Color.red).frame(width: 14, height: 14) }
-            RowContent(title: info.title, subtitle: [recordingLine(s, info), model.deletesLine(info)].compactMap { $0 }.joined(separator: " · ")) {
+            RowContent(title: info.title, subtitle: line) {
                 // De um canal com PIN: o cadeado, como na lista de canais.
                 if model.recordingLocked(info) { Image(systemName: "lock.fill").font(.caption).opacity(0.6) }
                 // Na cor da linha (escura com foco), um pouco esbatido, como no Android.

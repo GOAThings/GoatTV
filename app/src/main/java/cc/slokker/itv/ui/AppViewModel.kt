@@ -2615,8 +2615,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         else notify(AppNotice.of(s.recordingNow(p.title), p.title, NoticeMark.RECORD, channel, key = "recording"))
     }
 
-    /** A resposta a [airedAsk]: já ([now]: o canal pára enquanto se grava), ou quando ninguém estiver a ver. */
-    fun answerAired(now: Boolean) {
+    /** A resposta a [airedAsk]: já ([now]: o canal pára enquanto se grava; [say]: diz-se num aviso), ou quando ninguém estiver a ver. */
+    fun answerAired(now: Boolean, say: Boolean = false) {
         val p = _airedAsk.value ?: return
         _airedAsk.value = null
         if (recordingSchedule.value.aired.none { it.id == p.id }) return
@@ -2624,6 +2624,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             recordings.airedFirst(p.id)
             _airedHold.value = p.id
             publishIdle()
+            if (say) notify(AppNotice.of(I18n.s.recordingNow(p.title), p.title, NoticeMark.RECORD, channelOf(p.playlistId, p.channelKey), key = "recording"))
         } else {
             val s = I18n.s
             notify(AppNotice(s.recordingWaits, NoticeMark.RECORD, title = p.title, sub = s.recordingWaits, channel = channelOf(p.playlistId, p.channelKey), key = "recording"))

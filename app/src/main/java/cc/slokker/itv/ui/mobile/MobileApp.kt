@@ -154,6 +154,9 @@ fun MobileMain(vm: AppViewModel) {
         nav = nav.channelChanged()
     }
     var epgFor by remember(data.playlist.id) { mutableStateOf<Channel?>(null) }
+    // Parou-se o canal para gravar um programa que já deu: quanto falta vê-se no lugar dele, e não por trás do guia de onde se pediu.
+    val airedHold by vm.airedHold.collectAsStateWithLifecycle()
+    LaunchedEffect(airedHold) { if (airedHold != null) epgFor = null }
     var epgPick by remember(data.playlist.id) { mutableStateOf<Pair<Channel, Boolean>?>(null) }
     // O que se abre à parte: o teletexto, e os canais de reserva.
     var options by remember { mutableStateOf<PlayerOption?>(null) }
@@ -475,6 +478,8 @@ fun MobileMain(vm: AppViewModel) {
             if (watch) played()
         },
         onSwitched = played,
+        // (Num telemóvel deitado o leitor é o ecrã todo: não há para onde minimizar.)
+        onMinimize = { nav = nav.minimize() }.takeIf { nav.wide || !landscape },
     )
 }
 

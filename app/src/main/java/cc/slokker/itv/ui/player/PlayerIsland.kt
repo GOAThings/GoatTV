@@ -251,10 +251,14 @@ internal fun SwitchNotice(island: IslandHost, vm: AppViewModel, current: Channel
     Lasting(island, "switch", part, IslandKind.QUESTION)
 }
 
-/** Gravar um programa que já deu com a única ligação ocupada pelo que se vê: já (o canal pára) ou quando ninguém estiver a ver. Voltar desiste. */
+/**
+ * Gravar um programa que já deu com a única ligação ocupada pelo que se vê: já (o canal pára) ou quando ninguém estiver a ver. Voltar desiste.
+ * [say]: já, noutra página: diz-se que está a gravar (com o canal à vista, vê-se no lugar dele).
+ */
 @Composable
-internal fun AiredNotice(island: IslandHost, vm: AppViewModel) {
+internal fun AiredNotice(island: IslandHost, vm: AppViewModel, say: Boolean = false) {
     val s = LocalStrings.current
+    val tells by rememberUpdatedState(say)
     val ask by vm.airedAsk.collectAsStateWithLifecycle()
     val part = ask?.let { p ->
         remember(p.id, s) {
@@ -262,7 +266,7 @@ internal fun AiredNotice(island: IslandHost, vm: AppViewModel) {
                 "aired", p.title, "${p.channelName} · ${dayLabel(s, p.startMs)} ${formatTime(p.startMs)}", vm.channelOf(p.playlistId, p.channelKey),
                 end = IslandEnd.Mark(ItvIcons.RecordRing, IslandColors.Red),
                 card = IslandCard(
-                    s.recordingAiredAsk, buttons = listOf(IslandButton(s.recordingAiredNow) { vm.answerAired(true) }, IslandButton(s.recordingAiredLater) { vm.answerAired(false) }),
+                    s.recordingAiredAsk, buttons = listOf(IslandButton(s.recordingAiredNow) { vm.answerAired(true, tells) }, IslandButton(s.recordingAiredLater) { vm.answerAired(false) }),
                     onBack = { vm.cancelAired(p.id) }, modal = true,
                 ),
             )
