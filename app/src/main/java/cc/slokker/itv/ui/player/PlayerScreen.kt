@@ -390,6 +390,15 @@ fun PlayerScreen(vm: AppViewModel) {
     }
     val reminderSwitchIn = reminderCountdown(reminder, prefs.reminderSwitch, ::watchReminder)
 
+    // Parou para gravar um programa que já deu: quanto falta vê-se no lugar do guia, ou da lista, de onde se pediu.
+    val airedHold by vm.airedHold.collectAsStateWithLifecycle()
+    LaunchedEffect(airedHold) {
+        if (airedHold == null) return@LaunchedEffect
+        showGuide = false
+        showSearch = false
+        panel = Panel.None
+    }
+
     /** O catch-up: ← → somam um minuto; cada salto é um pedido novo ao servidor a partir dessa posição. */
     val archive = catchup?.let { cu ->
         SeekTarget.archive(
@@ -447,7 +456,7 @@ fun PlayerScreen(vm: AppViewModel) {
     val showReserves = remember { { showBackup = true } }
 
     // Um canal só de som (uma rádio): o ecrã da rádio em vez da imagem preta (ver RadioView). De uma gravação, conta o canal dela.
-    val radio = (catchup?.channel ?: current).let { rememberIsRadio(player, it, data.categoryName(it.categoryId)) }
+    val radio = (catchup?.channel ?: current).let { rememberIsRadio(player, it, data.listedName(it.categoryId)) }
     // A abertura da app espera pela imagem do canal (numa rádio, por tocar; num erro, pelo cartão dele) ou pelo PIN.
     LaunchedEffect(playback) {
         snapshotFlow { playback.ready || playback.playing || playback.failure != null }.first { it }
@@ -1622,6 +1631,7 @@ fun PlayerScreen(vm: AppViewModel) {
 
             // O que o leitor tem para dizer na ilha dos avisos: as perguntas, os cartões e as pequenas.
             SwitchNotice(island, vm, current, activeRecordings.firstOrNull()?.info) { timeshift.behindMs }
+            AiredNotice(island, vm)
             PlannedRecordingNotice(island, vm, recordingPrompt, recordingSchedule.paddingBeforeMin, recordingSchedule.paddingAfterMin)
             SleepNotice(island, sleepLeft, sleepAt)
 

@@ -179,6 +179,8 @@ data class Prefs(
     val mergeVariants: Set<String> = emptySet(),
     /** Regras para limpar os nomes dos canais, por lista: playlistId → localizar/substituir, pela ordem (ver ChannelNames). */
     val nameRules: Map<String, List<NameRule>> = emptyMap(),
+    /** O mesmo para os nomes dos grupos ("PT | Desporto" → "Desporto"). Só muda o que se mostra (ver ContentView). */
+    val groupRules: Map<String, List<NameRule>> = emptyMap(),
     /** Nome escolhido canal a canal: "playlistId:channelKey" → nome. Ganha às [nameRules]. */
     val channelNames: Map<String, String> = emptyMap(),
     /**
@@ -254,6 +256,8 @@ data class Prefs(
     /** Minutos a gravar antes do início e depois do fim do programa no guia (ver RecordingPlan.PADDING_OPTIONS). */
     val recordPaddingBeforeMin: Int = Padding.BEFORE_DEFAULT,
     val recordPaddingAfterMin: Int = Padding.AFTER_DEFAULT,
+    /** Ao fim de quantos dias uma gravação se apaga sozinha (0 = nunca; ver RecordingKeep). */
+    val recordKeepDays: Int = 0,
     // Controlo parental
     val pinHash: String? = null,
     /** "playlistId:groupId". */
@@ -281,6 +285,9 @@ data class Prefs(
 
     /** Os grupos de [groups] que o filtro de países de [playlistId] esconde (ver [GroupCountries.hidden]). */
     fun countryHidden(playlistId: String, groups: List<Category>): Set<String> = GroupCountries.hidden(groups, groupCountries[playlistId])
+
+    /** Quantas regras limpam os nomes de [playlistId], as dos canais e as dos grupos. */
+    fun ruleCount(playlistId: String): Int = nameRules[playlistId].orEmpty().size + groupRules[playlistId].orEmpty().size
 
     fun isChannelHidden(playlistId: String, channelKey: String) = "$playlistId:$channelKey" in hiddenChannels
 
@@ -376,6 +383,7 @@ data class Prefs(
         const val EXTRA_EPG = "extra_epg"
         const val MERGE_VARIANTS = "merge_variants"
         const val NAME_RULES = "name_rules"
+        const val GROUP_RULES = "group_rules"
         const val CHANNEL_NAMES = "channel_names"
         const val BACKUP_PLAYLIST = "backup_playlist"
         const val BACKUP_CHANNELS = "backup_channels"
@@ -408,6 +416,7 @@ data class Prefs(
         const val REMINDER_SWITCH = "reminder_switch"
         const val RECORD_PADDING_BEFORE = "record_padding_before_min"
         const val RECORD_PADDING_AFTER = "record_padding_after_min"
+        const val RECORD_KEEP_DAYS = "record_keep_days"
         const val PIN_HASH = "parental_pin_sha256"
         const val LOCKED_GROUPS = "locked_groups"
         const val LOCKED_CHANNELS = "locked_channels"
@@ -484,6 +493,11 @@ data class Prefs(
         val OPTIONS = listOf(0, 1, 2, 5, 10)
         const val BEFORE_DEFAULT = 1
         const val AFTER_DEFAULT = 2
+    }
+
+    /** Os dias que uma gravação se guarda; 0 = até se apagar à mão. */
+    object KeepDays {
+        val OPTIONS = listOf(0, 7, 14, 30, 60, 90)
     }
 
     /** De quantas em quantas horas se atualizam as listas e o guia (0 = sempre que se abre a app). */
@@ -873,7 +887,8 @@ data class Prefs(
                 extraEpg = stringMap(s, Key.EXTRA_EPG).filterValues { it.startsWith("http://") || it.startsWith("https://") },
                 mergeVariants = (s[Key.MERGE_VARIANTS] as? JsonObject)
                     ?.filter { (_, v) -> v is JsonPrimitive && !v.isString && v.booleanOrNull == true }?.keys.orEmpty(),
-                nameRules = nameRules(s),
+                nameRules = nameRules(s, Key.NAME_RULES),
+                groupRules = nameRules(s, Key.GROUP_RULES),
                 channelNames = stringMap(s, Key.CHANNEL_NAMES).mapValues { it.value.trim() }.filterValues { it.isNotEmpty() },
                 backupPlaylist = stringMap(s, Key.BACKUP_PLAYLIST).filter { (k, v) -> v.isNotEmpty() && v != k },
                 backupChannels = failoverMap(s, Key.BACKUP_CHANNELS),
@@ -897,6 +912,7 @@ data class Prefs(
                 reminderSwitch = bool(Key.REMINDER_SWITCH, d.reminderSwitch),
                 recordPaddingBeforeMin = int(Key.RECORD_PADDING_BEFORE, d.recordPaddingBeforeMin).takeIf { it in Padding.OPTIONS } ?: d.recordPaddingBeforeMin,
                 recordPaddingAfterMin = int(Key.RECORD_PADDING_AFTER, d.recordPaddingAfterMin).takeIf { it in Padding.OPTIONS } ?: d.recordPaddingAfterMin,
+                recordKeepDays = int(Key.RECORD_KEEP_DAYS, d.recordKeepDays).takeIf { it in KeepDays.OPTIONS } ?: d.recordKeepDays,
                 pinHash = prim(s, Key.PIN_HASH)?.text?.takeIf { it.length == 64 },
                 lockedGroups = stringSet(s, Key.LOCKED_GROUPS),
                 lockedChannels = stringSet(s, Key.LOCKED_CHANNELS),
@@ -991,7 +1007,7 @@ data class Prefs(
             }
             for ((key, perGroup) in listOf(
                 Key.GROUP_ORDER to false, Key.GROUP_COUNTRIES to false, Key.EXTRA_EPG to false, Key.BACKUP_PLAYLIST to false, Key.BACKUP_MODE to false,
-                Key.MERGE_VARIANTS to false, Key.NAME_RULES to false, Key.FAVORITE_LISTS to false,
+                Key.MERGE_VARIANTS to false, Key.NAME_RULES to false, Key.GROUP_RULES to false, Key.FAVORITE_LISTS to false,
                 Key.CHANNEL_ORDER to true, Key.CHANNEL_LOGOS to true, Key.BACKUP_CHANNELS to true, Key.CHANNEL_NAMES to true,
             )) {
                 val obj = out[key] as? JsonObject ?: continue
@@ -1036,8 +1052,8 @@ data class Prefs(
             }?.toMap().orEmpty()
 
         /** As regras de cada lista: um array de {"find", "replace"}; uma regra sem "find" fica de fora. */
-        private fun nameRules(s: JsonObject): Map<String, List<NameRule>> =
-            (s[Key.NAME_RULES] as? JsonObject)?.mapNotNull { (id, v) ->
+        private fun nameRules(s: JsonObject, key: String): Map<String, List<NameRule>> =
+            (s[key] as? JsonObject)?.mapNotNull { (id, v) ->
                 val rules = (v as? JsonArray)?.mapNotNull { e ->
                     val o = e as? JsonObject ?: return@mapNotNull null
                     val find = prim(o, "find")?.content?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null

@@ -892,6 +892,15 @@
     <string name="recording_padding_before">録画を早めに開始</string>
     <string name="recording_padding_after">録画を遅めに終了</string>
     <string name="recording_padding_sub">番組表の時刻はめったに正確ではありません</string>
+    <string name="recording_waits">誰も見ていない時に録画します</string>
+    <string name="recording_aired_ask">プロバイダーの接続は1つだけです。今すぐ録画すると終わるまでチャンネルが止まります。誰も見ていない時に後で録画することもできます。</string>
+    <string name="recording_aired_now">今すぐ録画</string>
+    <string name="recording_aired_later">あとで</string>
+    <string name="recording_aired_failed">サーバーがこの番組を送信しませんでした：%1$s</string>
+    <string name="recording_days">古い録画を削除</string>
+    <string name="recording_days_sub">この期間が過ぎると録画は自動的に削除されます。端末ごとに選んだ日から数えます</string>
+    <string name="recording_days_after">%1$s日後</string>
+    <string name="recording_deletes">削除予定：%1$s</string>
     <string name="recording_exact_alarm">アプリを閉じていても録画を時間どおりに始めるには、アラームとリマインダーを許可してください</string>
     <string name="recording_allow">許可</string>
     <string name="merge_variants">同じチャンネルのバージョンをまとめる</string>

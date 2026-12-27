@@ -68,7 +68,7 @@ class SettingsCatalogTest {
                 TvSection.MAIN to listOf(k.TIMESHIFT, k.PROTECT_PAUSED, k.FREEZE_FRAME),
                 TvSection.AUDIO to listOf(k.AUDIO_LANGUAGE, k.AUDIO_PASSTHROUGH, k.SURROUND_DEFAULT, k.AUDIO_DELAY, k.AUDIO_DELAY_AUTO, k.AUDIO_LEVEL, k.AUDIO_VOICES),
                 TvSection.SUBTITLES to listOf(k.SUBTITLE_LANGUAGE, k.SUBTITLE_SIZE, k.SUBTITLE_STYLE, k.SUBTITLE_POSITION),
-                TvSection.RECORDINGS to listOf(k.RECORD_PADDING_BEFORE, k.RECORD_PADDING_AFTER, "record_storage"),
+                TvSection.RECORDINGS to listOf(k.RECORD_PADDING_BEFORE, k.RECORD_PADDING_AFTER, k.RECORD_KEEP_DAYS, "record_storage"),
             ),
             tv(TvPage.PLAYBACK),
         )
@@ -114,7 +114,7 @@ class SettingsCatalogTest {
                 PhoneSection.SUBTITLES to listOf(k.SUBTITLE_LANGUAGE, k.SUBTITLE_SIZE, k.SUBTITLE_STYLE, k.SUBTITLE_POSITION),
                 PhoneSection.CONNECTION to listOf(k.BUFFER, k.HLS_QUALITY, k.MOBILE_DATA_QUALITY, k.RECONNECT_SECONDS, "failovers_clear", k.TIMESHIFT, k.PROTECT_PAUSED, k.ZAP_DELAY, k.IDLE_STOP),
                 PhoneSection.ADVANCED to listOf("format", k.DECODER, k.DEINTERLACE, k.AUDIO_DECODER, k.USER_AGENT),
-                PhoneSection.RECORDINGS to listOf(k.RECORD_PADDING_BEFORE, k.RECORD_PADDING_AFTER, "record_storage"),
+                PhoneSection.RECORDINGS to listOf(k.RECORD_PADDING_BEFORE, k.RECORD_PADDING_AFTER, k.RECORD_KEEP_DAYS, "record_storage"),
             ),
             phone(PhonePage.PLAYBACK),
         )

@@ -896,6 +896,15 @@
     <string name="recording_padding_before">Починати записи раніше</string>
     <string name="recording_padding_after">Завершувати записи пізніше</string>
     <string name="recording_padding_sub">Час у телепрограмі рідко буває точним</string>
+    <string name="recording_waits">Чекає, доки ніхто не дивиться</string>
+    <string name="recording_aired_ask">Ваш провайдер дозволяє одне підключення. Записати зараз — канал зупиниться до кінця запису, або пізніше, коли ніхто не дивиться.</string>
+    <string name="recording_aired_now">Записати зараз</string>
+    <string name="recording_aired_later">Пізніше</string>
+    <string name="recording_aired_failed">Сервер не надіслав цю передачу: %1$s</string>
+    <string name="recording_days">Видаляти старі записи</string>
+    <string name="recording_days_sub">Записи видаляються самі після цього часу. На кожному пристрої відлік іде з дня вибору</string>
+    <string name="recording_days_after">Через %1$s дн.</string>
+    <string name="recording_deletes">Буде видалено: %1$s</string>
     <string name="recording_exact_alarm">Щоб записи починалися вчасно із закритим застосунком, дозвольте будильники й нагадування</string>
     <string name="recording_allow">Дозволити</string>
     <string name="merge_variants">Об’єднувати версії одного каналу</string>

@@ -892,6 +892,15 @@
     <string name="recording_padding_before">提前开始录制</string>
     <string name="recording_padding_after">延后结束录制</string>
     <string name="recording_padding_sub">节目单时间很少完全准确</string>
+    <string name="recording_waits">等到没人观看时录制</string>
+    <string name="recording_aired_ask">你的服务商只允许一个连接。现在录制，频道会停止直到完成；或稍后在没人观看时录制。</string>
+    <string name="recording_aired_now">立即录制</string>
+    <string name="recording_aired_later">稍后</string>
+    <string name="recording_aired_failed">服务器没有发送此节目：%1$s</string>
+    <string name="recording_days">删除旧录像</string>
+    <string name="recording_days_sub">录像会在此时间后自动删除。每台设备从你选择的那天开始计算</string>
+    <string name="recording_days_after">%1$s 天后</string>
+    <string name="recording_deletes">将删除：%1$s</string>
     <string name="recording_exact_alarm">要在应用关闭时准时开始录制，请允许“闹钟和提醒”</string>
     <string name="recording_allow">允许</string>
     <string name="merge_variants">合并同一频道的不同版本</string>

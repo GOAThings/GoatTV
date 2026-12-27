@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cc.slokker.itv.data.recording.RecordingState
 import cc.slokker.itv.data.Channel
 import cc.slokker.itv.data.Reminder
 import cc.slokker.itv.playback.IdleWatch
@@ -29,6 +30,7 @@ import cc.slokker.itv.ui.morph.ChannelTrouble
 import cc.slokker.itv.ui.morph.MiddleNotice
 import cc.slokker.itv.ui.morph.PopupButton
 import cc.slokker.itv.ui.morph.UpdateIsland
+import cc.slokker.itv.ui.player.AiredNotice
 import cc.slokker.itv.ui.player.ConnectionNotice
 import cc.slokker.itv.ui.player.PlannedRecordingNotice
 import cc.slokker.itv.ui.player.ReminderNotice
@@ -76,6 +78,7 @@ internal fun MobileNotices(
     val opening = !playback.ready || playback.reconnects > 0
     ConnectionNotice(island, playback.shown.channel, playback.core, connecting = opening && playback.failure == null && !ts.shifted, hidden = !watching || several, trouble)
     SwitchNotice(island, vm, current, recording, onSwitched) { ts.behindMs }
+    AiredNotice(island, vm)
     PlannedRecordingNotice(island, vm, prompt, plan.paddingBeforeMin, plan.paddingAfterMin, onSwitched)
     SleepNotice(island, sleepLeft, sleepAt) { vm.setSleepTimer(null) }
     StillWatching(vm) { playback.core.onStart() }
@@ -107,7 +110,22 @@ internal fun StillWatching(vm: AppViewModel, onBack: (() -> Unit)? = null, onWat
                 vm.idleWatchAgain()
                 onWatchAgain()
             }
-            MiddleNotice("stopped", s.idleStoppedTitle, ItvIcons.Sleep, IslandColors.Violet, listOf(again), shade = 0.95f, onBack = onBack)
+            val held by vm.airedHold.collectAsStateWithLifecycle()
+            val hold = held
+            if (hold == null) MiddleNotice("stopped", s.idleStoppedTitle, ItvIcons.Sleep, IslandColors.Violet, listOf(again), shade = 0.95f, onBack = onBack)
+            else {
+                // Parou-se para gravar um programa que já deu: quanto falta e, no fim, que já está.
+                val schedule by vm.recordingSchedule.collectAsStateWithLifecycle()
+                val list by vm.recordingList.collectAsStateWithLifecycle()
+                val now by vm.airedNow.collectAsStateWithLifecycle()
+                val left = now?.takeIf { it.id == hold } ?: schedule.aired.firstOrNull { it.id == hold }
+                val saved = list.firstOrNull { it.id == hold }
+                val title = left?.let { s.recordingNow(it.title) } ?: saved?.takeIf { it.state != RecordingState.FAILED }?.let { s.recordingSaved(it.title) } ?: s.recordingStoppedConnection
+                MiddleNotice(
+                    if (left != null) "airedHold" else "airedSaved", title, if (left != null) ItvIcons.Record else ItvIcons.Check, if (left != null) IslandColors.Red else IslandColors.Green, listOf(again),
+                    listOfNotNull(left?.let { "${it.percent} %" }), shade = 0.95f, onBack = onBack,
+                )
+            }
         }
     }
 }

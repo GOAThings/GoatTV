@@ -893,6 +893,15 @@
     <string name="recording_padding_before">Mulai rekaman lebih awal</string>
     <string name="recording_padding_after">Akhiri rekaman lebih lambat</string>
     <string name="recording_padding_sub">Waktu di panduan jarang tepat</string>
+    <string name="recording_waits">Menunggu sampai tidak ada yang menonton</string>
+    <string name="recording_aired_ask">Penyediamu hanya mengizinkan satu koneksi. Rekam sekarang dan channel berhenti sampai selesai, atau nanti, saat tidak ada yang menonton.</string>
+    <string name="recording_aired_now">Rekam sekarang</string>
+    <string name="recording_aired_later">Nanti</string>
+    <string name="recording_aired_failed">Server tidak mengirim acara ini: %1$s</string>
+    <string name="recording_days">Hapus rekaman lama</string>
+    <string name="recording_days_sub">Rekaman terhapus sendiri setelah waktu ini. Di setiap perangkat dihitung sejak hari kamu memilihnya</string>
+    <string name="recording_days_after">Setelah %1$s hari</string>
+    <string name="recording_deletes">Akan dihapus: %1$s</string>
     <string name="recording_exact_alarm">Agar rekaman mulai tepat waktu saat aplikasi ditutup, izinkan alarm dan pengingat</string>
     <string name="recording_allow">Izinkan</string>
     <string name="merge_variants">Gabungkan versi dari saluran yang sama</string>

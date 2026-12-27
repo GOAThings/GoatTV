@@ -67,7 +67,7 @@ struct RecordingsPanel: View {
     var body: some View {
         let s = model.strings
         let recordings = model.recordings
-        let scheduled = recordings.schedule.recordings
+        let scheduled = recordings.schedule.recordings, aired = recordings.schedule.aired
         let recorded = recordings.list
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .lastTextBaseline) {
@@ -82,7 +82,7 @@ struct RecordingsPanel: View {
                 .fixedSize(horizontal: false, vertical: true)
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    if scheduled.isEmpty && recorded.isEmpty {
+                    if scheduled.isEmpty && aired.isEmpty && recorded.isEmpty {
                         Text(s.r("recordings_empty")).font(Fonts.rowSubtitle).foregroundStyle(Theme.textDim)
                             .padding(.horizontal, 16).padding(.bottom, 8)
                         // Algo com foco, para o Voltar continuar a funcionar aqui.
@@ -90,8 +90,9 @@ struct RecordingsPanel: View {
                             .buttonStyle(FillRowStyle())
                             .focused($focus, equals: "empty")
                     }
-                    if !scheduled.isEmpty {
+                    if !scheduled.isEmpty || !aired.isEmpty {
                         header(s.r("recordings_scheduled"))
+                        ForEach(aired, id: \.id) { p in airedRow(p) }
                         ForEach(scheduled, id: \.id) { r in scheduledRow(r) }
                     }
                     if !recorded.isEmpty {
@@ -119,7 +120,7 @@ struct RecordingsPanel: View {
         .task(id: recorded.count) { free = recordings.freeBytes() }
         .task {
             try? await Task.sleep(for: .milliseconds(80))
-            focus = scheduled.first.map { "s:" + $0.id } ?? recorded.first.map { "r:" + $0.id } ?? "empty"
+            focus = aired.first.map { "a:" + $0.id } ?? scheduled.first.map { "s:" + $0.id } ?? recorded.first.map { "r:" + $0.id } ?? "empty"
         }
     }
 
@@ -127,6 +128,7 @@ struct RecordingsPanel: View {
     private var holdLabel: String {
         let s = model.strings
         guard let f = focus else { return s.r("recording_delete") }
+        if f.hasPrefix("a:") { return s.r("cancel_recording") }
         if f.hasPrefix("s:") {
             let id = String(f.dropFirst(2))
             return model.recordings.schedule.recordings.first { $0.id == id }?.seriesId != nil ? s.r("cancel_series") : s.r("cancel_recording")
@@ -160,11 +162,28 @@ struct RecordingsPanel: View {
         }, back: { back("s:" + r.id) }) { _ in row.padding(.horizontal, 24) }
     }
 
+    /// Um programa que já deu, por gravar (ou a gravar-se agora).
+    private func airedRow(_ p: AiredProgramme) -> some View {
+        let s = model.strings
+        let row = HStack(spacing: 16) {
+            Image(systemName: "record.circle").font(.system(size: 26)).foregroundStyle(.red)
+            RowContent(title: p.title, subtitle: model.airedLine(p)) { EmptyView() }
+        }
+        return Button {} label: { row }
+        .buttonStyle(FillRowStyle())
+        .focused($focus, equals: "a:" + p.id)
+        .accessibilityIdentifier("aired:\(p.id)")
+        .rowMenu(round: Corners.side.row, page: { [model] _ in
+            PopPage(title: p.title, items: [PopItem(id: "cancel", title: s.r("cancel_recording"), icon: "xmark", after: .then) { model.cancelAired(p.id) }])
+        }, back: { back("a:" + p.id) }) { _ in row.padding(.horizontal, 24) }
+    }
+
     /// O menu fechou-se: o foco volta à linha ou, se ela já não está cá, à primeira.
     private func back(_ id: String) {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(120))
-            let recordings = model.recordings, rows = recordings.schedule.recordings.map { "s:" + $0.id } + recordings.list.map { "r:" + $0.id }
+            let recordings = model.recordings, schedule = recordings.schedule
+            let rows = schedule.aired.map { "a:" + $0.id } + schedule.recordings.map { "s:" + $0.id } + recordings.list.map { "r:" + $0.id }
             focus = rows.contains(id) ? id : rows.first ?? "empty"
         }
     }
@@ -174,7 +193,7 @@ struct RecordingsPanel: View {
         let running = model.recordings.isRunning(info.id)
         let row = HStack(spacing: 16) {
             if running { Circle().fill(Color.red).frame(width: 14, height: 14) }
-            RowContent(title: info.title, subtitle: recordingLine(s, info)) {
+            RowContent(title: info.title, subtitle: [recordingLine(s, info), model.deletesLine(info)].compactMap { $0 }.joined(separator: " · ")) {
                 // De um canal com PIN: o cadeado, como na lista de canais.
                 if model.recordingLocked(info) { Image(systemName: "lock.fill").font(.caption).opacity(0.6) }
                 // Na cor da linha (escura com foco), um pouco esbatido, como no Android.

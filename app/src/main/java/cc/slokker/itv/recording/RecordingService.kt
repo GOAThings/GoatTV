@@ -61,10 +61,10 @@ class RecordingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val manager = (application as ItvApp).container.recordings
         if (intent?.action == ACTION_STOP) {
-            manager.stopAll()
+            manager.stopWorking()
             return START_NOT_STICKY
         }
-        val shown = manager.active.value.map { it.info }.ifEmpty { pending }
+        val shown = manager.working().ifEmpty { pending }
         if (shown.isEmpty()) {
             stopForegroundCompat()
             stopSelf()

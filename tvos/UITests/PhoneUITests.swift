@@ -199,6 +199,28 @@ class TouchTests: XCTestCase {
         tap("Lumen Cinema", wait: 4)
     }
 
+    /// Gravar programas que já deram, de um fornecedor que só deixa uma ligação (o canal do relógio, ver live-channels.py), do guia do canal (já aberto): um já,
+    /// com quanto falta e o fim, e outro para quando ninguém estiver a ver. [guide]: volta a abri-lo.
+    func aired(_ guide: () -> Void) {
+        func ask(_ name: String) {
+            swipe((0.5, 0.62), (0.5, 0.9)); shot("a-\(name)-guide")
+            let marks = app.buttons.matching(NSPredicate(format: "label == 'Record'")).allElementsBoundByIndex.filter { !$0.frame.isEmpty && $0.isHittable }
+            guard let mark = marks.dropFirst(name == "now" ? 0 : 1).first else { return XCTFail("nothing that aired can be recorded") }
+            mark.tap(); pause(2); shot("a-\(name)-question")
+        }
+        ask("now")
+        tap("Record now", wait: 3); shot("a-recording")
+        let percent = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' %'")).firstMatch
+        XCTAssertTrue(percent.waitForExistence(timeout: 15), "it does not say how much is left")
+        pause(15); shot("a-further")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Recording saved'")).firstMatch.waitForExistence(timeout: 260), "the recording does not end")
+        shot("a-saved")
+        tap("Watch again", wait: 8); shot("a-watching")
+        guide()
+        ask("later")
+        tap("Later", wait: 1); shot("a-later")
+    }
+
     // MARK: O PIN
 
     /// A app está a pedir o PIN.
@@ -920,6 +942,19 @@ final class PhoneTests: TouchTests {
     func testCounting() {
         watch()
         counting(to: "Reel 24", inMore: true)
+    }
+
+    func testAired() {
+        watch()
+        tap("Entertainment", wait: 2); tap("Dusk TV", wait: 8); shot("a-channel")
+        func guide() { find("Dusk TV")?.press(forDuration: 1.2); pause(1); tap("TV guide", wait: 3) }
+        guide()
+        aired(guide)
+        swipe((0.5, 0.53), (0.5, 0.98))
+        open(["-PhoneTab", "recordings"], until: nil); shot("a-list")
+        open(["-PhoneTab", "menu"], until: nil); tap("Playback", wait: 2)
+        swipe((0.5, 0.8), (0.5, 0.2)); swipe((0.5, 0.8), (0.5, 0.2)); shot("a-setting")
+        tap("Delete old recordings", wait: 2); shot("a-setting-days")
     }
 
     /// A ilha dos avisos: um favorito, e cada coisa que ela diz (ver IslandDemo), ao alto, deitado e em árabe.

@@ -895,6 +895,15 @@
     <string name="recording_padding_before">Kayıtları erken başlat</string>
     <string name="recording_padding_after">Kayıtları geç bitir</string>
     <string name="recording_padding_sub">Rehber saatleri nadiren tam doğrudur</string>
+    <string name="recording_waits">Kimse izlemeyene kadar bekliyor</string>
+    <string name="recording_aired_ask">Sağlayıcın tek bağlantıya izin veriyor. Şimdi kaydet, bitene kadar kanal durur; ya da daha sonra, kimse izlemezken.</string>
+    <string name="recording_aired_now">Şimdi kaydet</string>
+    <string name="recording_aired_later">Daha sonra</string>
+    <string name="recording_aired_failed">Sunucu bu programı göndermedi: %1$s</string>
+    <string name="recording_days">Eski kayıtları sil</string>
+    <string name="recording_days_sub">Kayıtlar bu süreden sonra kendiliğinden silinir. Her cihazda seçtiğin günden itibaren sayılır</string>
+    <string name="recording_days_after">%1$s gün sonra</string>
+    <string name="recording_deletes">Silinecek: %1$s</string>
     <string name="recording_exact_alarm">Uygulama kapalıyken kayıtların zamanında başlaması için alarmlara ve hatırlatıcılara izin verin</string>
     <string name="recording_allow">İzin ver</string>
     <string name="merge_variants">Aynı kanalın sürümlerini birleştir</string>

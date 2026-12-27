@@ -897,6 +897,15 @@
     <string name="recording_padding_before">Commencer les enregistrements plus tôt</string>
     <string name="recording_padding_after">Terminer les enregistrements plus tard</string>
     <string name="recording_padding_sub">Les horaires du guide sont rarement exacts</string>
+    <string name="recording_waits">Attend que personne ne regarde</string>
+    <string name="recording_aired_ask">Votre fournisseur n’autorise qu’une connexion. Enregistrez maintenant et la chaîne s’arrête jusqu’à la fin, ou plus tard, quand personne ne regarde.</string>
+    <string name="recording_aired_now">Enregistrer maintenant</string>
+    <string name="recording_aired_later">Plus tard</string>
+    <string name="recording_aired_failed">Le serveur n’a pas envoyé ce programme : %1$s</string>
+    <string name="recording_days">Supprimer les anciens enregistrements</string>
+    <string name="recording_days_sub">Les enregistrements sont supprimés tout seuls après ce délai. Sur chaque appareil, il compte à partir du jour où vous le choisissez</string>
+    <string name="recording_days_after">Après %1$s jours</string>
+    <string name="recording_deletes">Sera supprimé : %1$s</string>
     <string name="recording_exact_alarm">Pour démarrer les enregistrements à l\'heure avec l\'appli fermée, autorisez les alarmes et rappels</string>
     <string name="recording_allow">Autoriser</string>
     <string name="merge_variants">Fusionner les versions d\'une même chaîne</string>

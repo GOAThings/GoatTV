@@ -897,6 +897,15 @@
     <string name="recording_padding_before">Inizia le registrazioni prima</string>
     <string name="recording_padding_after">Termina le registrazioni dopo</string>
     <string name="recording_padding_sub">Gli orari della guida sono raramente esatti</string>
+    <string name="recording_waits">Aspetta che nessuno stia guardando</string>
+    <string name="recording_aired_ask">Il tuo fornitore consente una sola connessione. Registra ora e il canale si ferma fino alla fine, o più tardi, quando nessuno guarda.</string>
+    <string name="recording_aired_now">Registra ora</string>
+    <string name="recording_aired_later">Più tardi</string>
+    <string name="recording_aired_failed">Il server non ha inviato questo programma: %1$s</string>
+    <string name="recording_days">Elimina le vecchie registrazioni</string>
+    <string name="recording_days_sub">Le registrazioni si eliminano da sole dopo questo tempo. Su ogni dispositivo si conta dal giorno in cui lo scegli</string>
+    <string name="recording_days_after">Dopo %1$s giorni</string>
+    <string name="recording_deletes">Verrà eliminata: %1$s</string>
     <string name="recording_exact_alarm">Per avviare le registrazioni in orario con l\'app chiusa, consenti sveglie e promemoria</string>
     <string name="recording_allow">Consenti</string>
     <string name="merge_variants">Unisci le versioni dello stesso canale</string>

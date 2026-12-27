@@ -174,6 +174,10 @@ enum CoreTests {
         ("recordingWriterFollowsLiveUntilTheEnd", recordingWriterFollowsLiveUntilTheEnd),
         ("recordingWriterStopsAndKeepsWhatItHas", recordingWriterStopsAndKeepsWhatItHas),
         ("recordingWriterSegmentsSpaceAndNothing", recordingWriterSegmentsSpaceAndNothing),
+        ("airedWriterContinuesWhereItStopped", airedWriterContinuesWhereItStopped),
+        ("airedRecordingRules", airedRecordingRules),
+        ("oldRecordingsGoAfterTheChosenDays", oldRecordingsGoAfterTheChosenDays),
+        ("groupRulesOnlyChangeWhatIsShown", groupRulesOnlyChangeWhatIsShown),
     ]
 
     /// Os limites do guia da conta trazem a frase do servidor; os outros erros ficam como estavam.

@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import UIKit.UIGestureRecognizerSubclass
 
 /// ← e → do comando enquanto estão carregados: [down] logo ao carregar, [held] de pouco em pouco enquanto não se largam (true: para a frente), e [up] ao
 /// largar. Só vê: a tecla segue para quem é, e um deslize no comando não conta.
@@ -12,76 +11,58 @@ struct HeldArrows: UIViewRepresentable {
     let up: () -> Void
 
     func makeUIView(context: Context) -> Catcher { Catcher() }
+    func updateUIView(_ view: Catcher, context: Context) { view.keys = self }
 
-    func updateUIView(_ view: Catcher, context: Context) {
-        view.keys.first = first
-        view.keys.every = every
-        view.keys.down = down
-        view.keys.held = held
-        view.keys.up = up
-    }
-
-    final class Catcher: UIView {
-        let keys = Keys(target: nil, action: nil)
+    final class Catcher: UIView, UIGestureRecognizerDelegate {
+        var keys: HeldArrows?
+        private var presses: [UILongPressGestureRecognizer] = []
+        private var task: Task<Void, Never>?
 
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            keys.view?.removeGestureRecognizer(keys)
-            keys.stop()
-            keys.cancelsTouchesInView = false
-            keys.delaysTouchesBegan = false
-            keys.delaysTouchesEnded = false
-            keys.delegate = keys
-            window?.addGestureRecognizer(keys)
-        }
-    }
-
-    final class Keys: UIGestureRecognizer, UIGestureRecognizerDelegate {
-        var first = 0.4, every = 0.8
-        var down: () -> Void = {}
-        var held: (Bool) -> Void = { _ in }
-        var up: () -> Void = {}
-        private var task: Task<Void, Never>?
-
-        func stop() {
-            guard let task else { return }
-            task.cancel()
-            self.task = nil
-            up()
-        }
-
-        override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent) {
             stop()
-            guard let key = presses.first(where: { $0.type == .leftArrow || $0.type == .rightArrow }) else {
-                state = .failed
-                return
+            for press in presses { press.view?.removeGestureRecognizer(press) }
+            presses = []
+            guard let window else { return }
+            // (Um por tecla: um só para as duas não diz qual foi.)
+            for type in [UIPress.PressType.leftArrow, .rightArrow] {
+                let press = UILongPressGestureRecognizer(target: self, action: #selector(pressed))
+                press.minimumPressDuration = 0
+                press.allowedPressTypes = [NSNumber(value: type.rawValue)]
+                press.cancelsTouchesInView = false
+                press.delegate = self
+                window.addGestureRecognizer(press)
+                presses.append(press)
             }
-            let forward = key.type == .rightArrow
-            down()
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
+        @objc private func pressed(_ press: UILongPressGestureRecognizer) {
+            switch press.state {
+            case .began: start(forward: press === presses.last)
+            case .ended, .cancelled, .failed: stop()
+            default: break
+            }
+        }
+
+        private func start(forward: Bool) {
+            stop()
+            keys?.down()
             task = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(self?.first ?? 0))
-                while !Task.isCancelled {
-                    self?.held(forward)
-                    try? await Task.sleep(for: .seconds(self?.every ?? 1))
+                try? await Task.sleep(for: .seconds(self?.keys?.first ?? 0))
+                while !Task.isCancelled, let keys = self?.keys {
+                    keys.held(forward)
+                    try? await Task.sleep(for: .seconds(keys.every))
                 }
             }
         }
 
-        override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent) {
-            stop()
-            state = .failed
+        private func stop() {
+            guard let task else { return }
+            task.cancel()
+            self.task = nil
+            keys?.up()
         }
-
-        override func pressesCancelled(_ presses: Set<UIPress>, with event: UIPressesEvent) {
-            stop()
-            state = .failed
-        }
-
-        override func reset() {
-            super.reset()
-            stop()
-        }
-
-        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 }

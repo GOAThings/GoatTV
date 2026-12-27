@@ -2,7 +2,7 @@
 # Os canais de demonstração a darem em direto a sério: bocados de quatro filmes livres, às voltas e ao ritmo do relógio (ver
 # UITests/Demo/live-channels.py). Os endereços da lista de sempre são filmes inteiros: chegam todos de uma vez, acabam, e o canal volta a ligar.
 # O canal cujo bocado não se conseguir ir buscar fica com o endereço de sempre. Uso (de qualquer pasta):
-#   scripts/live-channels.sh pieces         corta os bocados que faltarem para build/live
+#   scripts/live-channels.sh pieces [<um>]  corta os bocados que faltarem (ou só esse) para build/live
 #   scripts/live-channels.sh list <lista>   a lista, com os endereços deles
 #   scripts/live-channels.sh serve          dá-os em http://127.0.0.1:8766 (fica a correr)
 set -u
@@ -24,9 +24,16 @@ steel-1 $STEEL 24 Orbit Movies
 steel-2 $STEEL 300 Atlas Plus|Meadow
 steel-3 $STEEL 480 Arena Sport 1
 dream-1 $DREAM 60 Reel 24
-dream-2 $DREAM 300 Daily World|Dusk TV
+dream-2 $DREAM 300 Daily World
 sintel-1 $SINTEL 12 Nova Films
+clock - 0 Dusk TV
 LIST
+}
+
+# O canal do relógio: as horas e o número de cada imagem escritos nela, e um som. (É o que tem arquivo, ver live-channels.py.)
+clock() {
+    ffmpeg -v error -y -f lavfi -i testsrc2=size=640x360:rate=25:duration=600 -f lavfi -i sine=frequency=330:sample_rate=48000:duration=600 -c:v libx264 -preset veryfast \
+        -b:v 350k -g 25 -pix_fmt yuv420p -c:a aac -b:a 64k -f mpegts "$1" </dev/null
 }
 
 case "${1:-}" in
@@ -35,6 +42,8 @@ pieces)
     command -v ffmpeg >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ffmpeg >build/live/brew.log 2>&1
     while read -r name film start _; do
         [ -s "build/live/$name.ts" ] && continue
+        [ -n "${2:-}" ] && [ "$name" != "$2" ] && continue
+        if [ "$name" = clock ]; then clock build/live/clock.part && mv build/live/clock.part build/live/clock.ts & continue; fi
         ffmpeg -v error -y -rw_timeout 30000000 -ss "$start" -i "$film" -t $SECONDS_EACH -map 0:v:0 -map 0:a:0 -c copy -f mpegts "build/live/$name.part" \
             </dev/null && mv "build/live/$name.part" "build/live/$name.ts" &
     done < <(pieces)

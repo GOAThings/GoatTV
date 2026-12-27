@@ -509,6 +509,7 @@ struct PlayerScreen: View {
             CrashNotice()
             ZapNotice(connecting: connecting, shown: zapInIsland && !away, token: model.zapCount, stay: Double(model.prefs.infoSeconds))
             SwitchNotice()
+            AiredNotice()
             PlannedRecordingNotice()
             SleepNotice(seconds: sleepWarning)
             StillWatchingNotice()
@@ -647,12 +648,13 @@ struct PlayerScreen: View {
         }
         // Guia, Definições ou painéis por cima: o aviso sai (não fica escondido à espera).
         .onChange(of: panel) { _, now in if now != .none { netHint = false } }
-        // Um cartão de gravação que aparece fecha o que estiver aberto por cima do vídeo (fica ele com o foco).
-        .onChange(of: model.switchPrompt?.id) { _, id in
-            guard id != nil else { return }
+        // Um cartão de gravação que aparece fecha o que estiver aberto por cima do vídeo (fica ele com o foco). Ao parar para gravar um programa que já
+        // deu, quanto falta vê-se no lugar do guia, ou da lista, de onde se pediu.
+        .onChange(of: [model.switchPrompt?.id.uuidString, model.airedHold]) { _, now in
+            guard now.contains(where: { $0 != nil }) else { return }
             hud = false
             tvGuide = false
-            if panel != .none { panel = .none }
+            if panel != .none { closePanel() }
         }
         .defaultFocus($focus, .surface)
         .onAppear {

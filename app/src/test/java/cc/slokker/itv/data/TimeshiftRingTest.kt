@@ -462,3 +462,48 @@ class TimeshiftRingTest {
         assertTrue(error is java.io.InterruptedIOException)
     }
 }
+
+/** A hora das imagens no TS: não se deixa enganar por um relógio (PCR) que anda depressa demais, e o som só conta sem imagem. */
+class TsPictureTimeTest {
+    private fun packet(pid: Int, stream: Int, ptsMs: Long, dtsMs: Long? = null, pcrMs: Long? = null) = ByteArray(188) { 0xFF.toByte() }.also { p ->
+        fun put(at: Int, vararg v: Int) = v.forEachIndexed { i, b -> p[at + i] = b.toByte() }
+        fun time(at: Int, mark: Int, ms: Long) = (ms * 90).let { t -> put(at, mark or ((t shr 29).toInt() and 0x0E) or 1, (t shr 22).toInt(), ((t shr 14).toInt() and 0xFE) or 1, (t shr 7).toInt(), ((t shl 1).toInt() and 0xFE) or 1) }
+        put(0, 0x47, 0x40 or (pid shr 8), pid and 0xFF, if (pcrMs == null) 0x10 else 0x30)
+        var at = 4
+        if (pcrMs != null) {
+            val b = pcrMs * 90
+            put(4, 7, 0x10, (b shr 25).toInt(), (b shr 17).toInt(), (b shr 9).toInt(), (b shr 1).toInt(), ((b and 1).toInt() shl 7) or 0x7E, 0)
+            at = 12
+        }
+        put(at, 0, 0, 1, stream, 0, 0, 0x80, if (dtsMs == null) 0x80 else 0xC0, 10)
+        time(at + 9, if (dtsMs == null) 0x20 else 0x30, ptsMs)
+        dtsMs?.let { time(at + 14, 0x10, it) }
+    }
+
+    @org.junit.Test
+    fun `counts pictures and not the clock`() {
+        val times = ArrayList<Pair<Long, Long>>()
+        val clock = ArrayList<Long>()
+        val scanner = TsScanner(onTime = { offset, ms -> times += offset to ms }) { _, ms -> clock += ms }
+        val data = (0 until 50).flatMap { i ->
+            listOf(packet(257, 0xC0, 5_000L + i * 40), packet(256, 0xE0, 1_080L + i * 40, 1_000L + i * 40, pcrMs = 1_000L + i * 60))
+        }.fold(ByteArray(0)) { a, b -> a + b }
+        // Aos bocados, como chega da rede.
+        for (at in data.indices step 700) scanner.feed(data, at, minOf(700, data.size - at))
+        // O primeiro é de som; daí em diante, só as imagens.
+        val pictures = times.drop(1)
+        org.junit.Assert.assertEquals(5_000L, times.first().second)
+        org.junit.Assert.assertEquals((0 until 50).map { 1_000L + it * 40 }, pictures.map { it.second })
+        org.junit.Assert.assertEquals((0 until 50).map { it * 376L + 188 }, pictures.map { it.first })
+        org.junit.Assert.assertEquals(1_000L + 49 * 60, clock.last())
+    }
+
+    @org.junit.Test
+    fun `a radio channel counts by its sound`() {
+        val times = ArrayList<Long>()
+        val scanner = TsScanner(onTime = { _, ms -> times += ms }) { _, _ -> }
+        val data = (0 until 10).map { packet(257, 0xC0, 95_443_000L + it * 24) }.fold(ByteArray(0)) { a, b -> a + b }
+        scanner.feed(data, 0, data.size)
+        org.junit.Assert.assertEquals((0 until 10).map { 95_443_000L + it * 24 }, times)
+    }
+}

@@ -41,6 +41,8 @@ public struct RecordingInfo: Equatable, Sendable {
     public var scheduledId: String?
     /// O grupo do canal: com outra lista aberta não se sabia se estava bloqueado (ver [RecordingLock]). nil nas de versões antigas.
     public var groupId: String?
+    /// Quando ficou guardada, se não foi ao acabar de dar: um programa que já tinha dado (ver AiredRecording).
+    public var savedAtMs: Int64?
 
     public var durationMs: Int64 { max(0, fileEndMs - fileStartMs) }
     public var recording: Bool { state == RecordingState.recording }
@@ -55,7 +57,7 @@ public struct RecordingInfo: Equatable, Sendable {
             "programmeStartMs": n(programmeStartMs), "programmeEndMs": n(programmeEndMs), "startMs": n(startMs), "endMs": n(endMs),
             "fileStartMs": n(fileStartMs), "fileEndMs": n(fileEndMs), "mediaStartMs": n(mediaStartMs), "mediaEndMs": n(mediaEndMs),
             "bytes": n(bytes), "state": .string(state), "reason": opt(reason), "gaps": .number(Double(gaps)), "scheduledId": opt(scheduledId),
-            "groupId": opt(groupId),
+            "groupId": opt(groupId), "savedAtMs": savedAtMs.map(n) ?? .null,
         ])
     }
 
@@ -85,12 +87,14 @@ public struct RecordingInfo: Equatable, Sendable {
         gaps = o["gaps"]?.int ?? 0
         scheduledId = o["scheduledId"]?.string
         groupId = o["groupId"]?.string
+        savedAtMs = o["savedAtMs"]?.double.flatMap { $0.isFinite ? Int64($0) : nil }
     }
 
     public init(id: String, playlistId: String?, channelKey: String?, channelName: String, logo: String?, title: String,
                 programmeStartMs: Int64, programmeEndMs: Int64, startMs: Int64, endMs: Int64, fileStartMs: Int64, fileEndMs: Int64,
                 mediaStartMs: Int64, mediaEndMs: Int64, bytes: Int64, state: String, reason: String? = nil, gaps: Int = 0,
-                scheduledId: String? = nil, groupId: String? = nil) {
+                scheduledId: String? = nil, groupId: String? = nil, savedAtMs: Int64? = nil) {
+        self.savedAtMs = savedAtMs
         self.id = id
         self.playlistId = playlistId
         self.channelKey = channelKey
@@ -245,6 +249,11 @@ public struct Schedule: Equatable, Sendable {
     /// As margens das Definições, guardadas aqui para se saberem sem as Definições.
     public var paddingBeforeMin = RecordingPlan.paddingBeforeDefault
     public var paddingAfterMin = RecordingPlan.paddingAfterDefault
+    /// Ao fim de quantos dias uma gravação se apaga sozinha (0 = nunca), e desde quando vale neste aparelho (ver [RecordingKeep]).
+    public var keepDays = 0
+    public var keepSinceMs: Int64 = 0
+    /// Os programas que já deram, por gravar ou a meio, pela ordem em que se pediram.
+    public var aired: [AiredProgramme] = []
 
     public init(recordings: [ScheduledRecording] = [], series: [SeriesRule] = [], handled: [String: Int64] = [:]) {
         self.recordings = recordings
@@ -263,6 +272,9 @@ public struct Schedule: Equatable, Sendable {
             "handled": .object(handled.mapValues { .number(Double($0)) }),
             "paddingBeforeMin": .number(Double(paddingBeforeMin)),
             "paddingAfterMin": .number(Double(paddingAfterMin)),
+            "keepDays": .number(Double(keepDays)),
+            "keepSinceMs": .number(Double(keepSinceMs)),
+            "aired": .array(aired.map(\.json)),
         ])
     }
 
@@ -281,6 +293,9 @@ public struct Schedule: Equatable, Sendable {
         }
         paddingBeforeMin = padding("paddingBeforeMin", RecordingPlan.paddingBeforeDefault)
         paddingAfterMin = padding("paddingAfterMin", RecordingPlan.paddingAfterDefault)
+        keepDays = o["keepDays"]?.int ?? 0
+        keepSinceMs = o["keepSinceMs"]?.double.flatMap { $0.isFinite ? Int64($0) : nil } ?? 0
+        aired = (o["aired"]?.array ?? []).compactMap(AiredProgramme.init(json:))
     }
 }
 
@@ -711,7 +726,7 @@ extension Schedule {
     var shared: GoatShared.Schedule {
         GoatShared.Schedule(version: Int32(clamping: version), recordings: recordings.map(\.shared), series: series.map(\.shared),
                             handled: handled.mapValues { KotlinLong(value: $0) }, paddingBeforeMin: Int32(clamping: paddingBeforeMin),
-                            paddingAfterMin: Int32(clamping: paddingAfterMin))
+                            paddingAfterMin: Int32(clamping: paddingAfterMin), keepDays: Int32(clamping: keepDays), keepSinceMs: keepSinceMs, aired: aired.map(\.shared))
     }
 }
 

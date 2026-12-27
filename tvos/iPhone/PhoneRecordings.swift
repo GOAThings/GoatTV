@@ -14,7 +14,7 @@ struct PhoneRecordings: View {
     var body: some View {
         let s = model.strings
         let recordings = model.recordings
-        let scheduled = recordings.schedule.recordings
+        let scheduled = recordings.schedule.recordings, aired = recordings.schedule.aired
         let recorded = recordings.list
         NavigationStack {
             List {
@@ -24,11 +24,24 @@ struct PhoneRecordings: View {
                     Label(s.r("recordings_free", phoneSizeLabel(free)), systemImage: "internaldrive")
                         .font(.goat(.footnote)).foregroundStyle(Theme.textDim)
                 }
-                if scheduled.isEmpty && recorded.isEmpty {
+                if scheduled.isEmpty && aired.isEmpty && recorded.isEmpty {
                     Text(s.r("recordings_empty")).foregroundStyle(Theme.textFaint)
                 }
-                if !scheduled.isEmpty {
+                if !scheduled.isEmpty || !aired.isEmpty {
                     Section(s.r("recordings_scheduled")) {
+                        // Os que já deram, por gravar (ou a gravar-se agora).
+                        ForEach(aired, id: \.id) { p in
+                            HStack(spacing: 12) {
+                                Image(systemName: "record.circle").foregroundStyle(.red)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(p.title).lineLimit(1)
+                                    Text(model.airedLine(p)).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(2)
+                                }
+                            }
+                            .swipeActions {
+                                Button(s.r("cancel_recording"), role: .destructive) { model.cancelAired(p.id) }
+                            }
+                        }
                         ForEach(scheduled, id: \.id) { r in
                             HStack(spacing: 12) {
                                 Image(systemName: r.seriesId != nil ? "record.circle.fill" : "record.circle").foregroundStyle(.red)
@@ -59,7 +72,8 @@ struct PhoneRecordings: View {
                                     if running { Circle().fill(Color.red).frame(width: 10, height: 10) }
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(info.title).foregroundStyle(Theme.text).lineLimit(1)
-                                        Text(phoneRecordingLine(s, info)).font(.goat(.footnote)).foregroundStyle(Theme.textFaint).lineLimit(1)
+                                        Text([phoneRecordingLine(s, info), model.deletesLine(info)].compactMap { $0 }.joined(separator: " · ")).font(.goat(.footnote)).foregroundStyle(Theme.textFaint)
+                                            .lineLimit(model.deletesLine(info) == nil ? 1 : 2)
                                     }
                                     Spacer(minLength: 0)
                                     // De um canal com PIN: o cadeado, como na lista de canais.

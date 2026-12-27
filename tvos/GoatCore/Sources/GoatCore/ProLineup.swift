@@ -53,7 +53,7 @@ public enum ProLineup {
         for m in members {
             sources.playlist(playlistId: m.playlist.id)
             for c in m.channels + m.hidden {
-                sources.channel(key: c.key, name: c.name, group: m.categoryName(c.categoryId))
+                sources.channel(key: c.key, name: c.name, group: m.listedName(c.categoryId))
             }
         }
         let r = AppleBridge.shared.proBuild(lineupId: lineupId, sources: sources)

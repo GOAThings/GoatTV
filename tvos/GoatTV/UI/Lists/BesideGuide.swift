@@ -76,10 +76,10 @@ struct BesideGuide: View {
 
     /// A gravar, com lembrete, ou que se pode ver outra vez.
     private func sign(_ e: EpgEntry) -> String? {
-        guard e.endMs > now else { return model.canCatchup(channel, e) ? "clock.arrow.circlepath" : nil }
         switch model.recordMark(channel, e) {
         case .series: return "record.circle.fill"
         case .one: return "record.circle"
+        case .unmarked where e.endMs <= now: return model.canCatchup(channel, e) ? "clock.arrow.circlepath" : nil
         case .unmarked: return e.startMs > now && model.hasReminder(channel, e) ? "bell.fill" : nil
         }
     }
@@ -134,10 +134,10 @@ struct BesideGuide: View {
         }
     }
 
-    /// Manter OK num programa que não acabou: gravar, gravar a série ou desmarcar.
+    /// Manter OK num programa que não acabou, ou que o servidor ainda tem: gravar, gravar a série ou desmarcar.
     private func hold(_ e: EpgEntry) {
         touch()
-        guard e.endMs > nowMs(), let piece = wheel.piece(picture: true) else { return }
+        guard model.canRecord(channel, e), let piece = wheel.piece(picture: true) else { return }
         let model = self.model, channel = self.channel, focus = self.focus
         menus.open(from: piece.box, round: piece.round, page: { _ in ChannelRows.programme(channel, e, model) }, back: { focus.wrappedValue = Self.place }) { _ in
             if let image = piece.image { Image(uiImage: image).resizable() }

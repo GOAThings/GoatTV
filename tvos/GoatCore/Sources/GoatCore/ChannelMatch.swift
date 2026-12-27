@@ -43,7 +43,7 @@ public enum ChannelMatch {
 
         /// O canal, com o nome do grupo dele em [content] (para desempatar cópias).
         public init(_ c: Channel, in content: PlaylistContent? = nil) {
-            self.init(key: c.key, name: c.name, epgId: c.epgId, group: content?.categoryName(c.categoryId))
+            self.init(key: c.key, name: c.name, epgId: c.epgId, group: content?.listedName(c.categoryId))
         }
     }
 

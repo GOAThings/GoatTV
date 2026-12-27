@@ -169,6 +169,7 @@ struct GuideView: View {
         }
         .buttonStyle(InvisibleButtonStyle())
         .accessibilityIdentifier("tvguide")
+        .accessibilityValue(GuideView.dayLabel(model.strings, windowStart))
         .focused($focused)
         // Manter OK num programa que ainda não acabou: gravar, gravar a série ou desmarcar (a tecla Menu do Android;
         // o Siri Remote não a tem). O menu sai do bloco dele.
@@ -210,7 +211,7 @@ struct GuideView: View {
     }
 
     private func hold(_ channel: Channel, _ entry: EpgEntry) {
-        guard entry.endMs > nowMs() else { return }
+        guard model.canRecord(channel, entry) else { return }
         let model = self.model, box = spot.box(), wide = max(box.width, PopSizes.remote.narrow)
         menus.open(from: box, round: Corners.side.cell, page: { _ in ChannelRows.programme(channel, entry, model) }, back: { focused = true }) { color in
             // (Num bloco estreito o nome estende-se com a forma.)
@@ -621,7 +622,7 @@ struct GuideView: View {
             } else {
                 Text(s.t("Not available on catch-up", "Sem catch-up")).font(.goat(size: 25)).foregroundStyle(Theme.textFaint)
             }
-            if !onHeader, let e, e.endMs > now { KeyHint(key: s.t("Hold OK", "Manter OK"), label: s.r("record")) }
+            if !onHeader, let e, model.canRecord(ch, e) { KeyHint(key: s.t("Hold OK", "Manter OK"), label: s.r("record")) }
             if !onHeader, backToNow, now < windowStart || now >= windowStart + windowMs { KeyHint(key: "▶︎❚❚", label: s.t("Back to now", "Voltar a agora")) }
             if !onHeader, changeDay { KeyHint(key: s.r("hold_sides"), label: s.r("change_day")) }
         }
@@ -761,15 +762,13 @@ private struct GuideRow: View {
             let past = e.endMs <= now
             var icon: String?
             if e.startMs > now, model.hasReminder(channel, e) { icon = "bell.fill" }
-            // Marcado para gravar (ou a gravar): o ícone de gravar (cheio numa série).
-            if e.endMs > now {
-                switch model.recordMark(channel, e) {
-                case .one: icon = "record.circle"
-                case .series: icon = "record.circle.fill"
-                case .unmarked: break
-                }
-            }
             if past, model.canCatchup(channel, e) { icon = "clock.arrow.circlepath" }
+            // Marcado para gravar (ou a gravar): o ícone de gravar (cheio numa série).
+            switch model.recordMark(channel, e) {
+            case .one: icon = "record.circle"
+            case .series: icon = "record.circle.fill"
+            case .unmarked: break
+            }
             list.append(Cell(
                 id: "\(e.startMs)", title: e.title, startLabel: e.startMs >= windowStart ? e.startMs : nil,
                 start: max(e.startMs, windowStart), end: min(e.endMs, windowEnd),

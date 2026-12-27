@@ -895,6 +895,15 @@
     <string name="recording_padding_before">Aufnahmen früher beginnen</string>
     <string name="recording_padding_after">Aufnahmen später beenden</string>
     <string name="recording_padding_sub">Die Zeiten im Programmführer stimmen selten genau</string>
+    <string name="recording_waits">Wartet, bis niemand mehr schaut</string>
+    <string name="recording_aired_ask">Dein Anbieter erlaubt nur eine Verbindung. Nimm jetzt auf, dann stoppt der Sender, bis alles fertig ist, oder später, wenn niemand schaut.</string>
+    <string name="recording_aired_now">Jetzt aufnehmen</string>
+    <string name="recording_aired_later">Später</string>
+    <string name="recording_aired_failed">Der Server hat diese Sendung nicht geschickt: %1$s</string>
+    <string name="recording_days">Alte Aufnahmen löschen</string>
+    <string name="recording_days_sub">Aufnahmen werden nach dieser Zeit von selbst gelöscht. Auf jedem Gerät zählt sie ab dem Tag, an dem du sie wählst</string>
+    <string name="recording_days_after">Nach %1$s Tagen</string>
+    <string name="recording_deletes">Wird gelöscht: %1$s</string>
     <string name="recording_exact_alarm">Damit Aufnahmen bei geschlossener App pünktlich starten, erlaube Wecker und Erinnerungen</string>
     <string name="recording_allow">Erlauben</string>
     <string name="merge_variants">Versionen desselben Senders zusammenfassen</string>

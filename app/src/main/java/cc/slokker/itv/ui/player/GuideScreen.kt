@@ -345,7 +345,7 @@ internal fun TvGuide(
                     }
                     AndroidKeyEvent.KEYCODE_MENU, AndroidKeyEvent.KEYCODE_MEDIA_RECORD -> {
                         val e2 = slot?.entry
-                        if (!onHeader && ch != null && e2 != null && e2.endMs > System.currentTimeMillis()) onRecord(ch, e2)
+                        if (!onHeader && ch != null && e2 != null && vm.canRecord(ch, e2)) onRecord(ch, e2)
                         true
                     }
                     AndroidKeyEvent.KEYCODE_CHANNEL_UP, AndroidKeyEvent.KEYCODE_PAGE_UP -> {
@@ -666,14 +666,14 @@ private fun GuideHints(vm: AppViewModel, s: Strings, channel: Channel, e: EpgEnt
             vm.canCatchup(channel, e) -> KeyHint("OK", s.watchCatchup)
             else -> Text(s.noCatchup, color = ItvColors.TextFaint, style = MaterialTheme.typography.bodyMedium)
         }
-        // Gravar (o que ainda não acabou): o que o Menu faz a seguir.
-        if (!onHeader && e != null && e.endMs > now) {
+        // Gravar (o que ainda não acabou, ou o que já deu e o servidor tem): o que o Menu faz a seguir.
+        if (!onHeader && e != null && vm.canRecord(channel, e)) {
             val mark = remember(e, marks) { vm.recordMark(channel, e) }
             KeyHint(
                 "≡",
                 when (mark) {
                     AppViewModel.RecordMark.NONE -> s.record
-                    AppViewModel.RecordMark.ONE -> s.recordSeries
+                    AppViewModel.RecordMark.ONE -> if (e.endMs > now) s.recordSeries else s.cancelRecording
                     AppViewModel.RecordMark.SERIES -> s.cancelRecording
                 },
             )
@@ -906,7 +906,7 @@ private fun GuideTimeline(
             for (e in visible) {
                 val past = e.endMs <= now
                 val icon = when {
-                    e.endMs > now && vm.recordMark(channel, e) != AppViewModel.RecordMark.NONE -> ICON_REC
+                    vm.recordMark(channel, e) != AppViewModel.RecordMark.NONE -> ICON_REC
                     e.startMs > now && vm.hasReminder(channel, e) -> ICON_BELL
                     past && vm.canCatchup(channel, e) -> ICON_HISTORY
                     else -> ICON_NONE

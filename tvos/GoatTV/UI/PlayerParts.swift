@@ -249,15 +249,18 @@ struct IdleOverlay: View {
             EmptyView()
             #endif
         case .stopped:
-            card(title: s.r("idle_stopped_title"), text: nil, button: s.r("idle_watch_again"), scrim: 0.95) { model.watchAgain() }
+            // Parou-se para gravar um programa que já deu, ou por não estar ninguém a ver.
+            let held = model.airedHeld
+            card(title: held?.title ?? s.r("idle_stopped_title"), text: held?.percent, button: s.r("idle_watch_again"), scrim: 0.95,
+                 icon: held.map { $0.on ? "record.circle" : "checkmark.circle.fill" }, tint: held?.on == true ? .red : .green) { model.watchAgain() }
         }
     }
 
-    private func card(title: String, text: String?, button: String, scrim: Double, action: @escaping () -> Void) -> some View {
+    private func card(title: String, text: String?, button: String, scrim: Double, icon: String? = nil, tint: Color = .secondary, action: @escaping () -> Void) -> some View {
         ZStack {
             Color.black.opacity(scrim).ignoresSafeArea()
             VStack(spacing: 20) {
-                Image(systemName: "moon.zzz.fill").font(.largeTitle).foregroundStyle(.secondary)
+                Image(systemName: icon ?? "moon.zzz.fill").font(.largeTitle).foregroundStyle(icon == nil ? .secondary : tint)
                 Text(title).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
                 if let text {
                     Text(text).font(.goat(.headline)).foregroundStyle(.secondary).monospacedDigit()

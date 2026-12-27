@@ -231,6 +231,15 @@ object SettingsCatalog {
         tv = Place(TvPage.PLAYBACK, 20, TvSection.RECORDINGS),
         phone = Place(PhonePage.PLAYBACK, 20, PhoneSection.RECORDINGS),
     )
+    /** Apagar sozinhas as gravações antigas (ver RecordingKeep). */
+    val RECORD_KEEP = Setting.Choice(
+        Prefs.Key.RECORD_KEEP_DAYS, { it.recordingDays },
+        options = { s -> Prefs.KeepDays.OPTIONS.map<Int, Pair<Any?, String>> { it to if (it == 0) s.never else s.recordingDaysAfter(it) } },
+        read = { it.prefs.recordKeepDays },
+        subtitle = { it.recordingDaysSub },
+        tv = Place(TvPage.PLAYBACK, 25, TvSection.RECORDINGS),
+        phone = Place(PhonePage.PLAYBACK, 25, PhoneSection.RECORDINGS),
+    )
     /** Onde gravar (no aparelho ou num disco USB): é deste aparelho, não vai para a conta. */
     val RECORD_STORAGE = Setting.Custom(
         "record_storage",
@@ -614,7 +623,7 @@ object SettingsCatalog {
         SURROUND, AUDIO_DELAY, AUDIO_DELAY_AUTO, AUDIO_LEVEL, AUDIO_VOICES, AUDIO_LANGUAGE, SUBTITLE_LANGUAGE, SUBTITLE_SIZE, SUBTITLE_STYLE, SUBTITLE_POSITION, PICTURE_BRIGHTNESS, PICTURE_CONTRAST, PICTURE_SATURATION, PICTURE_SHARPNESS, UPSCALE, PICTURE_RESET, AUDIO_DECODER, PIP, BACKGROUND_AUDIO, USER_AGENT, AUTO_START, EXIT_CONFIRM, IDLE_STOP, MOBILE_DATA_QUALITY, UP_DOWN, REVERSE_ZAP, ZAP_DELAY, KEY_RED, KEY_GREEN, KEY_YELLOW, KEY_BLUE, REMINDER_SWITCH, EPG_PAST, EPG_FUTURE, INFO_SECONDS, HUD_RECENTS, STARTUP, PHONE_STARTUP,
         BACK_ACTION, LANGUAGE, UI_SCALE, TEXT_SIZE, SHOW_NUMBERS, SHOW_LOGOS, LOGO_SOURCE, SORT, VISIBLE_GROUPS, FAVORITE_LISTS, PANEL_STYLE, BESIDE_COLOR, SIDE_BUTTONS, PANEL_WIDTH,
         ACCENT, SELECTOR_STYLE, OUTLINE_COLOR, GLASS_BLUR, GLASS_OPACITY, GUIDE_STYLE, GUIDE_COLOR, OPENING, PANEL_TIMEOUT, EPG_REFRESH, PLAYLIST_REFRESH, EPG_OFFSET, CATCHUP_OFFSET,
-        EPG_IN_LIST, RECORD_PADDING_BEFORE, RECORD_PADDING_AFTER, RECORD_STORAGE,
+        EPG_IN_LIST, RECORD_PADDING_BEFORE, RECORD_PADDING_AFTER, RECORD_KEEP, RECORD_STORAGE,
     )
 
     /** As linhas de uma página da TV, por secção (pela ordem de [TvSection]) e, dentro dela, por [Place.order]. */

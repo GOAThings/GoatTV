@@ -896,6 +896,15 @@
     <string name="recording_padding_before">Start recordings early</string>
     <string name="recording_padding_after">End recordings late</string>
     <string name="recording_padding_sub">Guide times are rarely exact</string>
+    <string name="recording_waits">Waits until nobody is watching</string>
+    <string name="recording_aired_ask">Your provider allows one connection. Record now and the channel stops until it is done, or later, when nobody is watching.</string>
+    <string name="recording_aired_now">Record now</string>
+    <string name="recording_aired_later">Later</string>
+    <string name="recording_aired_failed">The server did not send this programme: %1$s</string>
+    <string name="recording_days">Delete old recordings</string>
+    <string name="recording_days_sub">Recordings are deleted by themselves after this time. On each device it counts from the day you choose it</string>
+    <string name="recording_days_after">After %1$s days</string>
+    <string name="recording_deletes">Will be deleted: %1$s</string>
     <string name="recording_exact_alarm">To start recordings on time with the app closed, allow alarms and reminders</string>
     <string name="recording_allow">Allow</string>
     <string name="merge_variants">Merge versions of the same channel</string>

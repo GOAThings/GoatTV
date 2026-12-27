@@ -8,12 +8,15 @@ struct IdleOverlay: View {
 
     var body: some View {
         if model.idlePhase == .stopped {
-            let s = model.strings
+            let s = model.strings, held = model.airedHeld
             ZStack {
                 Color.black.opacity(0.92).ignoresSafeArea()
                 VStack(spacing: 14) {
-                    Image(systemName: "moon.zzz.fill").font(.system(size: 38)).foregroundStyle(OnPicture.dim)
-                    Text(s.r("idle_stopped_title")).font(.goat(size: 26, weight: .bold)).multilineTextAlignment(.center)
+                    // Parou-se para gravar um programa que já deu (quanto falta), ou por não estar ninguém a ver.
+                    Image(systemName: held.map { $0.on ? "record.circle" : "checkmark.circle.fill" } ?? "moon.zzz.fill").font(.system(size: 38))
+                        .foregroundStyle(held.map { $0.on ? IslandColors.red : IslandColors.green } ?? OnPicture.dim)
+                    Text(held?.title ?? s.r("idle_stopped_title")).font(.goat(size: 26, weight: .bold)).multilineTextAlignment(.center)
+                    if let percent = held?.percent { Text(percent).font(.goat(size: 19, weight: .semibold)).monospacedDigit().foregroundStyle(OnPicture.dim) }
                     HudBarButton(symbol: "play.fill", title: s.r("idle_watch_again"), size: .full, main: true) { model.watchAgain() }
                         .keyboardShortcut(.defaultAction).padding(.top, 12)
                 }

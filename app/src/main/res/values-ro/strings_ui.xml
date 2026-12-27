@@ -893,6 +893,15 @@
     <string name="recording_padding_before">Începe înregistrările mai devreme</string>
     <string name="recording_padding_after">Termină înregistrările mai târziu</string>
     <string name="recording_padding_sub">Orele din ghid sunt rareori exacte</string>
+    <string name="recording_waits">Așteaptă până nu se uită nimeni</string>
+    <string name="recording_aired_ask">Furnizorul tău permite o singură conexiune. Înregistrează acum și canalul se oprește până la final, sau mai târziu, când nu se uită nimeni.</string>
+    <string name="recording_aired_now">Înregistrează acum</string>
+    <string name="recording_aired_later">Mai târziu</string>
+    <string name="recording_aired_failed">Serverul nu a trimis acest program: %1$s</string>
+    <string name="recording_days">Șterge înregistrările vechi</string>
+    <string name="recording_days_sub">Înregistrările se șterg singure după acest timp. Pe fiecare dispozitiv se numără din ziua în care îl alegi</string>
+    <string name="recording_days_after">După %1$s zile</string>
+    <string name="recording_deletes">Se va șterge: %1$s</string>
     <string name="recording_exact_alarm">Pentru a începe înregistrările la timp cu aplicația închisă, permite alarmele și mementourile</string>
     <string name="recording_allow">Permite</string>
     <string name="merge_variants">Unește versiunile aceluiași canal</string>

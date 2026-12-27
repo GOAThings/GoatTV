@@ -47,6 +47,7 @@ import cc.slokker.itv.recording.RecordingAlarm
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
+import cc.slokker.itv.ui.player.airedLine
 import cc.slokker.itv.ui.player.recordingLine
 import cc.slokker.itv.ui.player.scheduledLine
 import cc.slokker.itv.ui.player.sizeLabel
@@ -67,6 +68,7 @@ internal fun RecordingsPage(vm: AppViewModel, onBack: () -> Unit, page: Boolean 
     val list by vm.recordingList.collectAsStateWithLifecycle()
     val schedule by vm.recordingSchedule.collectAsStateWithLifecycle()
     val active by vm.activeRecordings.collectAsStateWithLifecycle()
+    val airedNow by vm.airedNow.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf<String?>(null) }
     val activeIds = active.map { it.info.id }.toSet()
     val free = remember(list) { vm.recordingFreeBytes() }
@@ -93,10 +95,17 @@ internal fun RecordingsPage(vm: AppViewModel, onBack: () -> Unit, page: Boolean 
                     }
                 }
             }
-            if (list.isEmpty() && schedule.recordings.isEmpty()) item { Note(s.recordingsEmpty) }
-            if (schedule.recordings.isNotEmpty()) {
+            if (list.isEmpty() && schedule.recordings.isEmpty() && schedule.aired.isEmpty()) item { Note(s.recordingsEmpty) }
+            if (schedule.recordings.isNotEmpty() || schedule.aired.isNotEmpty()) {
                 item {
                     Section(s.recordingsScheduled) {
+                        schedule.aired.forEach { p ->
+                            val key = "a:" + p.id
+                            RowLine(
+                                ItvIcons.Record, PhoneColors.LiveRed, p.title, if (confirm == key) s.pressAgainToConfirm else airedLine(s, p, airedNow), ItvIcons.Close, onClick = {},
+                                onAction = { if (confirm == key) vm.cancelAired(p.id) else confirm = key },
+                            )
+                        }
                         schedule.recordings.forEach { r -> ScheduledRow(vm, r, confirm == "s:" + r.id) { confirm = "s:" + r.id } }
                     }
                 }
@@ -106,7 +115,7 @@ internal fun RecordingsPage(vm: AppViewModel, onBack: () -> Unit, page: Boolean 
                     Section(s.recordingsRecorded) {
                         list.forEach { info ->
                             val key = "r:" + info.id
-                            RecordingRow(info, running = info.id in activeIds, locked = vm.recordingLocked(info), confirming = confirm == key, onPlay = { onPlay(info) }) {
+                            RecordingRow(info, recordingLine(s, info, schedule), running = info.id in activeIds, locked = vm.recordingLocked(info), confirming = confirm == key, onPlay = { onPlay(info) }) {
                                 when {
                                     info.id in activeIds -> vm.stopRecording(info.id)
                                     confirm == key -> {
@@ -142,13 +151,13 @@ private fun ScheduledRow(vm: AppViewModel, r: ScheduledRecording, confirming: Bo
 }
 
 @Composable
-private fun RecordingRow(info: RecordingInfo, running: Boolean, locked: Boolean, confirming: Boolean, onPlay: () -> Unit, onAction: () -> Unit) {
+private fun RecordingRow(info: RecordingInfo, line: String, running: Boolean, locked: Boolean, confirming: Boolean, onPlay: () -> Unit, onAction: () -> Unit) {
     val s = LocalStrings.current
     RowLine(
         icon = if (running) ItvIcons.Record else ItvIcons.PlayCircle,
         iconTint = if (running) PhoneColors.LiveRed else ItvColors.TextDim,
         title = info.title,
-        sub = if (confirming) s.pressAgainToConfirm else recordingLine(s, info) + if (!running) " · ${sizeLabel(info.bytes)}" else "",
+        sub = if (confirming) s.pressAgainToConfirm else line + if (!running) " · ${sizeLabel(info.bytes)}" else "",
         action = if (running) ItvIcons.Stop else ItvIcons.Delete,
         locked = locked,
         onClick = { if (info.state != RecordingState.FAILED) onPlay() },

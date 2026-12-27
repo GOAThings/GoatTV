@@ -896,6 +896,15 @@
     <string name="recording_padding_before">Zaczynaj nagrania wcześniej</string>
     <string name="recording_padding_after">Kończ nagrania później</string>
     <string name="recording_padding_sub">Godziny w programie TV rzadko są dokładne</string>
+    <string name="recording_waits">Czeka, aż nikt nie będzie oglądać</string>
+    <string name="recording_aired_ask">Twój dostawca pozwala na jedno połączenie. Nagraj teraz, a kanał zatrzyma się do końca, albo później, gdy nikt nie ogląda.</string>
+    <string name="recording_aired_now">Nagraj teraz</string>
+    <string name="recording_aired_later">Później</string>
+    <string name="recording_aired_failed">Serwer nie wysłał tego programu: %1$s</string>
+    <string name="recording_days">Usuwaj stare nagrania</string>
+    <string name="recording_days_sub">Nagrania usuwają się same po tym czasie. Na każdym urządzeniu liczy się od dnia wyboru</string>
+    <string name="recording_days_after">Po %1$s dniach</string>
+    <string name="recording_deletes">Zostanie usunięte: %1$s</string>
     <string name="recording_exact_alarm">Aby nagrania zaczynały się na czas przy zamkniętej aplikacji, zezwól na alarmy i przypomnienia</string>
     <string name="recording_allow">Zezwól</string>
     <string name="merge_variants">Łącz wersje tego samego kanału</string>

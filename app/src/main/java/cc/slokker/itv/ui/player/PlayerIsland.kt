@@ -37,6 +37,7 @@ import cc.slokker.itv.playback.Island
 import cc.slokker.itv.playback.IslandKind
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.formatDuration
+import cc.slokker.itv.ui.common.dayLabel
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
@@ -248,6 +249,26 @@ internal fun SwitchNotice(island: IslandHost, vm: AppViewModel, current: Channel
         }
     }
     Lasting(island, "switch", part, IslandKind.QUESTION)
+}
+
+/** Gravar um programa que já deu com a única ligação ocupada pelo que se vê: já (o canal pára) ou quando ninguém estiver a ver. Voltar desiste. */
+@Composable
+internal fun AiredNotice(island: IslandHost, vm: AppViewModel) {
+    val s = LocalStrings.current
+    val ask by vm.airedAsk.collectAsStateWithLifecycle()
+    val part = ask?.let { p ->
+        remember(p.id, s) {
+            IslandPart(
+                "aired", p.title, "${p.channelName} · ${dayLabel(s, p.startMs)} ${formatTime(p.startMs)}", vm.channelOf(p.playlistId, p.channelKey),
+                end = IslandEnd.Mark(ItvIcons.RecordRing, IslandColors.Red),
+                card = IslandCard(
+                    s.recordingAiredAsk, buttons = listOf(IslandButton(s.recordingAiredNow) { vm.answerAired(true) }, IslandButton(s.recordingAiredLater) { vm.answerAired(false) }),
+                    onBack = { vm.cancelAired(p.id) }, modal = true,
+                ),
+            )
+        }
+    }
+    Lasting(island, "aired", part, IslandKind.QUESTION)
 }
 
 /** Uma gravação marcada noutro canal quase a começar: sem resposta, muda-se sozinho. [onSwitch]: respondeu-se que sim. */

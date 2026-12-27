@@ -897,6 +897,15 @@
     <string name="recording_padding_before">Empezar las grabaciones antes</string>
     <string name="recording_padding_after">Terminar las grabaciones después</string>
     <string name="recording_padding_sub">Las horas de la guía rara vez son exactas</string>
+    <string name="recording_waits">Espera a que nadie esté viendo</string>
+    <string name="recording_aired_ask">Tu proveedor permite una sola conexión. Graba ahora y el canal se detiene hasta terminar, o más tarde, cuando nadie esté viendo.</string>
+    <string name="recording_aired_now">Grabar ahora</string>
+    <string name="recording_aired_later">Más tarde</string>
+    <string name="recording_aired_failed">El servidor no envió este programa: %1$s</string>
+    <string name="recording_days">Borrar grabaciones antiguas</string>
+    <string name="recording_days_sub">Las grabaciones se borran solas después de este tiempo. En cada dispositivo cuenta desde el día en que lo eliges</string>
+    <string name="recording_days_after">Después de %1$s días</string>
+    <string name="recording_deletes">Se borrará: %1$s</string>
     <string name="recording_exact_alarm">Para que las grabaciones empiecen a tiempo con la app cerrada, permite alarmas y recordatorios</string>
     <string name="recording_allow">Permitir</string>
     <string name="merge_variants">Unir versiones del mismo canal</string>

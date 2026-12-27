@@ -106,7 +106,7 @@ internal fun BesideGuide(channel: Channel, open: Boolean, vm: AppViewModel, face
                     KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> keys.first.on(e, onHold = null) { act() }
                     // Menu (≡) ou a tecla de gravar: gravar → a série → desmarcar (como no guia).
                     KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_MEDIA_RECORD -> keys.second.on(e, onHold = null) {
-                        shown.getOrNull(state.at)?.takeIf { it.endMs > System.currentTimeMillis() }?.let { vm.cycleRecording(channel, it) }
+                        shown.getOrNull(state.at)?.takeIf { vm.canRecord(channel, it) }?.let { vm.cycleRecording(channel, it) }
                     }
                     else -> false
                 }
@@ -132,13 +132,11 @@ internal fun BesideGuide(channel: Channel, open: Boolean, vm: AppViewModel, face
 }
 
 /** O sinal de um programa: a gravar, com lembrete, ou que se pode ver outra vez. */
-private fun sign(vm: AppViewModel, channel: Channel, e: EpgEntry, now: Long) = when {
-    e.endMs <= now -> ItvIcons.History.takeIf { vm.canCatchup(channel, e) }
-    else -> when (vm.recordMark(channel, e)) {
-        AppViewModel.RecordMark.SERIES -> ItvIcons.RecordSeries
-        AppViewModel.RecordMark.ONE -> ItvIcons.Record
-        AppViewModel.RecordMark.NONE -> ItvIcons.Bell.takeIf { e.startMs > now && vm.hasReminder(channel, e) }
-    }
+private fun sign(vm: AppViewModel, channel: Channel, e: EpgEntry, now: Long) = when (vm.recordMark(channel, e)) {
+    AppViewModel.RecordMark.SERIES -> ItvIcons.RecordSeries
+    AppViewModel.RecordMark.ONE -> ItvIcons.Record
+    AppViewModel.RecordMark.NONE ->
+        if (e.endMs <= now) ItvIcons.History.takeIf { vm.canCatchup(channel, e) } else ItvIcons.Bell.takeIf { e.startMs > now && vm.hasReminder(channel, e) }
 }
 
 /** Quanto do que já passou se mostra (para o catch-up). */

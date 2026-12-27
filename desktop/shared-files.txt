@@ -57,6 +57,7 @@ data/recording/RecordingResume.kt
 data/recording/RecordingWriter.kt
 data/stalker/StalkerSource.kt
 data/xtream/XtreamSource.kt
+recording/AiredRecorder.kt
 recording/RecordingConnectionWait.kt
 recording/RecordingManager.kt
 ui/AppNotice.kt

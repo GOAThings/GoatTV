@@ -409,12 +409,15 @@ enum ChannelRows {
         if recording(channel, entry, model) { model.cancelRecordMark(channel, entry) } else { model.recordProgramme(channel, entry) }
     }
 
-    /// Um programa que ainda não acabou: gravá-lo, gravar a série, ou deixar de o gravar.
+    /// Gravar um programa, gravar a série, ou deixar de o gravar. (Um que já deu grava-se do servidor, e não tem série.)
     static func programme(_ channel: Channel, _ entry: EpgEntry, _ model: AppModel) -> PopPage {
         let s = model.strings
         let one = PopItem(id: "record", title: s.r("record"), icon: "record.circle") { model.recordProgramme(channel, entry) }
         let series = PopItem(id: "series", title: s.r("record_series"), icon: "repeat") { model.recordSeries(channel, entry) }
-        let items: [PopItem] = switch model.recordMark(channel, entry) {
+        let aired = entry.endMs <= nowMs(), mark = model.recordMark(channel, entry)
+        let items: [PopItem] = switch mark {
+        case .unmarked where aired: [one]
+        case .one where aired: [PopItem(id: "stop", title: s.r("cancel_recording"), icon: "stop.circle") { model.cancelRecordMark(channel, entry) }]
         case .unmarked: [one, series]
         case .one: [series, PopItem(id: "stop", title: s.r("cancel_recording"), icon: "stop.circle") { model.cancelRecordMark(channel, entry) }]
         case .series: [PopItem(id: "stop", title: s.r("cancel_series"), icon: "stop.circle") { model.cancelRecordMark(channel, entry) }]

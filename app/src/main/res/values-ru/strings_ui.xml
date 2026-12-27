@@ -901,6 +901,15 @@
     <string name="recording_padding_before">Начинать запись раньше</string>
     <string name="recording_padding_after">Заканчивать запись позже</string>
     <string name="recording_padding_sub">Время в телегиде редко бывает точным</string>
+    <string name="recording_waits">Ждёт, пока никто не смотрит</string>
+    <string name="recording_aired_ask">Ваш провайдер разрешает одно подключение. Записать сейчас — канал остановится до конца записи, или позже, когда никто не смотрит.</string>
+    <string name="recording_aired_now">Записать сейчас</string>
+    <string name="recording_aired_later">Позже</string>
+    <string name="recording_aired_failed">Сервер не прислал эту передачу: %1$s</string>
+    <string name="recording_days">Удалять старые записи</string>
+    <string name="recording_days_sub">Записи удаляются сами через это время. На каждом устройстве отсчёт идёт со дня выбора</string>
+    <string name="recording_days_after">Через %1$s дн.</string>
+    <string name="recording_deletes">Будет удалена: %1$s</string>
     <string name="recording_exact_alarm">Чтобы записи начинались вовремя при закрытом приложении, разрешите будильники и напоминания</string>
     <string name="recording_allow">Разрешить</string>
     <string name="merge_variants">Объединять версии одного канала</string>

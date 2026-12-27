@@ -5,9 +5,12 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import cc.slokker.itv.data.EpgEntry
+import cc.slokker.itv.data.recording.AiredProgramme
+import cc.slokker.itv.data.recording.AiredRecording
 import cc.slokker.itv.data.recording.RecordingCut
 import cc.slokker.itv.data.recording.RecordingFiles
 import cc.slokker.itv.data.recording.RecordingInfo
+import cc.slokker.itv.data.recording.RecordingKeep
 import cc.slokker.itv.data.recording.RecordingPlan
 import cc.slokker.itv.data.recording.RecordingPlan.Answer
 import cc.slokker.itv.data.recording.RecordingPlan.Decision
@@ -129,6 +132,30 @@ class RecordingManager(context: Context) {
     /** Quando uma marcada do canal a ver chegou à hora sem o player ainda ter a ligação (acabou de mudar para ele). */
     private val waitingPlayer = HashMap<String, Long>()
 
+    /** Uma gravação que se está a ver não se apaga sozinha (di-lo o ViewModel). */
+    var inUse: (RecordingInfo) -> Boolean = { false }
+
+    /** O programa que já deu a copiar-se agora: um de cada vez. */
+    private var copy: AiredCopy? = null
+
+    /** De onde se pede cada um (não se guarda: os endereços têm a conta). Sem ela, espera que a lista dele abra ([attachAired]). */
+    private val airedSources = HashMap<String, suspend (positionMs: Long) -> AiredSource?>()
+
+    /** Os que o servidor recusou: quantas vezes, e quando se volta a tentar. */
+    private val airedLater = HashMap<String, Pair<Int, Long>>()
+
+    /** Mandou-se acabar com o que já tem. */
+    private val airedFinish = HashSet<String>()
+
+    /** Como se pode ligar agora para gravar um (ver [AiredRecording.room]), dito pelo ViewModel; sem ele, ninguém está a ver. */
+    var airedRoom: ((AiredProgramme) -> Int)? = null
+
+    private val _airedNow = MutableStateFlow<AiredProgramme?>(null)
+
+    /** O que se está a copiar agora, e onde vai (no [schedule] só se toma nota de vez em quando). */
+    val airedNow: StateFlow<AiredProgramme?> = _airedNow.asStateFlow()
+    private var airedNotedAt = 0L
+
     init {
         _schedule.value = files.loadSchedule()
         disk.execute {
@@ -224,7 +251,7 @@ class RecordingManager(context: Context) {
             val result = writer.run()
             main.post { finish(id, result) }
         }, "recording-$id").apply { isDaemon = true }.start()
-        RecordingService.update(app, running.values.map { it.info })
+        RecordingService.update(app, working())
         _events.tryEmit(Event.Started(info))
         Log.i(TAG, "A gravar ${meta.title} (${meta.channelName}) de ${mediaStart / 1000}s, até ${mediaEnd / 1000}s")
     }
@@ -255,7 +282,7 @@ class RecordingManager(context: Context) {
             refreshList()
         }
         info.scheduledId?.let { sid -> updateSchedule { s -> s.copy(recordings = s.recordings.filter { it.id != sid }) } }
-        RecordingService.update(app, running.values.map { it.info })
+        RecordingService.update(app, working())
         _events.tryEmit(Event.Finished(info))
         Log.i(TAG, "Gravação ${info.title}: ${info.state} ${info.reason.orEmpty()} (${info.bytes / 1_048_576} MB, ${info.gaps} buracos)")
         tick()
@@ -263,8 +290,11 @@ class RecordingManager(context: Context) {
 
     /** Volta a mostrar a notificação (ex.: depois de o utilizador dar a autorização das notificações a meio). */
     fun refreshNotification() {
-        if (running.isNotEmpty()) RecordingService.update(app, running.values.map { it.info })
+        if (working().isNotEmpty()) RecordingService.update(app, working())
     }
+
+    /** O que o serviço em primeiro plano mostra: as gravações a decorrer e o programa que já deu que se está a copiar. */
+    fun working(): List<RecordingInfo> = running.values.map { it.info } + listOfNotNull(copy?.programme?.let { airedInfo(it, RecordingState.RECORDING, null) })
 
     /** Pára [id] (fica o que já gravou). */
     fun stop(id: String) {
@@ -276,6 +306,12 @@ class RecordingManager(context: Context) {
 
     fun stopAll() {
         running.keys.toList().forEach(::stop)
+    }
+
+    /** "Parar" na notificação: tudo, também o programa que já deu (fica o que já tem). */
+    fun stopWorking() {
+        stopAll()
+        copy?.programme?.id?.let(::finishAired)
     }
 
     /** A gravação de [id] ainda decorre. */
@@ -299,6 +335,136 @@ class RecordingManager(context: Context) {
         _list.value = files.list()
     }
 
+    // ---- Programas que já deram ([AiredProgramme]) ----------------------------------------------
+
+    internal fun addAired(p: AiredProgramme, source: suspend (positionMs: Long) -> AiredSource?) {
+        airedSources[p.id] = source
+        updateSchedule { s -> s.copy(aired = s.aired + p) }
+        tick()
+    }
+
+    /** [id] passa à frente dos outros (o que se estiver a copiar pára e continua depois). */
+    fun airedFirst(id: String) {
+        updateSchedule { s -> s.copy(aired = s.aired.sortedBy { if (it.id == id) 0 else 1 }) }
+        copy?.takeIf { it.programme.id != id }?.stop()
+        tick()
+    }
+
+    /** A lista de [p] abriu: já se sabe de onde o pedir. */
+    internal fun attachAired(id: String, source: suspend (positionMs: Long) -> AiredSource?) {
+        if (id !in airedSources) airedSources[id] = source
+    }
+
+    fun hasAiredSource(id: String): Boolean = id in airedSources
+
+    /** Desiste de [id] e apaga o que já tinha. */
+    fun cancelAired(id: String) {
+        updateSchedule { s -> s.copy(aired = s.aired.filter { it.id != id }) }
+        airedSources.remove(id)
+        airedLater.remove(id)
+        // A copiar: o ficheiro apaga-se quando ela o largar.
+        copy?.takeIf { it.programme.id == id }?.stop() ?: disk.execute { files.videoFile(id).delete() }
+        tick()
+    }
+
+    /** Fica com o que já tem. */
+    private fun finishAired(id: String) {
+        airedFinish += id
+        copy?.takeIf { it.programme.id == id }?.stop()
+    }
+
+    private fun room(p: AiredProgramme): Int = airedRoom?.invoke(p) ?: AiredRecording.room(watching = watching != null, others = running.size, limit = null)
+
+    private fun tickAired(now: Long) {
+        val queue = _schedule.value.aired
+        copy?.let { c ->
+            // A ligação faz falta (ou deixou de ser preciso ir ao lado): pára onde vai, e continua depois.
+            val room = room(c.programme)
+            val fits = if (c.beside) room != AiredRecording.ROOM_NONE else room == AiredRecording.ROOM_ALONE
+            if (!fits || queue.none { it.id == c.programme.id }) c.stop()
+            return
+        }
+        val next = queue.firstOrNull { it.id in airedSources && (airedLater[it.id]?.second ?: 0L) <= now } ?: return
+        val room = room(next)
+        if (room == AiredRecording.ROOM_NONE) return
+        if (!RecordingSpace.canStart(freeBytes(), null)) return storeAired(next, RecordingReason.LOW_SPACE)
+        val id = next.id
+        val c = AiredCopy(
+            next, beside = room == AiredRecording.ROOM_BESIDE, files.videoFile(id), airedSources.getValue(id), ::freeBytes,
+            onProgress = { ms, bytes -> main.post { noteAired(id, ms, bytes) } },
+            onEnd = { end, ms, bytes -> main.post { endAired(id, end, ms, bytes) } },
+        )
+        copy = c
+        _airedNow.value = next
+        airedNotedAt = now
+        // O serviço primeiro: com a app em segundo plano, é ele que a deixa continuar.
+        RecordingService.update(app, working())
+        c.start()
+        Log.i(TAG, "Aired: ${next.title} (${next.channelName}) a partir de ${next.savedMs / 1000} s${if (c.beside) ", ao lado" else ""}")
+    }
+
+    private fun noteAired(id: String, ms: Long, bytes: Long) {
+        _airedNow.value?.takeIf { it.id == id }?.let { _airedNow.value = it.copy(savedMs = ms, bytes = bytes) }
+        // Se a app acabar a meio, perde-se no máximo isto.
+        val now = System.currentTimeMillis()
+        if (now - airedNotedAt >= AIRED_NOTE_MS) {
+            airedNotedAt = now
+            keepAired(id, ms, bytes)
+        }
+    }
+
+    private fun keepAired(id: String, ms: Long, bytes: Long) {
+        if (_schedule.value.aired.none { it.id == id && (it.savedMs != ms || it.bytes != bytes) }) return
+        updateSchedule { s -> s.copy(aired = s.aired.map { if (it.id == id) it.copy(savedMs = ms, bytes = bytes) else it }) }
+    }
+
+    private fun endAired(id: String, end: AiredCopy.End, ms: Long, bytes: Long) {
+        copy = null
+        _airedNow.value = null
+        keepAired(id, ms, bytes)
+        val p = _schedule.value.aired.firstOrNull { it.id == id }
+        Log.i(TAG, "Aired: ${p?.title} $end aos ${ms / 1000} s (${bytes / 1_048_576} MB)")
+        when {
+            p == null -> disk.execute { files.videoFile(id).delete() }
+            airedFinish.remove(id) -> storeAired(p, RecordingReason.USER)
+            end == AiredCopy.End.PAUSED -> Unit
+            end == AiredCopy.End.DONE -> storeAired(p, null)
+            end == AiredCopy.End.NO_SPACE -> storeAired(p, RecordingReason.LOW_SPACE)
+            end == AiredCopy.End.GONE -> storeAired(p, RecordingReason.CONNECTION)
+            else -> {
+                val tries = (airedLater[id]?.first ?: 0) + 1
+                if (tries >= AIRED_TRIES) storeAired(p, RecordingReason.CONNECTION) else airedLater[id] = tries to System.currentTimeMillis() + AIRED_AGAIN_MS
+            }
+        }
+        RecordingService.update(app, working())
+        tick()
+    }
+
+    /** Passa de por gravar a gravada: inteira ([reason] null), ou com o que se conseguiu. */
+    private fun storeAired(p: AiredProgramme, reason: String?) {
+        val state = when {
+            reason == null -> RecordingState.DONE
+            p.savedMs < AIRED_KEEP_MS -> RecordingState.FAILED
+            else -> RecordingState.STOPPED
+        }
+        val info = airedInfo(p, state, reason).copy(savedAtMs = System.currentTimeMillis())
+        airedSources.remove(p.id)
+        airedLater.remove(p.id)
+        updateSchedule { s -> s.copy(aired = s.aired.filter { it.id != p.id }) }
+        disk.execute {
+            files.write(info)
+            if (state == RecordingState.FAILED) files.videoFile(p.id).delete()
+            refreshList()
+        }
+        _events.tryEmit(Event.Finished(info))
+    }
+
+    private fun airedInfo(p: AiredProgramme, state: String, reason: String?) = RecordingInfo(
+        id = p.id, playlistId = p.playlistId, channelKey = p.channelKey, channelName = p.channelName, logo = p.logo, title = p.title,
+        programmeStartMs = p.startMs, programmeEndMs = p.endMs, startMs = p.fromMs, endMs = p.toMs, fileStartMs = p.fromMs, fileEndMs = p.fromMs + p.savedMs,
+        mediaStartMs = 0, mediaEndMs = p.savedMs, bytes = p.bytes, state = state, reason = reason, groupId = p.groupId,
+    )
+
     // ---- Marcadas ------------------------------------------------------------------------------
 
     private fun updateSchedule(change: (Schedule) -> Schedule) {
@@ -316,6 +482,22 @@ class RecordingManager(context: Context) {
         val s = _schedule.value
         if (s.paddingBeforeMin == beforeMin && s.paddingAfterMin == afterMin) return
         updateSchedule { it.copy(paddingBeforeMin = beforeMin, paddingAfterMin = afterMin) }
+    }
+
+    /** Ao fim de quantos dias se apagam sozinhas (ver [RecordingKeep]). */
+    fun setKeepDays(days: Int) {
+        if (_schedule.value.keepDays != days) updateSchedule { RecordingKeep.with(it, days, System.currentTimeMillis()) }
+    }
+
+    private fun deleteOld(now: Long) {
+        val s = _schedule.value
+        if (s.keepDays <= 0) return
+        for (info in _list.value) {
+            val at = RecordingKeep.deletesAt(info, s.keepDays, s.keepSinceMs) ?: continue
+            if (now < at || info.id in running || inUse(info)) continue
+            Log.i(TAG, "Apagada ao fim de ${s.keepDays} dias: ${info.title}")
+            delete(info.id)
+        }
     }
 
     fun scheduledFor(playlistId: String, channelKey: String, startMs: Long): ScheduledRecording? =
@@ -390,7 +572,7 @@ class RecordingManager(context: Context) {
         tick(startAllowanceMs = RecordingPlan.ALARM_SLACK_MS)
         // Com a app em segundo plano, o serviço só pode começar agora (por causa do alarme), mesmo que a gravação já
         // tenha começado uns segundos antes pela volta normal.
-        if (running.isNotEmpty()) RecordingService.update(app, running.values.map { it.info })
+        if (running.isNotEmpty()) RecordingService.update(app, working())
         RecordingAlarm.arm(app, nextWake())
     }
 
@@ -426,6 +608,8 @@ class RecordingManager(context: Context) {
         updateRingFor()
         val pruned = RecordingPlan.prune(_schedule.value, s.paddingBeforeMin, s.paddingAfterMin, now)
         if (pruned != _schedule.value) updateSchedule { pruned }
+        deleteOld(now)
+        tickAired(now)
     }
 
     private fun skip(r: ScheduledRecording, reason: String?) {
@@ -519,6 +703,14 @@ class RecordingManager(context: Context) {
 
         /** Quanto se espera pelo player que está a abrir o canal da gravação (ver [startScheduled]). */
         private const val PLAYER_WAIT_MS = 6_000L
+
+        /** Um programa que já deu e o servidor recusa agora (outro aparelho a usar a conta): de quanto em quanto se tenta, e quantas vezes. */
+        private const val AIRED_NOTE_MS = 60_000L
+        private const val AIRED_AGAIN_MS = 10 * 60_000L
+        private const val AIRED_TRIES = 36
+
+        /** Com menos do que isto, um que não chegou ao fim não vale a pena guardar. */
+        private const val AIRED_KEEP_MS = 60_000L
 
         /** Uma gravação sem ninguém a ver só precisa de um anel pequeno (uns minutos, para a escrita ir atrás). */
         private const val BACKGROUND_RING_BYTES = 256L * 1024 * 1024

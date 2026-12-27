@@ -907,6 +907,15 @@
     <string name="recording_padding_before">بدء التسجيلات مبكرًا</string>
     <string name="recording_padding_after">إنهاء التسجيلات متأخرًا</string>
     <string name="recording_padding_sub">أوقات الدليل نادرًا ما تكون دقيقة</string>
+    <string name="recording_waits">ينتظر حتى لا يشاهد أحد</string>
+    <string name="recording_aired_ask">يسمح مزوّدك باتصال واحد فقط. سجّل الآن وتتوقف القناة حتى الانتهاء، أو لاحقًا عندما لا يشاهد أحد.</string>
+    <string name="recording_aired_now">سجّل الآن</string>
+    <string name="recording_aired_later">لاحقًا</string>
+    <string name="recording_aired_failed">لم يرسل الخادم هذا البرنامج: %1$s</string>
+    <string name="recording_days">حذف التسجيلات القديمة</string>
+    <string name="recording_days_sub">تُحذف التسجيلات تلقائيًا بعد هذه المدة. وتُحسب على كل جهاز من يوم اختيارها</string>
+    <string name="recording_days_after">بعد %1$s يومًا</string>
+    <string name="recording_deletes">سيُحذف: %1$s</string>
     <string name="recording_exact_alarm">لبدء التسجيلات في الوقت المحدد والتطبيق مغلق، اسمح بالمنبّهات والتذكيرات</string>
     <string name="recording_allow">سماح</string>
     <string name="merge_variants">دمج نسخ القناة نفسها</string>

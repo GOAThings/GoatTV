@@ -39,6 +39,8 @@ data class RecordingInfo(
     val scheduledId: String? = null,
     /** O grupo do canal: com outra lista aberta não se sabia se estava bloqueado (ver [RecordingLock]). null nas de versões antigas. */
     val groupId: String? = null,
+    /** Quando ficou guardada, se não foi ao acabar de dar: um programa que já tinha dado (ver AiredRecording). */
+    val savedAtMs: Long? = null,
 ) {
     val durationMs: Long get() = (fileEndMs - fileStartMs).coerceAtLeast(0)
     val recording: Boolean get() = state == RecordingState.RECORDING
@@ -131,6 +133,11 @@ data class Schedule(
     /** As margens das Definições, guardadas aqui para a app as saber quando acorda sozinha (sem as Definições). */
     val paddingBeforeMin: Int = RecordingPlan.PADDING_BEFORE_DEFAULT,
     val paddingAfterMin: Int = RecordingPlan.PADDING_AFTER_DEFAULT,
+    /** Ao fim de quantos dias uma gravação se apaga sozinha (0 = nunca), e desde quando vale neste aparelho (ver [RecordingKeep]). */
+    val keepDays: Int = 0,
+    val keepSinceMs: Long = 0,
+    /** Os programas que já deram, por gravar ou a meio, pela ordem em que se pediram. */
+    val aired: List<AiredProgramme> = emptyList(),
 ) {
     companion object {
         const val VERSION = 1

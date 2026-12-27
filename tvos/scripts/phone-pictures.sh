@@ -124,6 +124,8 @@ try() { # <pasta das imagens> <testes>...
         "${only[@]}" test-without-building 2>&1 |
         tee "build/$out-tests.log" | grep --line-buffered -E "error: -|^== |Test Case .*(passed|failed)|TEST (EXECUTE )?(SUCCEEDED|FAILED)"
     grep -qE "TEST (EXECUTE )?SUCCEEDED" "build/$out-tests.log" || bad "$out"
+    # O que se gravou, para se ver se falta alguma coisa no ficheiro.
+    cp -R "$(xcrun simctl get_app_container "$SIM" $ID data)/Library/Application Support/recordings" "$OUT/$out/" 2>/dev/null
 }
 
 # Tudo o que há para um aparelho, ou só os testes pedidos em PARTS.

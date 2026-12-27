@@ -37,6 +37,9 @@ struct BesideRecordings: View {
 
     private func extra(_ id: String) -> Extra? {
         let s = model.strings, key = String(id.dropFirst(2))
+        if id.hasPrefix("a:"), model.recordings.schedule.aired.contains(where: { $0.id == key }) {
+            return Extra(label: s.r("cancel_recording"), icon: "xmark") { [model] in model.cancelAired(key) }
+        }
         if id.hasPrefix("s:"), let r = model.recordings.schedule.recordings.first(where: { $0.id == key }) {
             return Extra(label: s.r(r.seriesId != nil ? "cancel_series" : "cancel_recording"), icon: "xmark") { [model] in
                 if let series = r.seriesId { model.cancelSeries(series) } else { model.cancelScheduled(r.id) }
@@ -71,11 +74,12 @@ struct BesideRecordings: View {
             }
             return item
         }
+        let aired = recordings.schedule.aired.map { p in item("a:" + p.id, p.title, model.airedLine(p), p.channelKey, play: nil) }
         let scheduled = recordings.schedule.recordings.map { r in item("s:" + r.id, r.title, scheduledLine(s, r), r.channelKey, play: nil) }
         let recorded = recordings.list.map { info in
-            item("r:" + info.id, info.title, recordingLine(s, info) + " · " + recordingSizeLabel(info.bytes), info.channelKey, locked: model.recordingLocked(info), play: info.state == RecordingState.failed ? nil : { onPlay(info) })
+            item("r:" + info.id, info.title, [recordingLine(s, info), model.deletesLine(info), recordingSizeLabel(info.bytes)].compactMap { $0 }.joined(separator: " · "), info.channelKey, locked: model.recordingLocked(info), play: info.state == RecordingState.failed ? nil : { onPlay(info) })
         }
-        let all = scheduled + recorded
+        let all = aired + scheduled + recorded
         if !all.isEmpty { return all }
         return [BesideItem(row: WheelRow(id: "none", name: s.r("recordings"), tile: .sign("record.circle")), about: s.r("recordings_empty") + " " + warning)]
     }

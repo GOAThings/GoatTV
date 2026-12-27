@@ -86,9 +86,9 @@ final class MacDelegate: NSObject, NSApplicationDelegate {
         guard let model else { return .terminateNow }
         if !model.recordings.active.isEmpty, !stopsRecording(model.strings) { return .terminateCancel }
         model.didEnterBackground()
-        guard !model.recordings.active.isEmpty else { return .terminateNow }
+        guard !model.recordings.active.isEmpty || model.recordings.airedNow != nil else { return .terminateNow }
         Task { @MainActor in
-            for _ in 0..<40 where !model.recordings.active.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+            for _ in 0..<40 where !model.recordings.active.isEmpty || model.recordings.airedNow != nil { try? await Task.sleep(for: .milliseconds(250)) }
             sender.reply(toApplicationShouldTerminate: true)
         }
         return .terminateLater
