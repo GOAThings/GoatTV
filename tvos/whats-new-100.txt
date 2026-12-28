@@ -3,7 +3,7 @@ Record what already aired (iPhone, iPad and Apple TV)
 • If your provider allows only one connection, GoatTV asks: now, and the channel stops until it is done, or later, when nobody is watching. GoatTV has to stay open while it records.
 
 Also new
-• Settings, Playback, Delete old recordings: after 7 to 90 days. Off until you turn it on, and the list tells you the day before.
+• Settings, Playback, Delete old recordings: after 7 to 90 days. Off until you turn it on, and the list says when, starting three days before.
 • The sleep timer can stop at the end of the programme.
 • Apple TV: in the TV guide, hold left or right to jump a day. Search also finds what aired in the last 24 hours.
 
