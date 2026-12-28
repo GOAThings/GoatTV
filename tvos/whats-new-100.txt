@@ -1,7 +1,7 @@
 Mac
 • You can record a programme that is already over, if your provider keeps past programmes: in the TV guide, click it and choose Record.
 • If your provider allows only one connection, GoatTV asks: now, and the channel stops until it is done, or later, when nobody is watching. You can use the rest of the app meanwhile; GoatTV has to stay open.
-• Settings, Playback, Delete old recordings: after 7 to 90 days. Off until you turn it on, and the list tells you the day before.
+• Settings, Playback, Delete old recordings: after 7 to 90 days. Off until you turn it on, and the list says when, starting three days before.
 • The sleep timer can stop at the end of the programme.
 
 It needs macOS 14 or newer, with an Apple chip or Intel.
