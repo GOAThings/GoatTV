@@ -97,6 +97,7 @@ class RecordingFiles(private val dirs: () -> List<File>, private val scheduleFil
             paddingAfterMin = padding("paddingAfterMin", RecordingPlan.PADDING_AFTER_DEFAULT),
             keepDays = s.keepDays,
             keepSinceMs = s.keepSinceMs,
+            told = s.told ?: emptyMap(),
             aired = (s.aired ?: emptyList()).filter { it.id != null && it.toMs > it.fromMs },
         )
     }

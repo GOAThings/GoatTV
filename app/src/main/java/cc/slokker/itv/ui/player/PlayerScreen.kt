@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.key
+import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.playback.HudButton
 import cc.slokker.itv.playback.HudState
 import cc.slokker.itv.ui.state.PlaybackState
@@ -829,7 +830,8 @@ fun PlayerScreen(vm: AppViewModel) {
     // Box em segundo plano / ecrã desligado: parar o stream (e libertar a ligação Xtream). Ao recriar o player
     // (definições) o canal só volta a abrir pelo efeito acima, uma vez.
     LifecycleStartEffect(playback) {
-        playback.onStart()
+        // (Parado, por ninguém ver ou para gravar um programa que já deu, só volta com o "Ver outra vez".)
+        if (vm.idlePhase.value != IdleWatch.STOPPED) playback.onStart()
         vm.onPlayerVisible(true)
         starts++
         onStopOrDispose {

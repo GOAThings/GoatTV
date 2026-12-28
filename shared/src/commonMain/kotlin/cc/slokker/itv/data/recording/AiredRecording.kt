@@ -70,21 +70,30 @@ object AiredRecording {
 }
 
 /**
- * Quanto vídeo passou, pela hora que cada imagem traz. Um salto (outra ligação, um corte no arquivo) não conta: só se somam passos pequenos para a
- * frente.
+ * Quanto vídeo passou, pela hora que cada imagem traz. Um buraco no arquivo (até [MAX_HOLE_MS], e se as imagens seguintes continuarem daí) conta como
+ * passado: senão pedia-se outra vez o fim. Um relógio que recomeça noutro sítio não conta.
  */
 class MediaSpan {
     private var last = -1L
+    private var hole = 0L
     var ms = 0L
         private set
 
     fun onTime(timeMs: Long) {
         val step = timeMs - last
-        if (last >= 0 && step in 0..MAX_STEP_MS) ms += step
+        when {
+            last < 0 -> Unit
+            step in 0..MAX_STEP_MS -> {
+                ms += step + hole
+                hole = 0
+            }
+            else -> hole = step.takeIf { it in 0..MAX_HOLE_MS } ?: 0
+        }
         last = timeMs
     }
 
     private companion object {
         const val MAX_STEP_MS = 5_000L
+        const val MAX_HOLE_MS = 30 * 60_000L
     }
 }

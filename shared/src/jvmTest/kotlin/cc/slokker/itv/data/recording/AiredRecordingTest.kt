@@ -57,6 +57,16 @@ class AiredRecordingTest {
         assertEquals(80 + 40 + 100, span.ms)
     }
 
+    /** Faltam cinco minutos no arquivo: contam como passados, se as imagens seguirem daí. Uma hora perdida no meio, não. */
+    @Test
+    fun aHoleInTheArchiveCounts() {
+        val span = MediaSpan()
+        for (t in listOf(1_000L, 1_040, 301_040, 301_080)) span.onTime(t)
+        assertEquals(300_080, span.ms)
+        for (t in listOf(900_000L, 301_120, 301_160)) span.onTime(t)
+        assertEquals(300_120, span.ms)
+    }
+
     @Test
     fun percentNeverSaysDoneBeforeItIs() {
         val p = AiredProgramme("a", "p", "k", "C", null, "T", 0, 100, 0, 100, savedMs = 100)

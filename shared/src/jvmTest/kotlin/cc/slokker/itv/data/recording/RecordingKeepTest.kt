@@ -40,6 +40,23 @@ class RecordingKeepTest {
         assertEquals(107 * day, RecordingKeep.deletesAt(info(80 * day, saved = 100 * day), keepDays = 7, keepSinceMs = 0))
     }
 
+    /** Um disco que volta a ligar-se com gravações antigas: primeiro a lista diz o dia, e só três dias depois é que se apagam. */
+    @Test
+    fun neverWithoutSayingItFirst() {
+        val on = RecordingKeep.with(Schedule(), 7, nowMs = 100 * day)
+        val old = info(10 * day)
+        assertEquals(on, RecordingKeep.tell(on, listOf(old), nowMs = 103 * day))
+        assertEquals(203 * day, RecordingKeep.due(old, on, nowMs = 200 * day))
+        val told = RecordingKeep.tell(on, listOf(old), nowMs = 200 * day)
+        assertEquals(203 * day, RecordingKeep.due(old, told, nowMs = 202 * day))
+        assertEquals(told, RecordingKeep.tell(told, listOf(old), nowMs = 202 * day))
+        // Um relógio que esteve adiantado: volta a contar.
+        assertEquals(153 * day, RecordingKeep.due(old, RecordingKeep.tell(told, listOf(old), nowMs = 150 * day), nowMs = 150 * day))
+        // Avisada a tempo, sai no dia.
+        val inTime = RecordingKeep.tell(on, listOf(old), nowMs = 104 * day)
+        assertEquals(107 * day, RecordingKeep.due(old, inTime, nowMs = 106 * day))
+    }
+
     @Test
     fun saysTheDayOnlyNearIt() {
         assertFalse(RecordingKeep.soon(10 * day, nowMs = 6 * day))

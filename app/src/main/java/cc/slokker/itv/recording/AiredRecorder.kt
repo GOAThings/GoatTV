@@ -84,6 +84,12 @@ internal class AiredCopy(
                 file.seek(bytes)
                 var stuck = 0
                 while (!stopped) {
+                    // (Um arquivo sem horas que caiu a meio: não se sabe onde ia, começa-se do princípio.)
+                    if (saved == 0L && bytes > 0) {
+                        bytes = 0
+                        file.setLength(0)
+                        file.seek(0)
+                    }
                     val before = saved
                     refused = null
                     val turn = try {
@@ -135,7 +141,7 @@ internal class AiredCopy(
             try {
                 source.open(DataSpec(Uri.parse(candidate.url)))
                 // O que o servidor dá antes do ponto pedido (ele trabalha ao minuto) já está no ficheiro.
-                val turn = copy(source, file, skipMs = (programme.fromMs + from - src.startMs).coerceAtLeast(0))
+                val turn = copy(source, file, skipMs = programme.fromMs + from - src.startMs)
                 if (turn != Turn.NOT_TS || candidate === src.candidates.last()) return turn
             } catch (e: IOException) {
                 last = e
@@ -148,16 +154,18 @@ internal class AiredCopy(
         throw last ?: IOException("sem tentativas")
     }
 
+    /** [skipMs]: quanto o servidor dá antes do ponto onde se vai; negativo se só tem de mais à frente (um portal começa no programa, e não na margem). */
     private fun copy(source: DataSource, file: RandomAccessFile, skipMs: Long): Turn {
-        val base = saved
+        val skip = skipMs.coerceAtLeast(0)
+        val base = saved + (-skipMs).coerceAtLeast(0)
         val span = MediaSpan()
         // Sem nada para saltar escreve-se logo; senão, da primeira imagem que já passou do ponto.
-        var writeFrom = if (skipMs < SKIP_MIN_MS) 0L else -1L
+        var writeFrom = if (skip < SKIP_MIN_MS) 0L else -1L
         var endAt = -1L
         val scanner = TsScanner(onTime = { offset, time ->
             span.onTime(time)
-            if (writeFrom < 0 && span.ms >= skipMs) writeFrom = offset
-            if (endAt < 0 && base + (span.ms - skipMs).coerceAtLeast(0) >= programme.wantedMs) endAt = offset
+            if (writeFrom < 0 && span.ms >= skip) writeFrom = offset
+            if (endAt < 0 && base + (span.ms - skip).coerceAtLeast(0) >= programme.wantedMs) endAt = offset
         }) { _, _ -> }
         scanner.reset(0)
         val buffer = ByteArray(BUFFER_BYTES)
@@ -166,8 +174,8 @@ internal class AiredCopy(
         while (!stopped) {
             val n = source.read(buffer, 0, buffer.size)
             if (n == C.RESULT_END_OF_INPUT) {
-                // Um arquivo sem horas: o fim que o servidor deu é o do programa.
-                if (span.ms == 0L && bytes > NO_CLOCK_BYTES) saved = programme.wantedMs
+                // Um arquivo sem horas: o fim que o servidor deu é o do programa. (Só conta o que esta ligação deu: uma resposta vazia não acaba nada.)
+                if (span.ms == 0L && pos > NO_CLOCK_BYTES && !stopped) saved = programme.wantedMs
                 break
             }
             if (n <= 0) continue
@@ -186,7 +194,7 @@ internal class AiredCopy(
                     writeFrom = pos + b
                 }
                 // (No mesmo bocado podem vir imagens para lá do fim.)
-                saved = if (endAt >= 0) programme.wantedMs else base + (span.ms - skipMs).coerceAtLeast(0)
+                if (endAt >= 0) saved = programme.wantedMs else if (span.ms > 0) saved = base + (span.ms - skip).coerceAtLeast(0)
             }
             pos += n
             if (endAt >= 0) break

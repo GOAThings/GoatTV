@@ -104,13 +104,26 @@ public enum RecordingKeep {
         return GoatShared.RecordingKeep.shared.deletesAt(savedAtMs: info.savedAtMs ?? info.fileEndMs, keepDays: Int32(clamping: schedule.keepDays), keepSinceMs: schedule.keepSinceMs)
     }
 
+    /// Quando se apaga mesmo: nunca sem a lista o ter dito durante uns dias ([Schedule.told]).
+    public static func due(_ info: RecordingInfo, _ schedule: Schedule, now: Int64) -> Int64? {
+        deletesAt(info, schedule).map { GoatShared.RecordingKeep.shared.due(deletesAtMs: $0, toldMs: schedule.told[info.id] ?? -1, nowMs: now) }
+    }
+
+    /// Toma nota das que a lista passa agora a dizer que se vão apagar.
+    public static func tell(_ schedule: inout Schedule, _ list: [RecordingInfo], now: Int64) {
+        for info in list {
+            guard let at = deletesAt(info, schedule), soon(at, now: now), schedule.told[info.id].map({ $0 > now }) ?? true else { continue }
+            schedule.told[info.id] = now
+        }
+    }
+
     /// Falta pouco: a lista das gravações diz o dia.
     public static func soon(_ deletesAtMs: Int64, now: Int64) -> Bool { GoatShared.RecordingKeep.shared.soon(deletesAtMs: deletesAtMs, nowMs: now) }
 
     /// A definição passou a [days]: os dias contam a partir de agora. Igual, fica como estava.
     public static func set(_ schedule: inout Schedule, days: Int, now: Int64) {
         guard schedule.keepDays != days else { return }
-        (schedule.keepDays, schedule.keepSinceMs) = (days, now)
+        (schedule.keepDays, schedule.keepSinceMs, schedule.told) = (days, now, [:])
     }
 }
 
@@ -153,9 +166,16 @@ public final class AiredWriter {
 
     public func close() { try? file.close() }
 
-    /// Uma ligação nova, que começa [skipMs] antes do ponto onde se vai.
-    public func begin(skipMs: Int64) {
-        (base, skip, pos, endAt) = (savedMs, max(0, skipMs), 0, -1)
+    /// Uma ligação nova, que começa [skipMs] antes do ponto onde se vai; negativo se só tem de mais à frente (um portal começa no programa, e não na
+    /// margem).
+    public func begin(skipMs: Int64) throws {
+        // (Um arquivo sem horas que caiu a meio: não se sabe onde ia, começa-se do princípio.)
+        if savedMs == 0, bytes > 0 {
+            bytes = 0
+            try file.truncate(atOffset: 0)
+            try file.seek(toOffset: 0)
+        }
+        (base, skip, pos, endAt) = (savedMs + max(0, -skipMs), max(0, skipMs), 0, -1)
         // Sem nada para saltar escreve-se logo; senão, da primeira imagem que já passou do ponto.
         writeFrom = skip < Self.skipMinMs ? 0 : -1
         span = GoatShared.MediaSpan()
@@ -186,15 +206,16 @@ public final class AiredWriter {
                 writeFrom = pos + b
             }
             // (No mesmo bocado podem vir imagens para lá do fim.)
-            savedMs = endAt >= 0 ? wantedMs : base + max(0, span.ms - skip)
+            if endAt >= 0 { savedMs = wantedMs } else if span.ms > 0 { savedMs = base + max(0, span.ms - skip) }
         }
         pos += n
         return endAt >= 0 ? .ended : .more
     }
 
-    /// O servidor acabou de dar. Num arquivo sem horas, o fim que ele deu é o do programa.
+    /// O servidor acabou de dar. Num arquivo sem horas, o fim que ele deu é o do programa. (Só conta o que esta ligação deu: uma resposta vazia não acaba
+    /// nada.)
     public func finish() {
-        if span.ms == 0, bytes > Self.noClockBytes { savedMs = wantedMs }
+        if span.ms == 0, pos > Self.noClockBytes { savedMs = wantedMs }
     }
 
     private static let skipMinMs: Int64 = 1_500

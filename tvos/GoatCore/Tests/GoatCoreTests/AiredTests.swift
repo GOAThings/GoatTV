@@ -50,7 +50,7 @@ extension CoreTests {
         let whole = airedStream(0, 200)
         // A ligação cai aos 50 s.
         var writer = try AiredWriter(out, programme: p)
-        writer.begin(skipMs: 0)
+        try writer.begin(skipMs: 0)
         try expect(try airedFeed(writer, Array(whole[0..<(50 * 25 * 376)])), .more)
         writer.finish()
         try expect(writer.savedMs, 49_960)
@@ -61,7 +61,7 @@ extension CoreTests {
         writer = try AiredWriter(out, programme: p)
         try expect(writer.bytes, Int64(50 * 25 * 376))
         // O servidor trabalha ao minuto: volta a dar tudo desde o início, e salta-se o que já cá está.
-        writer.begin(skipMs: 49_960)
+        try writer.begin(skipMs: 49_960)
         try expect(try airedFeed(writer, whole), .ended)
         writer.close()
         try expect(writer.savedMs, 120_000)
@@ -71,9 +71,25 @@ extension CoreTests {
         try expect(pictures.count, 3_001)
         try expect(zip(pictures, pictures.dropFirst()).filter { ($0.0 + 1) % 256 != $0.1 }.count, 1)
 
+        // Uma resposta vazia, a meio, não acaba nada.
+        (p.savedMs, p.bytes) = (60_000, Int64(data.count))
+        writer = try AiredWriter(out, programme: p)
+        try writer.begin(skipMs: 0)
+        writer.finish()
+        try expect(writer.savedMs, 60_000)
+        writer.close()
+        // Um portal começa no programa, e não na margem antes dele: o que falta à frente não se volta a pedir.
+        (p.savedMs, p.bytes) = (0, 0)
+        writer = try AiredWriter(out, programme: p)
+        try writer.begin(skipMs: -60_000)
+        try expect(writer.savedMs, 0)
+        try expect(try airedFeed(writer, Array(whole[0..<(10 * 25 * 376)])), .more)
+        try expect(writer.savedMs, 69_960)
+        writer.close()
+
         // Não é vídeo.
         writer = try AiredWriter(out, programme: airedProgramme(120_000))
-        writer.begin(skipMs: 0)
+        try writer.begin(skipMs: 0)
         try expect(try airedFeed(writer, [UInt8](String(repeating: "<html>not found</html>", count: 1_000).utf8)), .notTs)
         writer.close()
     }
@@ -107,6 +123,12 @@ extension CoreTests {
         try expect(s.keepSinceMs, 100 * day)
         try expect(RecordingKeep.soon(107 * day, now: 104 * day), true)
         try expect(RecordingKeep.soon(107 * day, now: 103 * day), false)
+        // Nunca sem a lista o ter dito durante três dias: um disco que volta depois de semanas.
+        try expect(RecordingKeep.due(old, s, now: 200 * day), 203 * day)
+        RecordingKeep.tell(&s, [old], now: 200 * day)
+        try expect(RecordingKeep.due(old, s, now: 202 * day), 203 * day)
+        RecordingKeep.tell(&s, [old], now: 202 * day)
+        try expect(s.told[old.id], 200 * day)
         info["state"] = .string(RecordingState.recording)
         try expect(RecordingKeep.deletesAt(RecordingInfo(json: .object(info))!, s), nil)
     }

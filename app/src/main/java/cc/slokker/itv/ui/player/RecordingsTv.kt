@@ -78,7 +78,8 @@ internal fun recordingLine(s: Strings, info: RecordingInfo): String {
 
 /** O mesmo e, nos últimos dias dela, quando se apaga sozinha ([schedule]: a definição, ver RecordingKeep). */
 internal fun recordingLine(s: Strings, info: RecordingInfo, schedule: Schedule): String {
-    val at = RecordingKeep.deletesAt(info, schedule.keepDays, schedule.keepSinceMs)?.takeIf { RecordingKeep.soon(it, System.currentTimeMillis()) }
+    val now = System.currentTimeMillis()
+    val at = RecordingKeep.due(info, schedule, now)?.takeIf { RecordingKeep.soon(it, now) }
     return listOfNotNull(recordingLine(s, info), at?.let { s.recordingDeletes(dayLabel(s, it)) }).joinToString(" · ")
 }
 

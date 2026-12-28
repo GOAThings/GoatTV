@@ -153,7 +153,10 @@ final class AiredCopy: ProviderLine, @unchecked Sendable {
         for candidate in src.candidates {
             guard !isStopping, let url = URL(string: candidate.url) else { continue }
             // O que o servidor dá antes do ponto pedido (ele trabalha ao minuto) já está no ficheiro.
-            writer.begin(skipMs: programme.fromMs + from - src.startMs)
+            do { try writer.begin(skipMs: programme.fromMs + from - src.startMs) } catch {
+                if RecordingSpace.mustStop(free: freeBytes()) { last.end = .noSpace }
+                return last
+            }
             var request = URLRequest(url: url)
             for (k, v) in StreamHeaders.extra(for: candidate.url) { request.setValue(v, forHTTPHeaderField: k) }
             request.setValue(src.userAgent, forHTTPHeaderField: "User-Agent")

@@ -3983,7 +3983,8 @@ extension AppModel {
 
     /// Quando uma gravação se apaga sozinha, nos últimos dias dela (ver RecordingKeep).
     func deletesLine(_ info: RecordingInfo) -> String? {
-        guard let at = RecordingKeep.deletesAt(info, recordings.schedule), RecordingKeep.soon(at, now: nowMs()) else { return nil }
+        let now = nowMs()
+        guard let at = RecordingKeep.due(info, recordings.schedule, now: now), RecordingKeep.soon(at, now: now) else { return nil }
         return strings.r("recording_deletes", dayTime(at).replacingOccurrences(of: " " + Self.time(at), with: ""))
     }
 

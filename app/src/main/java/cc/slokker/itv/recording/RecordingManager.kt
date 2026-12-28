@@ -389,8 +389,10 @@ class RecordingManager(context: Context) {
         if (room == AiredRecording.ROOM_NONE) return
         if (!RecordingSpace.canStart(freeBytes(), null)) return storeAired(next, RecordingReason.LOW_SPACE)
         val id = next.id
+        // (Com outra conta a dar, ou a gravar, o portão do player é dela: esta tem o seu.)
+        val beside = room == AiredRecording.ROOM_BESIDE || watching != null || running.isNotEmpty()
         val c = AiredCopy(
-            next, beside = room == AiredRecording.ROOM_BESIDE, files.videoFile(id), airedSources.getValue(id), ::freeBytes,
+            next, beside, files.videoFile(id), airedSources.getValue(id), ::freeBytes,
             onProgress = { ms, bytes -> main.post { noteAired(id, ms, bytes) } },
             onEnd = { end, ms, bytes -> main.post { endAired(id, end, ms, bytes) } },
         )
@@ -436,8 +438,9 @@ class RecordingManager(context: Context) {
                 if (tries >= AIRED_TRIES) storeAired(p, RecordingReason.CONNECTION) else airedLater[id] = tries to System.currentTimeMillis() + AIRED_AGAIN_MS
             }
         }
-        RecordingService.update(app, working())
+        // (O serviço só depois: se já há outra a seguir, não pára. Em segundo plano o Android não o deixava voltar a começar.)
         tick()
+        RecordingService.update(app, working())
     }
 
     /** Passa de por gravar a gravada: inteira ([reason] null), ou com o que se conseguiu. */
@@ -490,13 +493,15 @@ class RecordingManager(context: Context) {
     }
 
     private fun deleteOld(now: Long) {
-        val s = _schedule.value
-        if (s.keepDays <= 0) return
+        if (_schedule.value.keepDays <= 0) return
+        val s = RecordingKeep.tell(_schedule.value, _list.value, now)
+        if (s !== _schedule.value) updateSchedule { s }
         for (info in _list.value) {
-            val at = RecordingKeep.deletesAt(info, s.keepDays, s.keepSinceMs) ?: continue
+            val at = RecordingKeep.due(info, s, now) ?: continue
             if (now < at || info.id in running || inUse(info)) continue
             Log.i(TAG, "Apagada ao fim de ${s.keepDays} dias: ${info.title}")
             delete(info.id)
+            updateSchedule { it.copy(told = it.told - info.id) }
         }
     }
 

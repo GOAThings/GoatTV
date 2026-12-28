@@ -136,6 +136,8 @@ data class Schedule(
     /** Ao fim de quantos dias uma gravação se apaga sozinha (0 = nunca), e desde quando vale neste aparelho (ver [RecordingKeep]). */
     val keepDays: Int = 0,
     val keepSinceMs: Long = 0,
+    /** Desde quando a lista diz que cada gravação se vai apagar (ver [RecordingKeep.due]). */
+    val told: Map<String, Long> = emptyMap(),
     /** Os programas que já deram, por gravar ou a meio, pela ordem em que se pediram. */
     val aired: List<AiredProgramme> = emptyList(),
 ) {

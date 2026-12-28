@@ -339,7 +339,8 @@ final class RecordingManager {
         let room = airedRoom?(next) ?? .full
         guard room != .full else { return }
         guard RecordingSpace.canStart(free: freeBytes(), bytesPerSecond: nil) else { return storeAired(next, RecordingReason.lowSpace) }
-        let id = next.id, dir = files.dir, beside = room == .beside
+        // (Com outra conta a dar, ou a gravar, a ligação do leitor é dela: esta é à parte.)
+        let id = next.id, dir = files.dir, beside = room == .beside || watching != nil || !running.isEmpty
         let copy = AiredCopy(programme: next, beside: beside, out: files.videoFile(id), source: origin, previous: beside ? [] : ChannelFeed.lines,
                              freeBytes: { ChannelFeed.freeBytes(dir) },
                              onProgress: { [weak self] ms, bytes in Task { @MainActor in self?.noteAired(id, ms, bytes) } },
@@ -419,10 +420,12 @@ final class RecordingManager {
 
     private func deleteOld(_ now: Int64) {
         guard schedule.keepDays > 0 else { return }
+        updateSchedule { s in RecordingKeep.tell(&s, list, now: now) }
         for info in list {
-            guard let at = RecordingKeep.deletesAt(info, schedule), now >= at, running[info.id] == nil, inUse?(info) != true else { continue }
+            guard let at = RecordingKeep.due(info, schedule, now: now), now >= at, running[info.id] == nil, inUse?(info) != true else { continue }
             DebugLog.add("Recordings: deleted after \(schedule.keepDays) days: \(info.title)")
             delete(info.id)
+            updateSchedule { s in s.told.removeValue(forKey: info.id) }
         }
     }
 
