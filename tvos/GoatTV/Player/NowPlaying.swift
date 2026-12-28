@@ -115,7 +115,7 @@ extension AppModel {
     /// O canal a dar é uma rádio (só som: ver RadioRules): o ecrã da rádio e, no iPhone, o som continua em segundo plano.
     var isRadio: Bool {
         guard let current else { return false }
-        let group = content?.categoryName(current.categoryId)
+        let group = content?.listedName(current.categoryId)
         let audioOnly = player.streamAudioOnly
         // O ecrã pergunta-o a cada desenho, e a resposta vem do núcleo em Kotlin: só se volta a perguntar se mudou alguma coisa.
         if let known = radioKnown, known.channel == current, known.audioOnly == audioOnly { return known.radio }

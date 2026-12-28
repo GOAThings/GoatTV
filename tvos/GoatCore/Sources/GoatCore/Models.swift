@@ -182,6 +182,9 @@ public final class PlaylistContent: Codable, Sendable {
 
     public let playlist: Playlist
     public let categories: [Category]
+    /// Os grupos com os nomes do fornecedor: é por eles que se sabe o país, e se é de desporto ou de rádio, mesmo que a pessoa os mostre com outros
+    /// (as regras dela, ver ContentView).
+    public let listed: [Category]
     public let channels: [Channel]
     public let account: XtreamAccount?
     /// Guia XMLTV: o da conta, o indicado na lista M3U (`x-tvg-url`) ou o `xmltv.php` do Xtream.
@@ -198,17 +201,23 @@ public final class PlaylistContent: Codable, Sendable {
     /// o último canal ou um failover que seja uma delas abre-a.
     public let byKey: [String: Channel]
     private let categoryNames: [String: String]
+    private let listedNames: [String: String]
 
     private enum CodingKeys: String, CodingKey {
         case playlist, categories, channels, account, guideUrl, fetchedAt
     }
 
     public init(playlist: Playlist, categories: [Category], channels: [Channel], account: XtreamAccount? = nil,
-                guideUrl: String? = nil, fetchedAt: Date = Date(), hidden: [Channel] = [], variants: [String: [String]] = [:]) {
+                guideUrl: String? = nil, fetchedAt: Date = Date(), hidden: [Channel] = [], variants: [String: [String]] = [:],
+                listed: [Category]? = nil) {
         self.playlist = playlist
         // Sem ids repetidos nem os dos grupos especiais (as listas do ecrã usam o id). Vale também para as cópias em cache.
-        var seen = Set<String>()
-        self.categories = categories.filter { !SpecialCategory.isSpecial($0.id) && seen.insert($0.id).inserted }
+        func usable(_ list: [Category]) -> [Category] {
+            var seen = Set<String>()
+            return list.filter { !SpecialCategory.isSpecial($0.id) && seen.insert($0.id).inserted }
+        }
+        self.categories = usable(categories)
+        self.listed = listed.map(usable) ?? self.categories
         self.channels = channels
         self.account = account
         self.guideUrl = guideUrl
@@ -223,6 +232,7 @@ public final class PlaylistContent: Codable, Sendable {
         }
         byKey = map
         categoryNames = Dictionary(categories.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+        listedNames = listed.map { Dictionary($0.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a }) } ?? categoryNames
     }
 
     public convenience init(from decoder: Decoder) throws {
@@ -248,6 +258,9 @@ public final class PlaylistContent: Codable, Sendable {
     }
 
     public func categoryName(_ id: String) -> String? { categoryNames[id] }
+
+    /// O nome que o fornecedor dá ao grupo (ver [listed]).
+    public func listedName(_ id: String) -> String? { listedNames[id] }
 
     /// A lista acabada de descarregar é a mesma que [o]? (A hora não conta, e uma conta que agora não respondeu também não.)
     public func isSame(as o: PlaylistContent) -> Bool {

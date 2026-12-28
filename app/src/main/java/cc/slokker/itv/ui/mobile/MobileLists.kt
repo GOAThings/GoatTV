@@ -73,7 +73,7 @@ import cc.slokker.itv.ui.theme.ItvColors
 import cc.slokker.itv.ui.theme.LocalAccent
 import cc.slokker.itv.ui.common.dayLabel
 import cc.slokker.itv.data.at
-import cc.slokker.itv.data.isOn
+
 import cc.slokker.itv.ui.common.BoxedLogo
 import cc.slokker.itv.ui.morph.rememberChannelSpot
 import cc.slokker.itv.ui.tablet.LocalChannelMenu
@@ -119,7 +119,7 @@ internal fun PhoneSearch(
         val now = rememberNow()
         // A pesquisa corre fora da thread da UI: numa lista grande passa por todos os canais e programas.
         val hits by produceState(emptyList<AppViewModel.SearchHit>(), query) {
-            value = if (enough) withContext(Dispatchers.Default) { vm.search(query, withPast = true) } else emptyList()
+            value = if (enough) withContext(Dispatchers.Default) { vm.search(query) } else emptyList()
         }
         LazyColumn(contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 4.dp, bottom = LocalBarSpace.current)) {
             if (!enough) {
@@ -164,20 +164,17 @@ internal fun PhoneSearch(
                 item { Note(s.searchNoResults) }
                 return@LazyColumn
             }
-            val channels = hits.filter { it.programme == null }
-            val live = hits.filter { h -> h.programme?.isOn(now) == true }
-            val later = hits.filter { h -> h.programme?.let { it.startMs > now } == true }
-            val past = hits.filter { h -> h.programme?.let { it.endMs <= now } == true }
-            if (filter != FILTER_PROGRAMMES && channels.isNotEmpty()) {
+            val parts = AppViewModel.SearchParts(hits, now)
+            if (filter != FILTER_PROGRAMMES && parts.channels.isNotEmpty()) {
                 caption(s.searchChannels)
-                items(channels, key = { "c" + it.channel.uid }) { h ->
+                items(parts.channels, key = { "c" + it.channel.uid }) { h ->
                     ChannelCard(vm, h.channel, h.channel.key == current.key, rows) { rememberQuery(query); vm.play(h.channel, vm.groupFor(h.channel)); played() }
                 }
             }
             if (filter != FILTER_CHANNELS) {
-                if (live.isNotEmpty()) {
+                if (parts.live.isNotEmpty()) {
                     caption(s.searchNow)
-                    items(live, key = { "n" + it.channel.uid + it.programme!!.startMs }) { h ->
+                    items(parts.live, key = { "n" + it.channel.uid + it.programme!!.startMs }) { h ->
                         val e = h.programme!!
                         ResultRow(h.channel, e.title, "${h.channel.name} · ${formatTime(e.startMs)} – ${formatTime(e.endMs)}", e.progress(now), rows.showLogos, action = s.watch, onLong = { onEpg(h.channel) }) {
                             rememberQuery(query)
@@ -186,9 +183,9 @@ internal fun PhoneSearch(
                         }
                     }
                 }
-                if (later.isNotEmpty()) {
+                if (parts.later.isNotEmpty()) {
                     caption(s.searchLater)
-                    items(later, key = { "l" + it.channel.uid + it.programme!!.startMs }) { h ->
+                    items(parts.later, key = { "l" + it.channel.uid + it.programme!!.startMs }) { h ->
                         val e = h.programme!!
                         ResultRow(h.channel, e.title, "${dayLabel(s, e.startMs)} ${formatTime(e.startMs)} · ${h.channel.name}", null, rows.showLogos, bell = rows.reminded(h.channel, e), onLong = { onEpg(h.channel) }) {
                             rememberQuery(query)
@@ -196,9 +193,9 @@ internal fun PhoneSearch(
                         }
                     }
                 }
-                if (past.isNotEmpty()) {
+                if (parts.past.isNotEmpty()) {
                     caption(s.searchPast)
-                    items(past, key = { "p" + it.channel.uid + it.programme!!.startMs }) { h ->
+                    items(parts.past, key = { "p" + it.channel.uid + it.programme!!.startMs }) { h ->
                         val e = h.programme!!
                         ResultRow(h.channel, e.title, "${dayLabel(s, e.startMs)} ${formatTime(e.startMs)} · ${h.channel.name}", null, rows.showLogos, action = s.watchAgain, onLong = { onEpg(h.channel) }) {
                             rememberQuery(query)

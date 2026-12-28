@@ -118,6 +118,8 @@ public struct Prefs: Equatable, Sendable {
     public var mergeVariants: Set<String> = []
     /// Regras para limpar os nomes dos canais (`name_rules`: playlistId → [{find, replace}], pela ordem; ver ChannelNames).
     public var nameRules: [String: [NameRule]] = [:]
+    /// O mesmo para os nomes dos grupos (`group_rules`: "PT | Desporto" → "Desporto"). Só muda o que se mostra (ver ContentView).
+    public var groupRules: [String: [NameRule]] = [:]
     /// Nome escolhido canal a canal (`channel_names`: "playlistId:channelKey" → nome). Ganha às [nameRules].
     public var channelNames: [String: String] = [:]
     /// Lista de reserva por lista (`backup_playlist`: playlistId → playlistId): o mesmo canal de outra lista quando um
@@ -184,6 +186,8 @@ public struct Prefs: Equatable, Sendable {
     // Gravações
     public var recordPaddingBeforeMin = 1
     public var recordPaddingAfterMin = 2
+    /// Ao fim de quantos dias uma gravação se apaga sozinha (0 = nunca; ver RecordingKeep).
+    public var recordKeepDays = 0
     // Controlo parental
     public var pinHash: String?
     public var lockedGroups: Set<String> = []
@@ -294,6 +298,8 @@ public struct Prefs: Equatable, Sendable {
 
     /// As margens das gravações, em minutos (as mesmas opções do Android).
     public static let paddingOptions = [0, 1, 2, 5, 10]
+    /// Os dias que uma gravação se guarda; 0 = até se apagar à mão.
+    public static let keepDaysOptions = [0, 7, 14, 30, 60, 90]
 
     public enum UpDown { public static let zap = "zap", list = "list" }
     public enum Startup { public static let last = "last", list = "list" }
@@ -352,6 +358,9 @@ public struct Prefs: Equatable, Sendable {
     public func isChannelMarkedLocked(_ playlistId: String, _ channelKey: String) -> Bool {
         lockedChannels.contains("\(playlistId):\(channelKey)")
     }
+
+    /// Quantas regras limpam os nomes de [playlistId], as dos canais e as dos grupos.
+    public func ruleCount(_ playlistId: String) -> Int { (nameRules[playlistId]?.count ?? 0) + (groupRules[playlistId]?.count ?? 0) }
 
     public func isHidden(_ playlistId: String, _ groupId: String) -> Bool { hiddenGroups.contains("\(playlistId):\(groupId)") }
 
@@ -426,6 +435,7 @@ public struct Prefs: Equatable, Sendable {
         extraEpg = p.extraEpg
         mergeVariants = p.mergeVariants
         nameRules = p.nameRules.mapValues { $0.map { NameRule(find: $0.find, replace: $0.replace) } }
+        groupRules = p.groupRules.mapValues { $0.map { NameRule(find: $0.find, replace: $0.replace) } }
         channelNames = p.channelNames
         backupPlaylist = p.backupPlaylist
         backupChannels = p.backupChannels
@@ -461,6 +471,7 @@ public struct Prefs: Equatable, Sendable {
         catchupOffsetMin = Int(p.catchupOffsetMin)
         recordPaddingBeforeMin = Int(p.recordPaddingBeforeMin)
         recordPaddingAfterMin = Int(p.recordPaddingAfterMin)
+        recordKeepDays = Int(p.recordKeepDays)
         pinHash = p.pinHash
         lockedGroups = p.lockedGroups
         lockedChannels = p.lockedChannels

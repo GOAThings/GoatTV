@@ -17,6 +17,7 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.glass.ItvIcons
 import cc.slokker.itv.ui.i18n.LocalStrings
 import cc.slokker.itv.ui.player.PanelScale
+import cc.slokker.itv.ui.player.airedLine
 import cc.slokker.itv.ui.player.recordingLine
 import cc.slokker.itv.ui.player.scheduledLine
 import cc.slokker.itv.ui.player.sizeLabel
@@ -71,12 +72,15 @@ internal fun BesideRecordings(vm: AppViewModel, back: InnerBack, onPlay: (Record
         ) { play?.invoke() }
     }
 
-    val items = schedule.recordings.map { r ->
+    val airedNow by vm.airedNow.collectAsStateWithLifecycle()
+    val items = schedule.aired.map { p ->
+        row("a:" + p.id, p.title, airedLine(s, p, airedNow), p.playlistId, p.channelKey, Extra(s.cancelRecording) { vm.cancelAired(p.id) }, null)
+    } + schedule.recordings.map { r ->
         row("s:" + r.id, r.title, scheduledLine(s, r), r.playlistId, r.channelKey, Extra(if (r.seriesId != null) s.cancelSeries else s.cancelRecording) { r.seriesId?.let(vm::cancelSeries) ?: vm.cancelScheduled(r.id) }, null)
     } + recorded.map { info ->
         val now = info.id in running
         row(
-            "r:" + info.id, info.title, listOf(recordingLine(s, info), sizeLabel(info.bytes)).joinToString(" · "), info.playlistId, info.channelKey,
+            "r:" + info.id, info.title, listOf(recordingLine(s, info, schedule), sizeLabel(info.bytes)).joinToString(" · "), info.playlistId, info.channelKey,
             Extra(if (now) s.stopRecording else s.recordingDelete) { if (now) vm.stopRecording(info.id) else vm.deleteRecording(info.id) },
             { onPlay(info) }.takeIf { info.state != RecordingState.FAILED }, vm.recordingLocked(info),
         )

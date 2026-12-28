@@ -11,8 +11,11 @@ import java.io.RandomAccessFile
  * Lê os pacotes MPEG-TS (188 bytes) de um fluxo que chega aos bocados e avisa de cada PCR (o relógio do emissor).
  * Volta a sincronizar sozinho quando perde o alinhamento (bytes a mais ou a menos depois de uma falha).
  * Decide também, logo nos primeiros KB, se o fluxo é mesmo TS ([isTs]).
+ *
+ * [onTime]: a hora de cada imagem (o DTS dela, ou o PTS; num canal só de som, a do som) e onde ela começa. Há emissores com o relógio errado, e
+ * por ele não se sabe quanto vídeo passou.
  */
-class TsScanner(private val onPcr: (offset: Long, pcrMs: Long) -> Unit) {
+class TsScanner(private val onTime: ((offset: Long, timeMs: Long) -> Unit)? = null, private val onPcr: (offset: Long, pcrMs: Long) -> Unit) {
     private var pending = ByteArray(PACKET * 8)
     private var pendingLen = 0
 
@@ -21,6 +24,8 @@ class TsScanner(private val onPcr: (offset: Long, pcrMs: Long) -> Unit) {
     private var segmentStart = 0L
     private var synced = false
     private var pcrPid = -1
+    private var timePid = -1
+    private var timeIsVideo = false
 
     /** null: ainda não se sabe; true: TS; false: outra coisa (MP4, MKV…), não serve para o anel. */
     var isTs: Boolean? = null
@@ -38,6 +43,8 @@ class TsScanner(private val onPcr: (offset: Long, pcrMs: Long) -> Unit) {
         lastPacket = at
         synced = false
         pcrPid = -1
+        timePid = -1
+        timeIsVideo = false
     }
 
     fun feed(data: ByteArray, off: Int, len: Int) {
@@ -81,6 +88,9 @@ class TsScanner(private val onPcr: (offset: Long, pcrMs: Long) -> Unit) {
         lastPacket = offset
         val pid = ((p[i + 1].toInt() and 0x1F) shl 8) or (p[i + 2].toInt() and 0xFF)
         val adaptation = (p[i + 3].toInt() shr 4) and 3
+        if (onTime != null && (p[i + 1].toInt() and 0x40) != 0 && adaptation != 2) {
+            pes(p, i + 4 + if (adaptation == 3) 1 + (p[i + 4].toInt() and 0xFF) else 0, i + PACKET, pid, offset)
+        }
         if (adaptation != 2 && adaptation != 3) return
         val length = p[i + 4].toInt() and 0xFF
         if (length < 7 || (p[i + 5].toInt() and 0x10) == 0) return
@@ -93,6 +103,27 @@ class TsScanner(private val onPcr: (offset: Long, pcrMs: Long) -> Unit) {
             ((p[i + 9].toLong() and 0xFF) shl 1) or
             ((p[i + 10].toLong() and 0xFF) shr 7)
         onPcr(offset, base / 90)
+    }
+
+    /** O começo de uma imagem (ou de um bocado de som) em [at]: a hora que traz. */
+    private fun pes(p: ByteArray, at: Int, end: Int, pid: Int, offset: Long) {
+        if (at + 19 > end || p[at].toInt() != 0 || p[at + 1].toInt() != 0 || p[at + 2].toInt() != 1) return
+        val stream = p[at + 3].toInt() and 0xFF
+        val video = stream in 0xE0..0xEF
+        if (!video && stream !in 0xC0..0xDF) return
+        // Fica-se com o primeiro de imagem; o som só conta enquanto não houver nenhum.
+        if (timePid == -1 || video && !timeIsVideo) {
+            timePid = pid
+            timeIsVideo = video
+        }
+        if (pid != timePid) return
+        val flags = (p[at + 7].toInt() shr 6) and 3
+        if (flags < 2) return
+        // Com as duas horas, a segunda é a de descodificar: vai sempre para a frente.
+        val t = at + if (flags == 3) 14 else 9
+        val time = ((p[t].toLong() and 0x0E) shl 29) or ((p[t + 1].toLong() and 0xFF) shl 22) or ((p[t + 2].toLong() and 0xFE) shl 14) or
+            ((p[t + 3].toLong() and 0xFF) shl 7) or ((p[t + 4].toLong() and 0xFF) shr 1)
+        onTime?.invoke(offset, time / 90)
     }
 
     companion object {
@@ -151,7 +182,7 @@ class TimeshiftRing(
     private val mediaClock = TimeshiftClock()
     private val media: Long get() = mediaClock.mediaMs
     private var newSegment = false
-    private val scanner = TsScanner(::onPcr)
+    private val scanner = TsScanner(onPcr = ::onPcr)
 
     /** Muda o tempo máximo guardado; o tamanho do anel só se acerta por ele no primeiro minuto (ver [fitToAge]). */
     fun setMaxAge(ms: Long) = synchronized(lock) {

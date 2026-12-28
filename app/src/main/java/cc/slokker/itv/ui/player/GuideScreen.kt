@@ -65,6 +65,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import cc.slokker.itv.data.Channel
+import cc.slokker.itv.data.DayJump
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.EpgInfo
 import cc.slokker.itv.data.EpgInfoRules
@@ -162,6 +163,7 @@ private data class Slot(val entry: EpgEntry?, val start: Long, val end: Long)
  * o programa escolhido como no HUD, e canais nas linhas, horas nas colunas.
  * O foco é gerido à mão (linha + hora), como nos guias das boxes: andar para os lados segue os programas,
  * para cima/baixo mantém a hora. ↑ na primeira linha passa para o grupo (← → muda de grupo).
+ * Manter ← ou → salta um dia, para a mesma hora ([DayJump]).
  * OK: em direto vê o canal; já passou e há arquivo vê em catch-up; ainda vai dar marca um lembrete.
  * Menu (≡) ou a tecla de gravar: gravar → gravar a série → desmarcar ([onRecord], ver AppViewModel.cycleRecording).
  */
@@ -235,7 +237,16 @@ internal fun TvGuide(
         delay(if (held) HELD_HERO_DELAY_MS else 16)
         hero = heroTarget
     }
+    val atNow = now in windowStart until windowStart + WINDOW_MS
     val tabs = remember(groups, data) { groups.map { it.id to it.name.ifBlank { data.categoryName(it.id) } } }
+
+    val days = remember { DayJump() }
+
+    /** Põe a grelha na hora [t], com um bocado do que vem antes quando a imagem está em cima. */
+    fun showTime(t: Long) {
+        windowStart = floorHalfHour(t) - if (stage != null) HALF_HOUR else 0
+        focusTime = t
+    }
 
     fun moveTo(slot: Slot) {
         focusTime = maxOf(slot.start, minTime)
@@ -305,7 +316,10 @@ internal fun TvGuide(
                                 group = groups[(i + if (forward) 1 else -1).mod(groups.size)].id
                                 row = 0
                             }
+                        } else if (ch != null && slot != null && e.nativeKeyEvent.repeatCount > 0) {
+                            days.held(forward, e.nativeKeyEvent.eventTime, minTime, maxTime)?.let(::showTime)
                         } else if (ch != null && slot != null) {
+                            days.press(focusTime, e.nativeKeyEvent.eventTime)
                             val entries = entriesOf(ch)
                             if (forward) {
                                 if (slot.end < maxTime) moveTo(slotAt(entries, slot.end))
@@ -331,7 +345,7 @@ internal fun TvGuide(
                     }
                     AndroidKeyEvent.KEYCODE_MENU, AndroidKeyEvent.KEYCODE_MEDIA_RECORD -> {
                         val e2 = slot?.entry
-                        if (!onHeader && ch != null && e2 != null && e2.endMs > System.currentTimeMillis()) onRecord(ch, e2)
+                        if (!onHeader && ch != null && e2 != null && vm.canRecord(ch, e2)) onRecord(ch, e2)
                         true
                     }
                     AndroidKeyEvent.KEYCODE_CHANNEL_UP, AndroidKeyEvent.KEYCODE_PAGE_UP -> {
@@ -342,9 +356,7 @@ internal fun TvGuide(
                     }
                     // Volta à hora atual.
                     AndroidKeyEvent.KEYCODE_INFO, AndroidKeyEvent.KEYCODE_0 -> {
-                        val t = System.currentTimeMillis()
-                        windowStart = floorHalfHour(t) - if (stage != null) HALF_HOUR else 0
-                        focusTime = t
+                        showTime(System.currentTimeMillis())
                         true
                     }
                     else -> false
@@ -443,7 +455,7 @@ internal fun TvGuide(
                     Box(Modifier.width(heroWidth).height(top).padding(start = 36.dp, top = 22.dp, end = 28.dp, bottom = 14.dp)) {
                         val shown = hero
                         if (shown != null) {
-                            StageHero(vm, s, shown.first, shown.second, now, onHeader, prefs.showLogos, prefs.showNumbers, marks, onRefresh)
+                            StageHero(vm, s, shown.first, shown.second, now, atNow, onHeader, prefs.showLogos, prefs.showNumbers, marks, onRefresh)
                         } else {
                             Text(s.noChannelsInGroup, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyLarge)
                         }
@@ -458,7 +470,7 @@ internal fun TvGuide(
             Box(Modifier.fillMaxWidth().height(HERO_HEIGHT).padding(start = 20.dp, bottom = 10.dp), contentAlignment = Alignment.BottomStart) {
                 val shown = hero
                 if (shown != null) {
-                    GuideHero(vm, s, shown.first, shown.second, now, onHeader, prefs.showLogos, prefs.showNumbers, marks, onRefresh)
+                    GuideHero(vm, s, shown.first, shown.second, now, atNow, onHeader, prefs.showLogos, prefs.showNumbers, marks, onRefresh)
                 } else {
                     Text(s.noChannelsInGroup, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyLarge)
                 }
@@ -598,7 +610,7 @@ private fun RefreshPill(label: String, focused: Boolean) {
 
 /** O programa escolhido, como no HUD: logótipo, canal, título, horas (e o que falta, se está a dar) e o que o OK faz. */
 @Composable
-private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot, now: Long, onHeader: Boolean, showLogos: Boolean, showNumbers: Boolean, marks: Int, onRefresh: Boolean = false) {
+private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot, now: Long, atNow: Boolean, onHeader: Boolean, showLogos: Boolean, showNumbers: Boolean, marks: Int, onRefresh: Boolean = false) {
     val e = slot.entry
     val live = e == null || e.isOn(now)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
@@ -626,7 +638,7 @@ private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot
                 )
             }
             Spacer(Modifier.height(8.dp))
-            GuideHints(vm, s, channel, e, live, now, onHeader, marks, onRefresh)
+            GuideHints(vm, s, channel, e, live, now, atNow, onHeader, marks, onRefresh)
         }
         // O que o guia diz do programa (episódio, género, descrição, imagem), à direita, onde há espaço.
         val info = e?.info
@@ -640,7 +652,7 @@ private fun GuideHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot
 /** O que as teclas fazem no programa escolhido. Numa só linha: uma dica que não caiba (línguas com palavras longas) não aparece, em vez de ficar espremida. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GuideHints(vm: AppViewModel, s: Strings, channel: Channel, e: EpgEntry?, live: Boolean, now: Long, onHeader: Boolean, marks: Int, onRefresh: Boolean) {
+private fun GuideHints(vm: AppViewModel, s: Strings, channel: Channel, e: EpgEntry?, live: Boolean, now: Long, atNow: Boolean, onHeader: Boolean, marks: Int, onRefresh: Boolean) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), itemVerticalAlignment = Alignment.CenterVertically, maxLines = 1) {
         when {
             onRefresh -> KeyHint("OK", s.refreshEpgSub)
@@ -654,25 +666,26 @@ private fun GuideHints(vm: AppViewModel, s: Strings, channel: Channel, e: EpgEnt
             vm.canCatchup(channel, e) -> KeyHint("OK", s.watchCatchup)
             else -> Text(s.noCatchup, color = ItvColors.TextFaint, style = MaterialTheme.typography.bodyMedium)
         }
-        // Gravar (o que ainda não acabou): o que o Menu faz a seguir.
-        if (!onHeader && e != null && e.endMs > now) {
+        // Gravar (o que ainda não acabou, ou o que já deu e o servidor tem): o que o Menu faz a seguir.
+        if (!onHeader && e != null && vm.canRecord(channel, e)) {
             val mark = remember(e, marks) { vm.recordMark(channel, e) }
             KeyHint(
                 "≡",
                 when (mark) {
                     AppViewModel.RecordMark.NONE -> s.record
-                    AppViewModel.RecordMark.ONE -> s.recordSeries
+                    AppViewModel.RecordMark.ONE -> if (e.endMs > now) s.recordSeries else s.cancelRecording
                     AppViewModel.RecordMark.SERIES -> s.cancelRecording
                 },
             )
         }
-        if (!onHeader) KeyHint("0", s.backToNow)
+        if (!onHeader && !atNow) KeyHint("0", s.backToNow)
+        if (!onHeader) KeyHint(s.holdSides, s.changeDay)
     }
 }
 
 /** O programa escolhido no guia com a imagem em cima, à esquerda da janela do vídeo. */
 @Composable
-private fun StageHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot, now: Long, onHeader: Boolean, showLogos: Boolean, showNumbers: Boolean, marks: Int, onRefresh: Boolean) {
+private fun StageHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot, now: Long, atNow: Boolean, onHeader: Boolean, showLogos: Boolean, showNumbers: Boolean, marks: Int, onRefresh: Boolean) {
     val e = slot.entry
     val live = e == null || e.isOn(now)
     Column(Modifier.fillMaxSize()) {
@@ -711,7 +724,7 @@ private fun StageHero(vm: AppViewModel, s: Strings, channel: Channel, slot: Slot
                 Text(it, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
-        GuideHints(vm, s, channel, e, live, now, onHeader, marks, onRefresh)
+        GuideHints(vm, s, channel, e, live, now, atNow, onHeader, marks, onRefresh)
     }
 }
 
@@ -744,7 +757,9 @@ private fun ProgrammeDetails(entry: EpgEntry, info: EpgInfo, modifier: Modifier)
 private fun TimeRuler(windowStart: Long, timelineWidth: Dp, now: Long, s: Strings, dot: Boolean = false) {
     Row(Modifier.fillMaxWidth().height(RULER_HEIGHT)) {
         Box(Modifier.width(CHANNEL_COLUMN).fillMaxHeight().padding(start = 16.dp), contentAlignment = Alignment.CenterStart) {
-            Text(dayLabel(s, windowStart), style = MaterialTheme.typography.labelLarge, color = ItvColors.TextDim)
+            // Noutro dia, o nome dele vê-se bem: a grelha é igual em todos.
+            val day = dayLabel(s, windowStart)
+            Text(day, style = MaterialTheme.typography.labelLarge, color = if (day == s.today) ItvColors.TextDim else ItvColors.Text)
         }
         Box(Modifier.width(timelineWidth).fillMaxHeight()) {
             val step = timelineWidth / 4
@@ -891,7 +906,7 @@ private fun GuideTimeline(
             for (e in visible) {
                 val past = e.endMs <= now
                 val icon = when {
-                    e.endMs > now && vm.recordMark(channel, e) != AppViewModel.RecordMark.NONE -> ICON_REC
+                    vm.recordMark(channel, e) != AppViewModel.RecordMark.NONE -> ICON_REC
                     e.startMs > now && vm.hasReminder(channel, e) -> ICON_BELL
                     past && vm.canCatchup(channel, e) -> ICON_HISTORY
                     else -> ICON_NONE

@@ -62,6 +62,10 @@ class ProfileStore(
     private val _prefs = MutableStateFlow(Prefs())
     val prefs: StateFlow<Prefs> = _prefs.asStateFlow()
 
+    /** As [prefs] já são as da pessoa, e não as de origem com que a app arranca (ou fica ao terminar a sessão). */
+    private val _loaded = MutableStateFlow(false)
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
     /** `settings` da conta, guardado inteiro para não perder chaves que esta versão não conhece. */
     private var settings = JsonObject()
 
@@ -111,6 +115,7 @@ class ProfileStore(
         syncedSettings = incoming.deepCopy()
         settingsRev = config.settingsRev
         applySettings()
+        _loaded.value = true
         return locksBefore != (_prefs.value.pinHash to _prefs.value.lockedGroups)
     }
 
@@ -297,6 +302,7 @@ class ProfileStore(
     fun reset() {
         _playlists.value = emptyList()
         _favorites.value = emptyMap()
+        _loaded.value = false
         _recents.value = emptyMap()
         settings = JsonObject()
         syncedSettings = JsonObject()

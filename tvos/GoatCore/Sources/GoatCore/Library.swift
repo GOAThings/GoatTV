@@ -22,8 +22,8 @@ public struct Library: Sendable {
         if allowed.isEmpty {
             countryHidden = []
         } else {
-            let codes = GroupCountry.codes(content.categories.map(\.name))
-            countryHidden = Set(zip(content.categories, codes).filter { !allowed.contains($0.1) }.map { $0.0.id })
+            let codes = GroupCountry.codes(content.listed.map(\.name))
+            countryHidden = Set(zip(content.listed, codes).filter { !allowed.contains($0.1) }.map { $0.0.id })
         }
     }
 

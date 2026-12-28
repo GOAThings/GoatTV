@@ -625,7 +625,7 @@ private struct GuideLine: View, Equatable {
 
     private func text(_ e: EpgEntry, on: Bool, past: Bool) -> some View {
         let ink = on ? Theme.onSolid : (past ? Theme.textFaint : Theme.text), dim = on ? Theme.onSolid.opacity(0.62) : Theme.textFaint
-        let marked = e.endMs > now && model.recordMark(channel, e) != .unmarked
+        let marked = model.recordMark(channel, e) != .unmarked
         return VStack(alignment: .leading, spacing: 1) {
             Text(e.title).font(.goat(size: 14.5, weight: .semibold)).foregroundStyle(ink)
             HStack(spacing: 5) {
@@ -721,7 +721,7 @@ private struct GuideBalloon: View {
                 let reminded = model.hasReminder(channel, e)
                 WideButton(symbol: reminded ? "bell.slash.fill" : "bell", title: s.r(reminded ? "remove_reminder" : "set_reminder"), main: true, height: Desktop.touch(40)) { model.toggleReminder(channel, e) }
             }
-            if e.endMs > now { record(channel, e, s, small: on && again) }
+            if e.endMs > now || again { record(channel, e, s, small: on && again) }
         }
     }
 

@@ -12,6 +12,7 @@ import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.data.StreamCandidate
 import cc.slokker.itv.data.StreamFormat
 import cc.slokker.itv.data.catchupCandidates
+import cc.slokker.itv.data.stalker.StalkerSource
 import cc.slokker.itv.data.streamCandidates
 import cc.slokker.itv.playback.AdaptiveBuffer
 import cc.slokker.itv.playback.SourceHistory
@@ -217,6 +218,17 @@ internal interface StalkerLinks {
 
     /** A gravação de [catchup] no arquivo do portal. */
     suspend fun archive(playlist: Playlist, channel: Channel, catchup: Catchup): FreshLinks
+}
+
+/** Os do portal, pedidos por [stalker]. */
+internal class PortalLinks(private val stalker: StalkerSource) : StalkerLinks {
+    override suspend fun live(playlist: Playlist, channel: Channel) = stalker.candidates(playlist, channel)
+
+    override suspend fun archive(playlist: Playlist, channel: Channel, catchup: Catchup): FreshLinks {
+        val wanted = catchup.startMs + catchup.positionMs
+        val recording = stalker.archive(playlist, channel, wanted, catchup.startMs, catchup.endMs) ?: return FreshLinks(emptyList())
+        return FreshLinks(listOf(recording.candidate), archiveStartMs = recording.startMs, seekMs = (wanted - recording.startMs).coerceAtLeast(0))
+    }
 }
 
 /** Não arrancou: o erro (explicado quando se percebe porquê) e se ainda vai tentar outra vez. */

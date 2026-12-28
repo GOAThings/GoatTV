@@ -22,11 +22,15 @@ enum PopPages {
 
     static let sleepTimes: [Int] = [15, 30, 45, 60, 90, 120]
 
-    /// O temporizador: desligado, ou daqui a quanto tempo.
+    /// O temporizador: desligado, no fim do que está a dar (com a hora), ou daqui a quanto tempo.
     static func sleep(_ model: AppModel) -> PopPage {
         let s = model.strings
-        let times = Self.sleepTimes.map { minutes in PopItem(id: "\(minutes)", title: s.r("minutes", "\(minutes)")) { model.setSleepTimer(minutes) } }
-        return PopPage(title: s.r("sleep_timer"), icon: "moon.fill", items: [PopItem(id: "off", title: s.r("off"), on: model.sleepAt == nil, after: .show) { model.setSleepTimer(nil) }] + times)
+        var items = [PopItem(id: "off", title: s.r("off"), on: model.sleepAt == nil, after: .show) { model.setSleepTimer(nil) }]
+        if let end = model.sleepEnd {
+            items.append(PopItem(id: "programme", title: s.r("sleep_programme"), value: AppModel.time(end.atMs), on: model.sleepUntil == end.id) { model.sleepAfter(end) })
+        }
+        items += Self.sleepTimes.map { minutes in PopItem(id: "\(minutes)", title: s.r("minutes", "\(minutes)")) { model.setSleepTimer(minutes) } }
+        return PopPage(title: s.r("sleep_timer"), icon: "moon.fill", items: items)
     }
 
     /// As legendas de [player], e o aspeto delas: ao lado da imagem, que mostra logo o que se escolhe.

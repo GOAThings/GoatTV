@@ -756,7 +756,7 @@ struct PhoneMain: View {
         }
         .sensoryFeedback(.selection, trigger: model.current?.key)
         // "Ainda estás a ver?" e o ecrã de parado (definição idle_stop).
-        .overlay { IdleOverlay() }
+        .overlay { IdleOverlay(watching: tab == .tv && !home, onMinimize: { back() }) }
         // Numa janela do iPad, a barra das horas é do sistema: escondê-la só levava os botões da janela.
         .onGeometryChange(for: Bool.self) { $0.windowButtons != .zero } action: { windowed = $0 }
         .statusBarHidden(filled && !windowed)
@@ -1031,8 +1031,8 @@ private struct GuideSheet: View {
                             Spacer()
                             if catchup { Image(systemName: "gobackward") }
                             if future, model.hasReminder(channel, e) { Image(systemName: "bell.fill").foregroundStyle(Theme.sky) }
-                            // Gravar → gravar a série → desmarcar (como o botão do Android).
-                            if e.endMs > now {
+                            // Gravar → gravar a série → desmarcar (como o botão do Android). O que já deu, se o servidor o tiver, também.
+                            if e.endMs > now || catchup {
                                 let mark = model.recordMark(channel, e)
                                 Button { model.cycleRecording(channel, e) } label: {
                                     Image(systemName: mark == .series ? "record.circle.fill" : "record.circle")
@@ -1077,6 +1077,8 @@ private struct GuideSheet: View {
         }
         .overlay { RowMenuLayer(rows: rows, main: false) }
         .presentationDetents([.medium, .large])
+        // Parou-se o canal para gravar um programa que já deu: quanto falta vê-se no lugar dele.
+        .onChange(of: model.airedHold) { _, id in if id != nil { dismiss() } }
     }
 }
 
@@ -1796,6 +1798,7 @@ struct MenuTab: View {
             section(s.r("recordings")) {
                 pick(s.r("recording_padding_before"), "record_padding_before_min", .number(Double(p.recordPaddingBeforeMin)), paddingOptions)
                 pick(s.r("recording_padding_after"), "record_padding_after_min", .number(Double(p.recordPaddingAfterMin)), paddingOptions)
+                pick(s.r("recording_days"), "record_keep_days", .number(Double(p.recordKeepDays)), keepOptions)
             }
         case .channels:
             section(nil) {
@@ -1898,7 +1901,7 @@ struct MenuTab: View {
         }
         section(s.t("Organise", "Organizar")) {
             switchRow(s.r("merge_variants"), model.prefs.mergeVariants.contains(pl.id)) { model.setMergeVariants(pl.id, $0) }
-            if let rules = model.prefs.nameRules[pl.id] { MenuRowLabel(title: s.r("name_rules"), value: "\(rules.count) · thegoat.systems") }
+            if model.prefs.ruleCount(pl.id) > 0 { MenuRowLabel(title: s.r("name_rules"), value: "\(model.prefs.ruleCount(pl.id)) · thegoat.systems") }
             if current {
                 let hidden = model.prefs.hiddenGroups.filter { $0.hasPrefix(pl.id + ":") }.count
                 MenuRow(s.r("groups"), value: hidden == 0 ? s.t("All visible", "Todos visíveis") : s.t("%@ hidden", "%@ escondidos", "\(hidden)"), chevron: true) { path.append(Page.groups) }
@@ -1929,6 +1932,11 @@ struct MenuTab: View {
     }
 
     /// As margens das gravações: desligada ou 1, 2, 5, 10 min (como no Android).
+    private var keepOptions: [(JSON?, String)] {
+        let s = model.strings
+        return Prefs.keepDaysOptions.map { d -> (JSON?, String) in (.number(Double(d)), d == 0 ? s.r("never") : s.r("recording_days_after", "\(d)")) }
+    }
+
     private var paddingOptions: [(JSON?, String)] {
         let s = model.strings
         return Prefs.paddingOptions.map { m -> (JSON?, String) in (.number(Double(m)), m == 0 ? s.r("off") : s.r("minutes", "\(m)")) }

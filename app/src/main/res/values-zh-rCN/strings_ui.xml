@@ -54,7 +54,6 @@
     <string name="search_hint">频道或节目</string>
     <string name="search_min_chars">请至少输入 2 个字。</string>
     <string name="search_no_results">无结果。</string>
-    <string name="now_on">正在播出 · %1$s</string>
     <string name="add_favorite">收藏</string>
     <string name="remove_favorite">取消收藏</string>
     <string name="start_over">从头播放</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">提醒我</string>
     <string name="remove_reminder">取消提醒</string>
     <string name="back_to_now">回到现在</string>
+    <string name="change_day">切换日期</string>
+    <string name="hold_sides">长按 ← →</string>
     <string name="today">今天</string>
     <string name="yesterday">昨天</string>
     <string name="tomorrow">明天</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">频道列表</string>
     <string name="section_panels_colour">面板和颜色</string>
     <string name="sleep_set">GoatTV 将在 %1$s 分钟后停止</string>
+    <string name="sleep_programme">节目结束时</string>
     <string name="sleep_off">睡眠定时已关闭</string>
     <string name="sleep_soon">GoatTV 将在 %1$s 秒后停止</string>
     <string name="keep_watching">继续观看</string>
@@ -890,6 +892,15 @@
     <string name="recording_padding_before">提前开始录制</string>
     <string name="recording_padding_after">延后结束录制</string>
     <string name="recording_padding_sub">节目单时间很少完全准确</string>
+    <string name="recording_waits">等到没人观看时录制</string>
+    <string name="recording_aired_ask">你的服务商只允许一个连接。现在录制，频道会停止直到完成；或稍后在没人观看时录制。</string>
+    <string name="recording_aired_now">立即录制</string>
+    <string name="recording_aired_later">稍后</string>
+    <string name="recording_aired_failed">服务器没有发送此节目：%1$s</string>
+    <string name="recording_days">删除旧录像</string>
+    <string name="recording_days_sub">录像会在此时间后自动删除。每台设备从你选择的那天开始计算</string>
+    <string name="recording_days_after">%1$s 天后</string>
+    <string name="recording_deletes">将删除：%1$s</string>
     <string name="recording_exact_alarm">要在应用关闭时准时开始录制，请允许“闹钟和提醒”</string>
     <string name="recording_allow">允许</string>
     <string name="merge_variants">合并同一频道的不同版本</string>

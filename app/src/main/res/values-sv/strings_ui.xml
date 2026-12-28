@@ -54,7 +54,6 @@
     <string name="search_hint">Kanal eller program</string>
     <string name="search_min_chars">Skriv minst 2 bokstäver.</string>
     <string name="search_no_results">Inga resultat.</string>
-    <string name="now_on">Nu · %1$s</string>
     <string name="add_favorite">Favorit</string>
     <string name="remove_favorite">Ta bort favorit</string>
     <string name="start_over">Börja om</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Påminn mig</string>
     <string name="remove_reminder">Ta bort påminnelse</string>
     <string name="back_to_now">nu</string>
+    <string name="change_day">byt dag</string>
+    <string name="hold_sides">Håll in ← →</string>
     <string name="today">I dag</string>
     <string name="yesterday">I går</string>
     <string name="tomorrow">I morgon</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Kanallista</string>
     <string name="section_panels_colour">Paneler &amp; färg</string>
     <string name="sleep_set">GoatTV stoppas om %1$s min</string>
+    <string name="sleep_programme">När programmet slutar</string>
     <string name="sleep_off">Insomningstimer av</string>
     <string name="sleep_soon">GoatTV stoppas om %1$s s</string>
     <string name="keep_watching">fortsätt titta</string>
@@ -888,6 +890,15 @@
     <string name="recording_padding_before">Starta inspelningar tidigare</string>
     <string name="recording_padding_after">Avsluta inspelningar senare</string>
     <string name="recording_padding_sub">Guidens tider stämmer sällan exakt</string>
+    <string name="recording_waits">Väntar tills ingen tittar</string>
+    <string name="recording_aired_ask">Din leverantör tillåter en anslutning. Spela in nu så stannar kanalen tills det är klart, eller senare, när ingen tittar.</string>
+    <string name="recording_aired_now">Spela in nu</string>
+    <string name="recording_aired_later">Senare</string>
+    <string name="recording_aired_failed">Servern skickade inte det här programmet: %1$s</string>
+    <string name="recording_days">Ta bort gamla inspelningar</string>
+    <string name="recording_days_sub">Inspelningar tas bort av sig själva efter den här tiden. På varje enhet räknas den från dagen du väljer den</string>
+    <string name="recording_days_after">Efter %1$s dagar</string>
+    <string name="recording_deletes">Tas bort: %1$s</string>
     <string name="recording_exact_alarm">Tillåt alarm och påminnelser för att starta inspelningar i tid när appen är stängd</string>
     <string name="recording_allow">Tillåt</string>
     <string name="merge_variants">Slå ihop versioner av samma kanal</string>

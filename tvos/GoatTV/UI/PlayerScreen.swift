@@ -286,6 +286,8 @@ struct PlayerScreen: View {
                     },
                     onClose: { closeGuide(fromBack: guideFromBack) }
                 )
+                // As horas andam sempre da esquerda para a direita, também em árabe (e o vídeo fica do lado direito): só o texto é que se lê ao contrário.
+                .environment(\.layoutDirection, .leftToRight)
                 // Enquanto se monta fica quase invisível (a 0 não recebia o foco).
                 .opacity(guideShown ? 1 : 0.02)
                 // Gravar um canal com PIN pede-o por cima do guia: o foco passa para o teclado do PIN.
@@ -458,8 +460,8 @@ struct PlayerScreen: View {
 
             // Pede-se um PIN: a ilha tem as teclas de um telemóvel. (Também por cima do guia.)
             if isPin { pinNotice }
-            // O PIN e os canais de reserva ficam com as teclas do comando.
-            if isPin || panel == .backup { IslandRemote().zIndex(3) }
+            // O PIN, os canais de reserva e gravar um programa que já deu (pede-se do guia, que fica por trás) ficam com as teclas do comando.
+            if isPin || panel == .backup || model.airedAsk != nil { IslandRemote().zIndex(3) }
 
             // O ecrã de parado (definição idle_stop); a pergunta antes dele é da ilha.
             IdleOverlay()
@@ -507,6 +509,7 @@ struct PlayerScreen: View {
             CrashNotice()
             ZapNotice(connecting: connecting, shown: zapInIsland && !away, token: model.zapCount, stay: Double(model.prefs.infoSeconds))
             SwitchNotice()
+            AiredNotice()
             PlannedRecordingNotice()
             SleepNotice(seconds: sleepWarning)
             StillWatchingNotice()
@@ -645,12 +648,22 @@ struct PlayerScreen: View {
         }
         // Guia, Definições ou painéis por cima: o aviso sai (não fica escondido à espera).
         .onChange(of: panel) { _, now in if now != .none { netHint = false } }
-        // Um cartão de gravação que aparece fecha o que estiver aberto por cima do vídeo (fica ele com o foco).
-        .onChange(of: model.switchPrompt?.id) { _, id in
-            guard id != nil else { return }
+        // Respondeu-se à pergunta de gravar um programa que já deu: o foco volta ao programa de onde se pediu.
+        .onChange(of: model.airedAsk == nil) { _, answered in
+            guard answered, model.airedHold == nil else { return }
+            Task { @MainActor in
+                // (Depois de a ilha o largar.)
+                try? await Task.sleep(for: .milliseconds(60))
+                menus.refocus()
+            }
+        }
+        // Um cartão de gravação que aparece fecha o que estiver aberto por cima do vídeo (fica ele com o foco). Ao parar para gravar um programa que já
+        // deu, quanto falta vê-se no lugar do guia, ou da lista, de onde se pediu.
+        .onChange(of: [model.switchPrompt?.id.uuidString, model.airedHold]) { _, now in
+            guard now.contains(where: { $0 != nil }) else { return }
             hud = false
             tvGuide = false
-            if panel != .none { panel = .none }
+            if panel != .none { closePanel() }
         }
         .defaultFocus($focus, .surface)
         .onAppear {
@@ -925,6 +938,10 @@ struct PlayerScreen: View {
     private func pickSearch(_ hit: AppModel.SearchHit) {
         if let p = hit.programme, p.startMs > nowMs() {
             model.toggleReminder(hit.channel, p)
+        } else if let p = hit.programme, p.endMs <= nowMs() {
+            closePanel()
+            model.playCatchup(hit.channel, p)
+            showCatchupBar()
         } else {
             model.play(hit.channel, from: model.groupFor(hit.channel))
             closePanel()

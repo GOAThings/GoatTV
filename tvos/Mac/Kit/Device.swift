@@ -73,6 +73,16 @@ final class UIApplication: NSObject {
     /// O fim do temporizador (ver AppModel.sleepNow): o canal já parou, e a app sai da frente.
     @objc func suspend() { NSApp.hide(nil) }
 
+    /// O Mac não adormece enquanto isto estiver ligado (o ecrã pode apagar-se).
+    var isIdleTimerDisabled = false {
+        didSet {
+            guard isIdleTimerDisabled != oldValue else { return }
+            if let awake { ProcessInfo.processInfo.endActivity(awake) }
+            awake = isIdleTimerDisabled ? ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Recording") : nil
+        }
+    }
+    private var awake: (any NSObjectProtocol)?
+
     /// Fechar o que está a meio antes de a app parar: num Mac ela não pára por ficar atrás das outras.
     func beginBackgroundTask(withName name: String) -> Int { 0 }
     func endBackgroundTask(_ task: Int) {}

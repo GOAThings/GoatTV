@@ -125,10 +125,16 @@ internal fun GuideBarButtons(vm: AppViewModel, pick: GuidePick, now: LongState, 
         }
         vm.canCatchup(channel, entry) -> GuideButton(ItvIcons.Replay, s.watchAgain, height, filled = true, onClick = onAgain)
     }
-    if (entry.endMs <= time) return
+    if (!vm.canRecord(channel, entry)) return
     val schedule by vm.recordingSchedule.collectAsStateWithLifecycle()
     val recording by vm.activeRecordings.collectAsStateWithLifecycle()
     val mark = remember(pick, schedule, recording) { vm.recordMark(channel, entry) }
+    // Um que já deu não tem série: grava-se do servidor, ou desiste-se.
+    if (entry.endMs <= time) {
+        val marked = mark != AppViewModel.RecordMark.NONE
+        GuideButton(ItvIcons.Record, if (marked) s.cancelRecording else s.record, height, tint = if (marked) PhoneColors.LiveRed else null) { vm.cycleRecording(channel, entry) }
+        return
+    }
     if (mark == AppViewModel.RecordMark.NONE) {
         GuideButton(ItvIcons.Record, s.record, height) { vm.cycleRecording(channel, entry) }
         return

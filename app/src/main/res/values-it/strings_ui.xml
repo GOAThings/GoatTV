@@ -54,7 +54,6 @@
     <string name="search_hint">Canale o programma</string>
     <string name="search_min_chars">Scrivi almeno 2 lettere.</string>
     <string name="search_no_results">Nessun risultato.</string>
-    <string name="now_on">Ora · %1$s</string>
     <string name="add_favorite">Preferito</string>
     <string name="remove_favorite">Rimuovi dai preferiti</string>
     <string name="start_over">Dall\'inizio</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Ricordamelo</string>
     <string name="remove_reminder">Rimuovi promemoria</string>
     <string name="back_to_now">ora</string>
+    <string name="change_day">cambia giorno</string>
+    <string name="hold_sides">Tieni premuto ← →</string>
     <string name="today">Oggi</string>
     <string name="yesterday">Ieri</string>
     <string name="tomorrow">Domani</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Elenco canali</string>
     <string name="section_panels_colour">Pannelli e colore</string>
     <string name="sleep_set">GoatTV si fermerà tra %1$s min</string>
+    <string name="sleep_programme">Fine del programma</string>
     <string name="sleep_off">Timer di spegnimento disattivato</string>
     <string name="sleep_soon">GoatTV si fermerà tra %1$s s</string>
     <string name="keep_watching">continua a guardare</string>
@@ -895,6 +897,15 @@
     <string name="recording_padding_before">Inizia le registrazioni prima</string>
     <string name="recording_padding_after">Termina le registrazioni dopo</string>
     <string name="recording_padding_sub">Gli orari della guida sono raramente esatti</string>
+    <string name="recording_waits">Aspetta che nessuno stia guardando</string>
+    <string name="recording_aired_ask">Il tuo fornitore consente una sola connessione. Registra ora e il canale si ferma fino alla fine, o più tardi, quando nessuno guarda.</string>
+    <string name="recording_aired_now">Registra ora</string>
+    <string name="recording_aired_later">Più tardi</string>
+    <string name="recording_aired_failed">Il server non ha inviato questo programma: %1$s</string>
+    <string name="recording_days">Elimina le vecchie registrazioni</string>
+    <string name="recording_days_sub">Le registrazioni si eliminano da sole dopo questo tempo. Su ogni dispositivo si conta dal giorno in cui lo scegli</string>
+    <string name="recording_days_after">Dopo %1$s giorni</string>
+    <string name="recording_deletes">Verrà eliminata: %1$s</string>
     <string name="recording_exact_alarm">Per avviare le registrazioni in orario con l\'app chiusa, consenti sveglie e promemoria</string>
     <string name="recording_allow">Consenti</string>
     <string name="merge_variants">Unisci le versioni dello stesso canale</string>

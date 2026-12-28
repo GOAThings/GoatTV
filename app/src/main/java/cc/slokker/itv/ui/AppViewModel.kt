@@ -26,6 +26,7 @@ import cc.slokker.itv.IPTV_USER_AGENT
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -58,6 +59,9 @@ import cc.slokker.itv.data.ProLineup
 import cc.slokker.itv.data.SendRequest
 import cc.slokker.itv.data.SendToTv
 import cc.slokker.itv.playback.IdleWatch
+import cc.slokker.itv.playback.SleepEnd
+import cc.slokker.itv.playback.SleepRules
+import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.playback.SourceHistory
 import cc.slokker.itv.playback.SourceReliability
 import cc.slokker.itv.playback.SourceStats
@@ -96,7 +100,7 @@ import cc.slokker.itv.data.api.EpgCountryResult
 import cc.slokker.itv.data.api.EpgGuideChannel
 import cc.slokker.itv.data.api.EpgMapping
 import cc.slokker.itv.ui.player.NetMonitor
-import cc.slokker.itv.ui.player.engine.FreshLinks
+import cc.slokker.itv.ui.player.engine.PortalLinks
 import cc.slokker.itv.ui.player.engine.StalkerLinks
 import cc.slokker.itv.data.api.accountBody
 import cc.slokker.itv.data.api.toPlaylist
@@ -127,6 +131,8 @@ import cc.slokker.itv.data.at
 import cc.slokker.itv.data.after
 import cc.slokker.itv.data.isOn
 import cc.slokker.itv.data.withoutLocked
+import cc.slokker.itv.data.recording.AiredProgramme
+import cc.slokker.itv.data.recording.AiredRecording
 import cc.slokker.itv.data.recording.RecordingInfo
 import cc.slokker.itv.data.recording.RecordingLock
 import cc.slokker.itv.data.recording.RecordingPlan
@@ -135,6 +141,7 @@ import cc.slokker.itv.data.recording.RecordingState
 import cc.slokker.itv.data.recording.Schedule
 import cc.slokker.itv.data.recording.ScheduledRecording
 import cc.slokker.itv.data.recording.SeriesRule
+import cc.slokker.itv.recording.AiredSource
 import cc.slokker.itv.recording.RecordingManager
 import cc.slokker.itv.ui.player.ChannelFeed
 import java.io.File
@@ -301,6 +308,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Hora a que o temporizador para a app (null = desligado). Só nesta TV, até a app fechar. */
     private val _sleepAt = MutableStateFlow<Long?>(null)
     val sleepAt: StateFlow<Long?> = _sleepAt.asStateFlow()
+
+    /** O programa até ao fim do qual ele espera ([SleepEnd.id]); null = os minutos que se escolheram, ou desligado. */
+    private val _sleepUntil = MutableStateFlow<String?>(null)
+    val sleepUntil: StateFlow<String?> = _sleepUntil.asStateFlow()
+    private var sleepFollow: Job? = null
 
     /**
      * "Ouvir em segundo plano" ligado ou desligado no leitor do telemóvel, só até a app fechar; null = o das definições
@@ -1401,7 +1413,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun groupCountryCounts(): List<Pair<String, Int>> {
         val c = content.value ?: return emptyList()
         countryCounts?.let { (from, counts) -> if (from === c) return counts }
-        return GroupCountries.count(c.categories).also { countryCounts = c to it }
+        return GroupCountries.count(c.listed).also { countryCounts = c to it }
     }
 
     private var countryCounts: Pair<PlaylistContent, List<Pair<String, Int>>>? = null
@@ -1964,11 +1976,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Resultado da pesquisa: um canal, ou um programa (a dar agora ou mais logo) num canal. */
     data class SearchHit(val channel: Channel, val programme: EpgEntry? = null)
 
+    /** O que se encontrou, por secções: os canais, o que está a dar, o que ainda vai dar e o que já deu. */
+    class SearchParts(hits: List<SearchHit>, now: Long) {
+        val channels = hits.filter { it.programme == null }
+        val live = hits.filter { it.programme?.isOn(now) == true }
+        val later = hits.filter { h -> h.programme?.let { it.startMs > now } == true }
+        val past = hits.filter { h -> h.programme?.let { it.endMs <= now } == true }
+    }
+
     /**
-     * Procura canais pelo nome e programas pelo título (sem acentos nem maiúsculas). Com [withPast], também os das
-     * últimas 24 h que ainda se podem ver em catch-up.
+     * Procura canais pelo nome e programas pelo título (sem acentos nem maiúsculas): os que estão a dar ou ainda vão dar, e os das últimas 24 h que
+     * ainda se podem ver em catch-up, do mais recente para trás.
      */
-    fun search(query: String, withPast: Boolean = false): List<SearchHit> {
+    fun search(query: String): List<SearchHit> {
         val content = content.value ?: return emptyList()
         val q = searchKey(query)
         if (q.length < 2) return emptyList()
@@ -1979,13 +1999,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val channels = visible.asSequence().filter { q in (names[it.key] ?: searchKey(it.name)) }.take(MAX_SEARCH).map { SearchHit(it) }.toList()
         val now = System.currentTimeMillis()
         val until = now + 12 * 3600_000L
-        val programmes = visible.asSequence().flatMap { ch ->
-            guideEntries(ch).asSequence()
-                .filter { (it.endMs > now || (withPast && it.endMs > now - 24 * 3600_000L && canCatchup(ch, it))) && it.startMs < until && q in searchKey(it.title) }
-                .take(if (withPast) 3 else 2)
-                .map { SearchHit(ch, it) }
-        }.take(MAX_SEARCH).toList().sortedBy { it.programme?.startMs }
-        return channels + programmes
+        val ahead = ArrayList<SearchHit>()
+        val past = ArrayList<SearchHit>()
+        // Os que já deram não contam para o limite: tiravam o lugar aos que estão a dar.
+        for (ch in visible) {
+            if (ahead.size >= MAX_SEARCH) break
+            val (old, new) = guideEntries(ch).filter { it.endMs > now - 24 * 3600_000L && it.startMs < until && q in searchKey(it.title) }.partition { it.endMs <= now }
+            new.take(2).mapTo(ahead) { SearchHit(ch, it) }
+            if (past.size < MAX_SEARCH) old.filter { canCatchup(ch, it) }.takeLast(2).mapTo(past) { SearchHit(ch, it) }
+        }
+        return channels + ahead.take(MAX_SEARCH).sortedBy { it.programme?.startMs } + past.take(MAX_SEARCH).sortedByDescending { it.programme?.startMs }
     }
 
     private fun searchKey(s: String): String =
@@ -2018,7 +2041,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun sportsHub(): SportsHubResult {
         val data = content.value ?: return SportsHubResult(emptyList(), emptyList(), emptyList())
         val memory = sportsMemory?.takeIf { it.first == data.playlist.id }?.second ?: SportsMemory().also { sportsMemory = data.playlist.id to it }
-        val groups = data.categories.associate { it.id to it.name }
+        val groups = data.listed.associate { it.id to it.name }
         // Um grupo de desporto ("PT | DESPORTO") vale para os canais todos; senão vê-se o nome do canal.
         val sportsGroups = groups.filterValues { SportsHub.isSportsChannel("", it) }.keys
         val sources = channelsOf(SpecialCategory.ALL).mapNotNull { ch ->
@@ -2104,7 +2127,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             _screen.value = Screen.Player
             playback.startCatchup(channel, entry, positionMs)
+            leaveStopped()
         }
+    }
+
+    /** Pôs-se a ver outra coisa com o canal parado (ninguém a ver, ou a gravar um programa que já deu): o ecrã de parado sai. */
+    private fun leaveStopped() {
+        if (_idlePhase.value == IdleWatch.STOPPED) idleWatchAgain()
     }
 
     /** Avança/recua no catch-up para [positionMs]; passar do direto volta ao direto. */
@@ -2116,10 +2145,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Liga o temporizador para daqui a [minutes] minutos (null desliga). */
     fun setSleepTimer(minutes: Int?, announce: Boolean = true) {
+        sleepFollow?.cancel()
+        _sleepUntil.value = null
         _sleepAt.value = minutes?.let { System.currentTimeMillis() + it * 60_000L }
         if (!announce) return
         val s = I18n.s
         notify(AppNotice(minutes?.let { s.sleepSet(it) } ?: s.sleepOff, NoticeMark.SLEEP, title = s.sleepTimer, sub = minutes?.let { s.sleepSet(it) } ?: s.off, key = "sleep"))
+    }
+
+    /** O fim do que está a dar no canal principal: o programa do guia (em direto ou atrás dele), o que já deu ou a gravação. null sem guia, ou já no último minuto. */
+    fun sleepEnd(): SleepEnd? = watchedEnd()?.takeIf { SleepRules.offers(it, System.currentTimeMillis()) }
+
+    private fun watchedEnd(): SleepEnd? {
+        val main = mainPlayback ?: return null
+        val now = System.currentTimeMillis()
+        catchup.value?.let { cu ->
+            return SleepRules.archive(cu.channel.key, cu.title, cu.startMs, cu.endMs, main.programmePositionMs() ?: cu.positionMs, (main.player?.playbackParameters?.speed ?: 1f).toDouble(), now)
+        }
+        val channel = playing.value ?: return null
+        val behind = main.timeshift?.takeIf { it.available }?.behindMs ?: 0L
+        return guideEntries(channel).at(now - behind)?.let { SleepRules.live(channel.key, it.title, it.startMs, it.endMs, behind) }
+    }
+
+    /** Liga o temporizador para o fim de [end], e vai atrás dele: uma pausa, um salto ou o guia a mudar também mudam a hora. */
+    fun sleepAfter(end: SleepEnd) {
+        sleepFollow?.cancel()
+        _sleepUntil.value = end.id
+        _sleepAt.value = end.atMs
+        val s = I18n.s
+        val text = s.sleepProgrammeAt(formatTime(end.atMs))
+        notify(AppNotice(text, NoticeMark.SLEEP, title = s.sleepTimer, sub = text, key = "sleep"))
+        sleepFollow = viewModelScope.launch {
+            while (true) {
+                delay(SleepRules.CHECK_MS)
+                val at = _sleepAt.value ?: break
+                _sleepAt.value = SleepRules.follow(at, end.id, watchedEnd(), System.currentTimeMillis())
+            }
+        }
     }
 
     /** Uma tecla que foi para o PIN ou para outro painel da ilha: no último minuto do temporizador também mostra que há alguém a ver. */
@@ -2153,9 +2215,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         Runtime.getRuntime().exec(arrayOf("getprop", "debug.goattv.idle")).inputStream.bufferedReader().readText().trim().toLong() * 1000
     }.getOrNull()?.takeIf { it > 0 }
 
+    /** O canal parado para gravar um programa que já deu (o fornecedor só deixa uma ligação), até se dizer "Ver outra vez": o id dele. */
+    private val _airedHold = MutableStateFlow<String?>(null)
+    val airedHold: StateFlow<String?> = _airedHold.asStateFlow()
+
     private fun publishIdle() {
         val now = idleClock()
-        val phase = idleWatch.phase()
+        val phase = if (_airedHold.value != null) IdleWatch.STOPPED else idleWatch.phase()
         val before = _idlePhase.value
         _idleSecondsLeft.value = idleWatch.secondsLeft(now)
         if (phase == before) return
@@ -2186,8 +2252,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Ver outra vez" no ecrã de parado (ou outro canal, ou o "continuar" da sessão de media): o canal volta a abrir. */
     fun idleWatchAgain() {
+        val held = _airedHold.value != null
+        _airedHold.value = null
         if (idleWatch.phase() == IdleWatch.WATCHING) {
             idleWatch.onInput(idleClock())
+            if (held) publishIdle()
             return
         }
         // Parou sozinha ao fim de horas sem ninguém: o que se desbloqueou também já não conta.
@@ -2264,6 +2333,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         recordings.canOpenScheduledSource = ::canOpenScheduledSource
+        recordings.airedRoom = ::airedRoom
+        // Os que ficaram por gravar da última vez: a lista deles abriu, já se sabe de onde os pedir.
+        viewModelScope.launch { content.collect { it?.let(::attachAired) } }
+        viewModelScope.launch { playback.extras.collect { recordings.tick() } }
         viewModelScope.launch {
             recordings.events.collect { e ->
                 val s = I18n.s
@@ -2279,7 +2352,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                                 ),
                             )
                         }
-                        else -> showToast(if (e.info.reason == RecordingReason.LOW_SPACE) s.recordingStoppedSpace else s.recordingStoppedConnection, NoticeMark.WARNING)
+                        else -> showToast(
+                            when {
+                                e.info.reason == RecordingReason.LOW_SPACE -> s.recordingStoppedSpace
+                                e.info.savedAtMs != null && e.info.state == RecordingState.FAILED -> s.recordingAiredFailed(e.info.title)
+                                else -> s.recordingStoppedConnection
+                            },
+                            NoticeMark.WARNING,
+                        )
                     }
                     is RecordingManager.Event.Skipped -> when (e.reason) {
                         RecordingPlan.SKIP_USER -> Unit
@@ -2301,7 +2381,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { playback.playing.collect { updateWatching() } }
         startIdleWatch()
         viewModelScope.launch { playback.catchup.collect { updateWatching() } }
-        viewModelScope.launch { prefs.collect { p -> recordings.setPadding(p.recordPaddingBeforeMin, p.recordPaddingAfterMin) } }
+        viewModelScope.launch {
+            // (Só com as da pessoa: as de origem, ao arrancar, punham os dias a contar do zero de cada vez.)
+            combine(prefs, profile.loaded) { p, loaded -> p.takeIf { loaded } }.filterNotNull().collect { p ->
+                recordings.setPadding(p.recordPaddingBeforeMin, p.recordPaddingAfterMin)
+                recordings.setKeepDays(p.recordKeepDays)
+            }
+        }
+        recordings.inUse = { playback.catchup.value?.recording == recordings.files.videoFile(it.id).toURI().toString() }
         // A qualidade dos HLS: a definição vale em todos; a escolha à mão no leitor só até se mudar de canal.
         // Com dados móveis (só nos telemóveis; as TVs estão na Wi-Fi ou no cabo) e mobile_data_quality = auto, conta como
         // "poupar dados"; a rede muda a meio do canal e o leitor volta a fazer o plano (ver HlsQualityControl.version).
@@ -2322,6 +2409,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A atividade fechou de vez: as gravações continuam, mas já não há quem diga o que se vê nem o guia. */
     override fun onCleared() {
         recordings.canOpenScheduledSource = null
+        recordings.airedRoom = null
+        recordings.inUse = { false }
         recordings.watching = null
         recordings.guide = null
         super.onCleared()
@@ -2492,11 +2581,109 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** O logótipo que a app mostra para [channel] (o escolhido/do guia, ou o da lista). */
     private fun logoOf(channel: Channel): String? = channelLogos.value[channel.key] ?: channel.logo
 
+    // ---- Gravar um programa que já deu (ver AiredProgramme) -------------------------------------
+
+    /** Dá para gravar: ainda não acabou, ou já deu e o servidor tem-no. */
+    fun canRecord(channel: Channel, entry: EpgEntry): Boolean = entry.endMs > System.currentTimeMillis() || canCatchup(channel, entry)
+
+    /** O que se está a copiar agora do arquivo do servidor, e onde vai. */
+    val airedNow: StateFlow<AiredProgramme?> get() = recordings.airedNow
+
+    private val _airedAsk = MutableStateFlow<AiredProgramme?>(null)
+
+    /** Só há uma ligação e está a ser usada: gravar já (o canal pára) ou quando ninguém estiver a ver? */
+    val airedAsk: StateFlow<AiredProgramme?> = _airedAsk.asStateFlow()
+
+    /** Pede a gravação de [entry], que já deu; pedida, desiste dela. */
+    private fun recordAired(channel: Channel, entry: EpgEntry) {
+        val s = I18n.s
+        val content = content.value ?: return
+        if (!canCatchup(channel, entry)) return
+        val id = content.playlist.id
+        recordingSchedule.value.aired.firstOrNull { it.same(id, channel.key, entry.startMs) }?.let { return cancelAired(it.id) }
+        if (asksPin(channel) { recordAired(channel, entry) }) return
+        recordingList.value.firstOrNull { it.playlistId == id && it.channelKey == channel.key && it.programmeStartMs == entry.startMs && it.state == RecordingState.DONE }
+            ?.let { return showToast(s.recordingSaved(it.title), NoticeMark.DONE) }
+        val now = System.currentTimeMillis()
+        val w = AiredRecording.window(entry.startMs, entry.endMs, prefs.value.recordPaddingBeforeMin, prefs.value.recordPaddingAfterMin, now)
+        val p = AiredProgramme(
+            id = RecordingManager.newId(now), playlistId = id, channelKey = channel.key, channelName = channel.name, logo = logoOf(channel),
+            title = entry.title, startMs = entry.startMs, endMs = entry.endMs, fromMs = w.fromMs, toMs = w.toMs, groupId = channel.categoryId,
+        )
+        recordings.addAired(p, airedSource(content, channel, p))
+        if (airedRoom(p) == AiredRecording.ROOM_NONE) _airedAsk.value = p
+        else notify(AppNotice.of(s.recordingNow(p.title), p.title, NoticeMark.RECORD, channel, key = "recording"))
+    }
+
+    /** A resposta a [airedAsk]: já ([now]: o canal pára enquanto se grava; [say]: diz-se num aviso), ou quando ninguém estiver a ver. */
+    fun answerAired(now: Boolean, say: Boolean = false) {
+        val p = _airedAsk.value ?: return
+        _airedAsk.value = null
+        if (recordingSchedule.value.aired.none { it.id == p.id }) return
+        if (now) {
+            recordings.airedFirst(p.id)
+            _airedHold.value = p.id
+            publishIdle()
+            if (say) notify(AppNotice.of(I18n.s.recordingNow(p.title), p.title, NoticeMark.RECORD, channelOf(p.playlistId, p.channelKey), key = "recording"))
+        } else {
+            val s = I18n.s
+            notify(AppNotice(s.recordingWaits, NoticeMark.RECORD, title = p.title, sub = s.recordingWaits, channel = channelOf(p.playlistId, p.channelKey), key = "recording"))
+        }
+    }
+
+    fun cancelAired(id: String) {
+        if (_airedAsk.value?.id == id) _airedAsk.value = null
+        recordings.cancelAired(id)
+        showToast(I18n.s.recordingCancelled, NoticeMark.OFF)
+    }
+
+    /** A conta deste programa tem uma ligação livre agora? */
+    private fun airedRoom(p: AiredProgramme): Int {
+        val main = content.value
+        val playlist = playlists.value.firstOrNull { it.id == p.playlistId } ?: main?.playlist?.takeIf { it.id == p.playlistId } ?: return AiredRecording.ROOM_NONE
+        fun same(o: Playlist?) = o != null && o.sharesConnectionsWith(playlist)
+        val watching = recordings.watching != null && same(main?.playlist)
+        val extras = if (recordings.watching == null) emptyList() else playback.extras.value.filter { same(it.content.playlist) }
+        val others = extras.size + activeRecordings.value.count { a -> same(playlists.value.firstOrNull { it.id == a.playlistId }) }
+        val limit = (listOf(main) + extras.map { it.content }).firstOrNull { it?.playlist?.id == playlist.id }?.account?.maxConnections?.takeIf { it > 0 }
+        return AiredRecording.room(watching, others, if (playlist.type.kind.singleConnection) 1 else limit)
+    }
+
+    /** De onde se pede [p], a partir de cada ponto. Não segura o ViewModel nem a lista: com a app fechada, a gravação continua. */
+    private fun airedSource(content: PlaylistContent, channel: Channel, p: AiredProgramme): suspend (Long) -> AiredSource? {
+        // No Modo TV Pro, a melhor fonte do canal que tenha arquivo.
+        val (member, source) = content.pro?.resolve(channel.key)?.firstOrNull { (_, c) -> c.archiveDays > 0 } ?: (content to channel)
+        val slim = PlaylistContent(member.playlist, emptyList(), emptyList(), member.account)
+        val links = stalkerLinks
+        val correction = prefs.value.catchupOffsetMin
+        val agent = SafeInput.headerSafe(source.userAgent ?: prefs.value.userAgent).ifBlank { IPTV_USER_AGENT }
+        return { position ->
+            val request = PlaybackRequest.of(slim, source, Catchup(source, p.title, p.fromMs, p.toMs, position), null, links, correction)
+            val fresh = request.freshLinks?.invoke()
+            val candidates = fresh?.candidates ?: request.candidates
+            // (Sem arquivo, o pedido seria o do direto.)
+            if (request.live || candidates.isEmpty()) null
+            else AiredSource(candidates, fresh?.archiveStartMs ?: request.archiveStartMs, agent, source.referrer)
+        }
+    }
+
+    private fun attachAired(content: PlaylistContent) {
+        for (p in recordingSchedule.value.aired) {
+            if (p.playlistId != content.playlist.id || recordings.hasAiredSource(p.id)) continue
+            val channel = content.byKey[p.channelKey] ?: continue
+            recordings.attachAired(p.id, airedSource(content, channel, p))
+        }
+        recordings.tick()
+    }
+
     /** Como está marcado um programa no guia. */
     enum class RecordMark { NONE, ONE, SERIES }
 
     fun recordMark(channel: Channel, entry: EpgEntry): RecordMark {
         val id = content.value?.playlist?.id ?: return RecordMark.NONE
+        if (entry.endMs <= System.currentTimeMillis()) {
+            return if (recordingSchedule.value.aired.any { it.same(id, channel.key, entry.startMs) }) RecordMark.ONE else RecordMark.NONE
+        }
         if (recordings.seriesFor(id, channel.key, entry.title) != null) return RecordMark.SERIES
         if (recordings.scheduledFor(id, channel.key, entry.startMs) != null) return RecordMark.ONE
         // O programa a gravar agora também conta como marcado.
@@ -2534,7 +2721,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val s = I18n.s
         val content = content.value ?: return
         val now = System.currentTimeMillis()
-        if (entry.endMs <= now) return
+        if (entry.endMs <= now) return recordAired(channel, entry)
         val playlistId = content.playlist.id
         val mark = recordMark(channel, entry)
         // Um canal com PIN: a gravação marcada muda para ele à hora sem o pedir, por isso pede-se aqui (desmarcar não).
@@ -2605,6 +2792,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // Continua onde se ficou da outra vez (ver RecordingResumeRules).
         val from = RecordingResumeRules.startAt(c.recordingResume.get(uri), end - info.fileStartMs)
         playback.startRecording(Catchup(channel, info.title, info.fileStartMs, end.coerceAtLeast(info.fileStartMs + 1), from, recording = uri))
+        leaveStopped()
     }
 
     // ---- Segundo canal -------------------------------------------------------------------------
@@ -2660,15 +2848,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** O link de um canal Stalker neste momento (pede-se de cada vez que se abre, porque caduca). */
     /** O que o player pede ao portal Stalker: o link do direto, ou o da gravação de um programa (catch-up). */
-    internal val stalkerLinks = object : StalkerLinks {
-        override suspend fun live(playlist: Playlist, channel: Channel) = c.stalker.candidates(playlist, channel)
-
-        override suspend fun archive(playlist: Playlist, channel: Channel, catchup: Catchup): FreshLinks {
-            val wanted = catchup.startMs + catchup.positionMs
-            val recording = c.stalker.archive(playlist, channel, wanted, catchup.startMs, catchup.endMs) ?: return FreshLinks(emptyList())
-            return FreshLinks(listOf(recording.candidate), archiveStartMs = recording.startMs, seekMs = (wanted - recording.startMs).coerceAtLeast(0))
-        }
-    }
+    internal val stalkerLinks: StalkerLinks = PortalLinks(c.stalker)
 
     /** Os canais de [playlist] para escolher o segundo canal (da cache, ou descarregados). */
     suspend fun loadForSecond(playlist: Playlist): PlaylistContent = lists.loadForSecond(playlist)

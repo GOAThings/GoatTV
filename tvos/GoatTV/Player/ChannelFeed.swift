@@ -31,6 +31,16 @@ final class ChannelFeed {
     private(set) static var current: ChannelFeed?
     /// O gravador da última ligação (a seguinte espera que ele feche).
     private static var last: TimeshiftRecorder?
+    /// A gravar um programa que já deu com a única ligação, enquanto ninguém vê nada (ver RecordingManager.tickAired): quem abrir um canal fecha-a.
+    static var aired: AiredCopy?
+
+    /// O que ainda pode ter uma ligação aberta: a seguinte espera que feche.
+    static var lines: [any ProviderLine] {
+        var out: [any ProviderLine] = []
+        if let last, !last.isDone { out.append(last) }
+        if let aired, !aired.isDone { out.append(aired) }
+        return out
+    }
     private static var generation = 0
 
     private init(ring: TimeshiftRing, url: String, recorder: TimeshiftRecorder) {
@@ -49,7 +59,7 @@ final class ChannelFeed {
     /// [maxBytes]: o tamanho máximo do anel (o da pausa do direto, ou um pequeno para uma gravação sem ninguém a ver).
     static func open(_ url: URL, userAgent: String, referrer: String?, reconnectSeconds: Int, holder: Holder,
                      maxBytes: Int64? = nil, hls: Bool = false) -> ChannelFeed? {
-        current?.close()
+        yieldConnection()
         guard let capacity = capacity(maxBytes ?? Timeshift.maxBytes) else { return nil }
         generation += 1
         let ring: TimeshiftRing
@@ -64,7 +74,7 @@ final class ChannelFeed {
         for (k, v) in StreamHeaders.extra(for: url.absoluteString) { request.setValue(v, forHTTPHeaderField: k) }
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         if let referrer, !referrer.isEmpty { request.setValue(referrer, forHTTPHeaderField: "Referer") }
-        let recorder = TimeshiftRecorder(ring: ring, request: request, reconnectSeconds: reconnectSeconds, previous: last, hls: hls)
+        let recorder = TimeshiftRecorder(ring: ring, request: request, reconnectSeconds: reconnectSeconds, previous: lines, hls: hls)
         let feed = ChannelFeed(ring: ring, url: url.absoluteString, recorder: recorder)
         // Os avisos do gravador chegam de outra fila; uma ligação já fechada não avisa ninguém.
         recorder.onReconnect = { [weak feed] attempt, wait, dropped, status in
@@ -128,11 +138,15 @@ final class ChannelFeed {
 
     /// O leitor vai abrir uma ligação sua (sem anel): a do anel fecha primeiro, mesmo que uma gravação a segure.
     static func yieldConnection() {
+        aired?.stop()
         current?.close()
     }
 
     /// A ligação anterior ainda não fechou.
-    static var closing: Bool { last?.isDone == false && (current == nil || current?.isClosed == true) }
+    static var closing: Bool {
+        if let aired, aired.isStopping, !aired.isDone { return true }
+        return last?.isDone == false && (current == nil || current?.isClosed == true)
+    }
 
     /// Espera (até 3 s) que a ligação anterior feche: o fornecedor só deixa uma.
     static func waitClosed() async {

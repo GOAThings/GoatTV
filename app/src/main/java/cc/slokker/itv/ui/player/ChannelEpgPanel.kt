@@ -203,7 +203,7 @@ internal fun ChannelEpgPanel(
                 .then(if (sliding) Modifier.slidingFocus(state, fill = ShadowFocusFill.takeIf { shadow }) { chosen.longValue } else Modifier),
         ) {
             items(shown, key = { it.startMs }, contentType = { it.isOn(now) }) { e ->
-                val recordMark = remember(e, schedule, recordingNow) { if (e.endMs > now) vm.recordMark(channel, e) else AppViewModel.RecordMark.NONE }
+                val recordMark = remember(e, schedule, recordingNow) { vm.recordMark(channel, e) }
                 val recorded = recordMark != AppViewModel.RecordMark.NONE
                 val icon = when {
                     recordMark == AppViewModel.RecordMark.SERIES -> ItvIcons.RecordSeries
@@ -222,7 +222,7 @@ internal fun ChannelEpgPanel(
                     // Menu (≡) ou a tecla de gravar: gravar → a série → desmarcar (como no guia).
                     modifier = (if (asked?.let { it == e.startMs } ?: (e === shown[current])) Modifier.focusRequester(focus) else Modifier).onPreviewKeyEvent { k ->
                         val code = k.key.nativeKeyCode
-                        val rec = (code == AndroidKeyEvent.KEYCODE_MENU || code == AndroidKeyEvent.KEYCODE_MEDIA_RECORD) && e.endMs > System.currentTimeMillis()
+                        val rec = (code == AndroidKeyEvent.KEYCODE_MENU || code == AndroidKeyEvent.KEYCODE_MEDIA_RECORD) && vm.canRecord(channel, e)
                         if (rec && k.type == KeyEventType.KeyUp) {
                             asked = e.startMs
                             onRecord(e)

@@ -141,17 +141,17 @@ struct ChannelGuidePanel<Focus: Hashable>: View {
         }
         .focused(focus, equals: focusValue(e.startMs))
         .accessibilityIdentifier(e.isOn(at: now) ? "programme:now" : "programme:\(e.startMs)")
-        .rowMenu(round: Corners.side.row, when: e.endMs > now, page: { [model, channel] _ in ChannelRows.programme(channel, e, model) }, back: { focus.wrappedValue = focusValue(e.startMs) }) { _ in
+        .rowMenu(round: Corners.side.row, when: model.canRecord(channel, e), page: { [model, channel] _ in ChannelRows.programme(channel, e, model) }, back: { focus.wrappedValue = focusValue(e.startMs) }) { _ in
             programme.padding(.horizontal, edges.width).padding(.vertical, edges.height)
         }
     }
 
     /// A gravar, com lembrete, ou que se pode ver outra vez.
     private func mark(_ e: EpgEntry) -> GuideProgramme.Mark? {
-        guard e.endMs > now else { return model.canCatchup(channel, e) ? .again : nil }
         switch model.recordMark(channel, e) {
         case .series: return .series
         case .one: return .recorded
+        case .unmarked where e.endMs <= now: return model.canCatchup(channel, e) ? .again : nil
         case .unmarked: return e.startMs > now && model.hasReminder(channel, e) ? .reminder : nil
         }
     }

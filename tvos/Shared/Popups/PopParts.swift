@@ -232,6 +232,8 @@ struct PopRemote: View {
     var leaves = false
     /// Abriu-se com OK mantido: largá-lo não é carregar na primeira linha.
     var fromHold = false
+    /// Não larga o foco: quem está por trás (o guia, quando o menu dele se recolhe) pedia-o de volta, e as teclas iam para lá.
+    var keeps = false
     /// OK mantido; false: não faz nada, e largá-lo é carregar nele.
     var hold: () -> Bool = { false }
     let key: (PopKey) -> Void
@@ -263,6 +265,13 @@ struct PopRemote: View {
             }
             .onExitCommand(perform: leaves ? nil : { key(.back) })
             .onAppear { DispatchQueue.main.async { focused = true } }
+            // (Pedido ao mesmo tempo pelos dois, ficava para o último: volta-se a ver, enquanto isto cá está.)
+            .task {
+                while keeps, !Task.isCancelled {
+                    if !focused { focused = true }
+                    try? await Task.sleep(for: .milliseconds(120))
+                }
+            }
     }
 }
 
@@ -462,7 +471,7 @@ struct IslandRemote: View {
 
     var body: some View {
         let island = model.island, spot = island.spot
-        PopRemote(id: spot.id, spoken: spot.spoken, leaves: !island.hasBack, hold: island.hold) { key in
+        PopRemote(id: spot.id, spoken: spot.spoken, leaves: !island.hasBack, keeps: true, hold: island.hold) { key in
             switch key {
             case .up: _ = island.move(0, -1)
             case .down: _ = island.move(0, 1)

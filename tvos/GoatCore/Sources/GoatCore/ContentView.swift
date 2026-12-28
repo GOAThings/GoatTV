@@ -34,21 +34,22 @@ public enum ChannelVariants {
     }
 }
 
-/// Os canais de uma lista como se mostram: os nomes limpos (ChannelNames) e, com "Juntar versões", cada canal numa
-/// linha só (ChannelVariants). As chaves não mudam. Igual no Android (ContentView.kt).
+/// Os canais de uma lista como se mostram: os nomes limpos (ChannelNames), os dos grupos também (Prefs.groupRules) e, com "Juntar versões", cada
+/// canal numa linha só (ChannelVariants). As chaves e os ids não mudam. Igual no Android (ContentView.kt).
 public enum ContentView {
     public struct Options: Equatable, Sendable {
         public let merge: Bool
         public let rules: [NameRule]
         public let names: [String: String]
-        public var none: Bool { !merge && rules.isEmpty && names.isEmpty }
+        public var groupRules: [NameRule] = []
+        public var none: Bool { !merge && rules.isEmpty && names.isEmpty && groupRules.isEmpty }
     }
 
     public static func options(_ p: Prefs, playlistId: String) -> Options {
         let prefix = "\(playlistId):"
         var names: [String: String] = [:]
         for (k, v) in p.channelNames where k.hasPrefix(prefix) { names[String(k.dropFirst(prefix.count))] = v }
-        return Options(merge: p.mergeVariants.contains(playlistId), rules: p.nameRules[playlistId] ?? [], names: names)
+        return Options(merge: p.mergeVariants.contains(playlistId), rules: p.nameRules[playlistId] ?? [], names: names, groupRules: p.groupRules[playlistId] ?? [])
     }
 
     public static func apply(_ raw: PlaylistContent, _ o: Options) -> PlaylistContent {
@@ -60,9 +61,15 @@ public enum ContentView {
             r.name = name
             return r
         }
+        let groups = o.groupRules.isEmpty ? raw.categories : raw.categories.map { c -> Category in
+            guard c.id != PlaylistContent.others else { return c }
+            var r = c
+            r.name = ChannelNames.apply(c.name, o.groupRules)
+            return r
+        }
         func plain() -> PlaylistContent {
-            PlaylistContent(playlist: raw.playlist, categories: raw.categories, channels: renamed, account: raw.account,
-                            guideUrl: raw.guideUrl, fetchedAt: raw.fetchedAt)
+            PlaylistContent(playlist: raw.playlist, categories: groups, channels: renamed, account: raw.account,
+                            guideUrl: raw.guideUrl, fetchedAt: raw.fetchedAt, listed: raw.categories)
         }
         guard o.merge else { return plain() }
         // As versões pelos nomes da lista (as regras podiam tirar o que as distingue).
@@ -84,8 +91,8 @@ public enum ContentView {
             return r
         }
         let used = Set(shown.map(\.categoryId))
-        return PlaylistContent(playlist: raw.playlist, categories: raw.categories.filter { used.contains($0.id) }, channels: shown,
+        return PlaylistContent(playlist: raw.playlist, categories: groups.filter { used.contains($0.id) }, channels: shown,
                                account: raw.account, guideUrl: raw.guideUrl, fetchedAt: raw.fetchedAt,
-                               hidden: renamed.filter { hiddenKeys.contains($0.key) }, variants: variants)
+                               hidden: renamed.filter { hiddenKeys.contains($0.key) }, variants: variants, listed: raw.categories.filter { used.contains($0.id) })
     }
 }

@@ -54,7 +54,6 @@
     <string name="search_hint">قناة أو برنامج</string>
     <string name="search_min_chars">اكتب حرفين على الأقل.</string>
     <string name="search_no_results">لا توجد نتائج.</string>
-    <string name="now_on">الآن · %1$s</string>
     <string name="add_favorite">مفضلة</string>
     <string name="remove_favorite">إزالة من المفضلة</string>
     <string name="start_over">من البداية</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">ذكّرني</string>
     <string name="remove_reminder">إزالة التذكير</string>
     <string name="back_to_now">الآن</string>
+    <string name="change_day">تغيير اليوم</string>
+    <string name="hold_sides">اضغط مطولًا ← →</string>
     <string name="today">اليوم</string>
     <string name="yesterday">أمس</string>
     <string name="tomorrow">غدًا</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">قائمة القنوات</string>
     <string name="section_panels_colour">اللوحات واللون</string>
     <string name="sleep_set">سيتوقف GoatTV خلال %1$s د</string>
+    <string name="sleep_programme">نهاية البرنامج</string>
     <string name="sleep_off">تم إيقاف مؤقت النوم</string>
     <string name="sleep_soon">سيتوقف GoatTV خلال %1$s ث</string>
     <string name="keep_watching">متابعة المشاهدة</string>
@@ -905,6 +907,15 @@
     <string name="recording_padding_before">بدء التسجيلات مبكرًا</string>
     <string name="recording_padding_after">إنهاء التسجيلات متأخرًا</string>
     <string name="recording_padding_sub">أوقات الدليل نادرًا ما تكون دقيقة</string>
+    <string name="recording_waits">ينتظر حتى لا يشاهد أحد</string>
+    <string name="recording_aired_ask">يسمح مزوّدك باتصال واحد فقط. سجّل الآن وتتوقف القناة حتى الانتهاء، أو لاحقًا عندما لا يشاهد أحد.</string>
+    <string name="recording_aired_now">سجّل الآن</string>
+    <string name="recording_aired_later">لاحقًا</string>
+    <string name="recording_aired_failed">لم يرسل الخادم هذا البرنامج: %1$s</string>
+    <string name="recording_days">حذف التسجيلات القديمة</string>
+    <string name="recording_days_sub">تُحذف التسجيلات تلقائيًا بعد هذه المدة. وتُحسب على كل جهاز من يوم اختيارها</string>
+    <string name="recording_days_after">بعد %1$s يومًا</string>
+    <string name="recording_deletes">سيُحذف: %1$s</string>
     <string name="recording_exact_alarm">لبدء التسجيلات في الوقت المحدد والتطبيق مغلق، اسمح بالمنبّهات والتذكيرات</string>
     <string name="recording_allow">سماح</string>
     <string name="merge_variants">دمج نسخ القناة نفسها</string>

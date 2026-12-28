@@ -54,7 +54,6 @@
     <string name="search_hint">Kanał lub program</string>
     <string name="search_min_chars">Wpisz co najmniej 2 litery.</string>
     <string name="search_no_results">Brak wyników.</string>
-    <string name="now_on">Teraz · %1$s</string>
     <string name="add_favorite">Ulubiony</string>
     <string name="remove_favorite">Usuń z ulubionych</string>
     <string name="start_over">Od początku</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Przypomnij mi</string>
     <string name="remove_reminder">Usuń przypomnienie</string>
     <string name="back_to_now">teraz</string>
+    <string name="change_day">zmień dzień</string>
+    <string name="hold_sides">Przytrzymaj ← →</string>
     <string name="today">Dzisiaj</string>
     <string name="yesterday">Wczoraj</string>
     <string name="tomorrow">Jutro</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Lista kanałów</string>
     <string name="section_panels_colour">Panele i kolor</string>
     <string name="sleep_set">GoatTV zatrzyma się za %1$s min</string>
+    <string name="sleep_programme">Koniec programu</string>
     <string name="sleep_off">Wyłącznik czasowy wyłączony</string>
     <string name="sleep_soon">GoatTV zatrzyma się za %1$s s</string>
     <string name="keep_watching">oglądaj dalej</string>
@@ -894,6 +896,15 @@
     <string name="recording_padding_before">Zaczynaj nagrania wcześniej</string>
     <string name="recording_padding_after">Kończ nagrania później</string>
     <string name="recording_padding_sub">Godziny w programie TV rzadko są dokładne</string>
+    <string name="recording_waits">Czeka, aż nikt nie będzie oglądać</string>
+    <string name="recording_aired_ask">Twój dostawca pozwala na jedno połączenie. Nagraj teraz, a kanał zatrzyma się do końca, albo później, gdy nikt nie ogląda.</string>
+    <string name="recording_aired_now">Nagraj teraz</string>
+    <string name="recording_aired_later">Później</string>
+    <string name="recording_aired_failed">Serwer nie wysłał tego programu: %1$s</string>
+    <string name="recording_days">Usuwaj stare nagrania</string>
+    <string name="recording_days_sub">Nagrania usuwają się same po tym czasie. Na każdym urządzeniu liczy się od dnia wyboru</string>
+    <string name="recording_days_after">Po %1$s dniach</string>
+    <string name="recording_deletes">Zostanie usunięte: %1$s</string>
     <string name="recording_exact_alarm">Aby nagrania zaczynały się na czas przy zamkniętej aplikacji, zezwól na alarmy i przypomnienia</string>
     <string name="recording_allow">Zezwól</string>
     <string name="merge_variants">Łącz wersje tego samego kanału</string>

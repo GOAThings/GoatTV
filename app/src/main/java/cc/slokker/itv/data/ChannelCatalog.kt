@@ -37,7 +37,7 @@ class ChannelCatalog(
     /** Os grupos que o filtro de países esconde (calculados uma vez por retrato). */
     private val countryHidden: Set<String> by lazy {
         val c = content ?: return@lazy emptySet()
-        prefs.countryHidden(c.playlist.id, c.categories)
+        prefs.countryHidden(c.playlist.id, c.listed)
     }
 
     fun channelsOf(categoryId: String, audience: Audience = Audience.SESSION): List<Channel> {
