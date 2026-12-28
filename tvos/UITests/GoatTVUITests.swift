@@ -110,7 +110,7 @@ final class GoatTVUITests: XCTestCase {
     func testLongList() {
         app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
         app.launch()
-        pause(25); shot("long-playing")
+        loaded(); shot("long-playing")
         // ↑ dá a volta: do primeiro canal para o último.
         press(.up, wait: 6)
         press(.left, wait: 2); shot("long-last")
@@ -123,6 +123,14 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
+    /// A lista já chegou e o canal dá. (Num Mac lento a primeira vez demora mais de meio minuto.)
+    private func loaded() {
+        pause(12)
+        let loading = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Loading'")).firstMatch
+        for _ in 0..<40 where loading.exists { pause(3) }
+        pause(12)
+    }
+
     /// As linhas que se podem tocar no ecrã, dos grupos ou dos canais.
     private func seen(_ kind: String) -> [String] {
         // (O tamanho da app, na Apple TV, vem a zero.)
@@ -132,13 +140,13 @@ final class GoatTVUITests: XCTestCase {
 
     /// Deslizar depressa no comando leva a lista para longe da linha com foco: as linhas de lá têm de aparecer, e o foco pousar numa delas. (Ficava vazia até se
     /// fechar.) E com o dedo parado em ↓.
-    func testListsRunAhead() {
+    func testRunAheadLists() {
         for (kind, name) in [("channel", "channels"), ("group", "groups")] {
             // (O painel não se fecha sozinho a meio.)
             app.launchArguments = arguments("panel_timeout=0") + ["-ListRun", "6000"]
             app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
             app.launch()
-            pause(25)
+            loaded()
             press(.left, wait: 1)
             if kind == "group" { press(.left, wait: 1) }
             shot("\(name)-before")
@@ -155,7 +163,7 @@ final class GoatTVUITests: XCTestCase {
         app.launchArguments = arguments("panel_timeout=0")
         app.launchArguments[1] = "http://127.0.0.1:8765/long.m3u"
         app.launch()
-        pause(25); press(.left, wait: 1); press(.left, wait: 2)
+        loaded(); press(.left, wait: 1); press(.left, wait: 2)
         remote.press(.down, forDuration: 5); pause(0.2); shot("held-down")
         pause(2); shot("held-down-later")
         let there = seen("group")
@@ -220,6 +228,61 @@ final class GoatTVUITests: XCTestCase {
         pickAppearance("guide_color", downs: 1)
         guide(open: true); shot("guide-grey")
         guide(open: false); shot("guide-closed")
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// Manter ← ou → no guia salta um dia, para a mesma hora; Play volta a agora e uma só vez anda um programa. Em árabe as horas andam na mesma da
+    /// esquerda para a direita, e o texto fica fora da imagem (ver as capturas).
+    func testGuideDays() {
+        app.launch()
+        pause(20)
+        guide(open: true); shot("days-now")
+        hold(.right, 0.8); shot("days-tomorrow"); day("Tomorrow")
+        press(.playPause, wait: 1.5); shot("days-now-again"); day("Today")
+        hold(.left, 0.8); shot("days-yesterday"); day("Yesterday")
+        press(.playPause, wait: 1.5); press(.right, wait: 1.5); shot("days-one-press"); day("Today")
+        hold(.right, 2.6); shot("days-end")
+        XCTAssertFalse(["Today", "Tomorrow"].contains(app.buttons["tvguide"].value as? String ?? ""), "manter → não foi até ao fim do guia")
+        guide(open: false)
+        pickAppearance("guide_style", downs: 1)
+        guide(open: true); shot("days-stage")
+        hold(.right, 0.8); shot("days-stage-tomorrow"); day("Tomorrow")
+        guide(open: false)
+        for language in ["ar", "de"] {
+            app.terminate()
+            app.launchArguments = arguments(language: language, locale: language)
+            app.launch()
+            pause(20)
+            guide(open: true); hold(.right, 0.8); shot("days-\(language)")
+        }
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// A procura diz também o que já deu, e OK vê-o do início. Aí, e em direto, o temporizador oferece o fim do programa.
+    func testSearchAiredAndSleep() {
+        app.launch()
+        pause(22)
+        guard openHud("more"), choose("more:search") else { return XCTFail("o Mais não abriu") }
+        press(.select, wait: 2.5)
+        let field = app.textFields.firstMatch
+        press(.select, wait: 2.5)
+        field.typeText("sintel")
+        pause(1.5); press(.menu, wait: 2); shot("aired-found")
+        press(.down, wait: 1); shot("aired-first")
+        for _ in 0..<34 { press(.down, wait: 0.25) }
+        pause(1); shot("aired-last")
+        press(.select, wait: 9); shot("aired-playing")
+        for _ in 0..<2 {
+            guard openHud("more"), choose("more:sleep") else { return XCTFail("o temporizador não abriu") }
+            press(.select, wait: 2); shot("sleep-page")
+            press(.up, wait: 0.6)
+            XCTAssertTrue(app.buttons["more:programme"].exists, "o temporizador não oferece o fim do programa")
+            press(.select, wait: 1.2); shot("sleep-said")
+            closeHud(); pause(1); shot("sleep-small")
+            XCTAssertTrue(app.descendants(matching: .any)["island:small:sleep"].exists, "sem a pequena do temporizador")
+            // A segunda vez, em direto: outro canal.
+            press(.menu, wait: 4); press(.down, wait: 10)
+        }
         XCTAssertEqual(app.state, .runningForeground, "a app fechou")
     }
 
@@ -588,7 +651,8 @@ final class GoatTVUITests: XCTestCase {
         press(.select, wait: 1.5)
         if focus("hud:more", .right, steps: 8) {
             press(.select, wait: 1.5); press(.select, wait: 1.2); shot("island-favorite")
-            if choose("more:sleep") {
+            // (Escolher fecha o Mais: abre-se outra vez.)
+            if openHud("more"), choose("more:sleep") {
                 press(.select, wait: 2); press(.up, wait: 0.5); press(.select, wait: 1.2); shot("island-sleep")
                 pause(5); shot("island-sleep-small")
                 XCTAssertTrue(app.descendants(matching: .any)["island:small:sleep"].exists, "sem a pequena do temporizador")
@@ -842,6 +906,75 @@ final class GoatTVUITests: XCTestCase {
         pause(wait)
     }
 
+    /// O dia em que o guia está.
+    private func day(_ name: String, line: UInt = #line) { XCTAssertEqual(app.buttons["tvguide"].value as? String, name, "o dia do guia", line: line) }
+
+    /// Gravar um programa que já deu, de um fornecedor que só deixa uma ligação (o canal do relógio, ver live-channels.py; o workflow põe-no na lista
+    /// quando este teste é pedido): já, quanto falta e o fim; outro para quando ninguém estiver a ver, na lista das gravações; e apagar as antigas.
+    func testAired() {
+        app.launch()
+        pause(20)
+        press(.up, wait: 1); press(.up, wait: 9); shot("aired-channel")
+        guard record("now") else { return }
+        press(.select, wait: 4); shot("aired-recording")
+        XCTAssertFalse(app.buttons["tvguide"].exists, "o guia ficou aberto")
+        XCTAssertFalse(app.buttons["island"].exists, "a pergunta ficou à vista")
+        let percent = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' %'")).firstMatch
+        XCTAssertTrue(percent.waitForExistence(timeout: 15), "não diz quanto falta")
+        pause(20); shot("aired-further")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Recording saved'")).firstMatch.waitForExistence(timeout: 260), "não acabou de gravar")
+        shot("aired-saved")
+        press(.select, wait: 9); shot("aired-watching-again")
+        XCTAssertFalse(percent.exists, "o ecrã de parado ficou")
+        // Outro, mais tarde.
+        guard record("later") else { return }
+        press(.right, wait: 0.6); press(.select, wait: 1.5); shot("aired-later-said")
+        // O foco volta ao guia, onde se estava.
+        press(.left, wait: 1.2); shot("aired-back-in-the-guide")
+        XCTAssertTrue(app.buttons["tvguide"].hasFocus, "o guia ficou sem o foco")
+        guide(open: false)
+        pause(8)
+        press(.left, wait: 2); press(.left, wait: 2)
+        let recordings = app.buttons["recordings"]
+        for _ in 0..<3 where !(recordings.hasFocus || app.buttons["gear"].hasFocus) { press(.left, wait: 0.6) }
+        for _ in 0..<3 where !recordings.hasFocus { press(.up, wait: 0.5) }
+        press(.select, wait: 2.5); shot("aired-list")
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'aired:'"))
+        XCTAssertEqual(rows.count, 1, "o que espera não está na lista")
+        // Vê-se o que se gravou: ninguém usa a ligação, e o outro começa.
+        press(.down, wait: 1); press(.select, wait: 14); shot("aired-played")
+        press(.menu, wait: 4); shot("aired-after")
+        pickRecordingDays()
+        XCTAssertEqual(app.state, .runningForeground, "a app fechou")
+    }
+
+    /// No guia, a gravação do penúltimo programa que já deu no canal a dar; false se não perguntou.
+    private func record(_ name: String) -> Bool {
+        guide(open: true)
+        for _ in 0..<(name == "now" ? 3 : 5) { press(.left, wait: 0.9) }
+        shot("aired-\(name)-programme")
+        hold(1.5); shot("aired-\(name)-menu")
+        XCTAssertFalse(app.buttons["row:series"].exists, "um que já deu não tem série")
+        guard choose("row:record", .down, steps: 2) else { return false }
+        press(.select, wait: 2.5); shot("aired-\(name)-question")
+        // (Com o guia por trás, as teclas são da pergunta.)
+        guard app.buttons["island"].exists, app.buttons["island"].hasFocus else {
+            XCTFail("não perguntou se é já, ou não tem as teclas")
+            return false
+        }
+        return true
+    }
+
+    private func pickRecordingDays() {
+        for _ in 0..<4 where app.buttons["recordings-panel"].exists { press(.menu, wait: 1.5) }
+        pause(6)
+        press(.left, wait: 2); press(.left, wait: 2)
+        guard focusGear() else { return shot("no-gear") }
+        press(.select, wait: 2)
+        open("playback"); open("record_keep_days"); shot("aired-days")
+        press(.down, wait: 0.5); press(.down, wait: 0.5); press(.select, wait: 2); shot("aired-days-chosen")
+    }
+
     /// Abre a barra, se for preciso, e carrega num botão dela.
     private func openHud(_ button: String) -> Bool {
         if !app.buttons["hud:more"].exists { press(.select, wait: 1.5) }
@@ -1020,6 +1153,12 @@ final class GoatTVUITests: XCTestCase {
 
     private func pause(_ seconds: Double) {
         Thread.sleep(forTimeInterval: seconds)
+    }
+
+    /// Mantém a tecla carregada tantos segundos.
+    private func hold(_ button: XCUIRemote.Button, _ seconds: Double) {
+        remote.press(button, forDuration: seconds)
+        pause(1.5)
     }
 
     private func press(_ button: XCUIRemote.Button, wait: Double = 0.6) {

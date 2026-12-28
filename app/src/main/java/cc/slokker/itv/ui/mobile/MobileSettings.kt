@@ -589,7 +589,7 @@ internal fun PlaylistNameRows(vm: AppViewModel, playlist: Playlist) {
     val s = LocalStrings.current
     val prefs by vm.prefs.collectAsStateWithLifecycle()
     ToggleRow(s.mergeVariants, playlist.id in prefs.mergeVariants, s.mergeVariantsSub) { vm.setMergeVariants(playlist.id, it) }
-    prefs.nameRules[playlist.id]?.let { rules -> MenuRow(s.nameRules, "${rules.size}", subtitle = s.nameRulesSub) {} }
+    prefs.ruleCount(playlist.id).takeIf { it > 0 }?.let { MenuRow(s.nameRules, "$it", subtitle = s.nameRulesSub) {} }
 }
 
 /** Editar a lista, e removê-la (carregando outra vez para confirmar). [scope]: onde corre o apagar, que pode ir à conta. */

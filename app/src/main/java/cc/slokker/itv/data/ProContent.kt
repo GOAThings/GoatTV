@@ -78,7 +78,7 @@ fun PlaylistContent.withoutLocked(prefs: Prefs): PlaylistContent {
     val spare = hidden.filter(::open)
     if (shown.size == channels.size && spare.size == hidden.size) return this
     val keys = (shown + spare).mapTo(HashSet()) { it.key }
-    return PlaylistContent(playlist, categories, shown, account, guideUrl, fetchedAt, spare, variants.filterKeys { it in keys }.mapValues { (_, v) -> v.filter { it in keys } }, pro)
+    return PlaylistContent(playlist, categories, shown, account, guideUrl, fetchedAt, spare, variants.filterKeys { it in keys }.mapValues { (_, v) -> v.filter { it in keys } }, pro, listed)
 }
 
 /** A lista única do Modo TV Pro, feita com as listas da pessoa (ver ProLineup). */
@@ -98,7 +98,7 @@ object ProContent {
         val lineup = ProLineup.lineup(lineupId)
         val country = lineup?.country ?: lineupId
         val sources = members.map { m ->
-            ProLineup.Source(m.playlist.id, (m.channels + m.hidden).map { ProLineup.Input(it.key, it.name, m.categoryName(it.categoryId)) })
+            ProLineup.Source(m.playlist.id, (m.channels + m.hidden).map { ProLineup.Input(it.key, it.name, m.listedName(it.categoryId)) })
         }
         val result = ProLineup.build(lineup, country, sources)
         // Os nomes que faltam à tabela (só nomes de canais, sem links), para os acrescentar.

@@ -1058,6 +1058,7 @@ struct SettingsPanel: View {
                 .header("hrec", s.r("recordings")),
                 pickItem("record_padding_before_min", subtitle: s.r("recording_padding_sub")),
                 pickItem("record_padding_after_min", subtitle: s.r("recording_padding_sub")),
+                pickItem("record_keep_days", subtitle: s.r("recording_days_sub")),
             ]
 
         case .zapping:
@@ -1341,7 +1342,7 @@ struct SettingsPanel: View {
             })
             list.append(.header("horg", s.t("Organise", "Organizar")))
             list.append(.toggle("merge", s.r("merge_variants"), prefs.mergeVariants.contains(id), subtitle: s.r("merge_variants_sub")) { model.setMergeVariants(id, $0) })
-            if let rules = prefs.nameRules[id] { list.append(.info("rules", s.r("name_rules"), "\(rules.count) · thegoat.systems")) }
+            if prefs.ruleCount(id) > 0 { list.append(.info("rules", s.r("name_rules"), "\(prefs.ruleCount(id)) · thegoat.systems")) }
             if isCurrent {
                 let hidden = prefs.hiddenGroups.filter { $0.hasPrefix(id + ":") }.count
                 list.append(.nav("groups", s.groups, subtitle: hidden == 0 ? s.t("All visible", "Todos visíveis") : s.t("%@ hidden", "%@ escondidos", "\(hidden)"), to: .groups))
@@ -2119,6 +2120,8 @@ struct SettingsPanel: View {
             return (s.r(before ? "recording_padding_before" : "recording_padding_after"),
                     Prefs.paddingOptions.map { o(n($0), $0 == 0 ? s.r("off") : s.r("minutes", "\($0)")) },
                     n(before ? p.recordPaddingBeforeMin : p.recordPaddingAfterMin))
+        case "record_keep_days":
+            return (s.r("recording_days"), Prefs.keepDaysOptions.map { o(n($0), $0 == 0 ? s.r("never") : s.r("recording_days_after", "\($0)")) }, n(p.recordKeepDays))
         case "catchup_offset_min":
             let options = (-12...12).map { (h: Int) -> Option in
                 o(n(h * 60), h == 0 ? s.r("no_offset") : (h > 0 ? "+" : "−") + "\(abs(h)) h")

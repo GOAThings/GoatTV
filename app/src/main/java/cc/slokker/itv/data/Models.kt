@@ -120,6 +120,8 @@ class PlaylistContent(
     val variants: Map<String, List<String>> = emptyMap(),
     /** Modo TV Pro: esta lista não é do fornecedor, junta as da pessoa (ver ProContent). */
     val pro: ProSet? = null,
+    /** Os grupos com os nomes do fornecedor, quando os de [categories] são outros (as regras da pessoa, ver ContentView). */
+    listed: List<Category>? = null,
 ) {
     /** Quando os canais foram descarregados, ou verificados iguais (para o intervalo de atualização). */
     @Volatile var fetchedAt: Long = fetchedAt
@@ -141,6 +143,10 @@ class PlaylistContent(
     val byKey: Map<String, Channel> = (channels + hidden).reversed().associateBy { it.key }
     private val categoryNames = categories.associate { it.id to it.name }
 
+    /** Os grupos com os nomes do fornecedor: é por eles que se sabe o país, e se é de desporto ou de rádio, mesmo que a pessoa os mostre com outros. */
+    val listed: List<Category> = listed?.filter { it.id !in SpecialCategory.RESERVED }?.distinctBy { it.id } ?: this.categories
+    private val listedNames by lazy { this.listed.associate { it.id to it.name } }
+
     /** Os grupos pela ordem escolhida ([order]: ids); os novos ficam no fim, pela ordem da lista. */
     fun orderedCategories(order: List<String>): List<Category> {
         val position = order.withIndex().associate { (i, id) -> id to i }
@@ -155,6 +161,9 @@ class PlaylistContent(
         OTHERS -> I18n.s.others
         else -> categoryNames[id] ?: id
     }
+
+    /** O nome que o fornecedor dá ao grupo (ver [listed]). */
+    fun listedName(id: String): String = listedNames[id] ?: id
 
     companion object {
         const val OTHERS = OTHERS_GROUP

@@ -54,7 +54,6 @@
     <string name="search_hint">Chaîne ou programme</string>
     <string name="search_min_chars">Saisissez au moins 2 lettres.</string>
     <string name="search_no_results">Aucun résultat.</string>
-    <string name="now_on">En ce moment · %1$s</string>
     <string name="add_favorite">Favori</string>
     <string name="remove_favorite">Retirer des favoris</string>
     <string name="start_over">Reprendre au début</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Me le rappeler</string>
     <string name="remove_reminder">Retirer le rappel</string>
     <string name="back_to_now">maintenant</string>
+    <string name="change_day">changer de jour</string>
+    <string name="hold_sides">← → long</string>
     <string name="today">Aujourd\'hui</string>
     <string name="yesterday">Hier</string>
     <string name="tomorrow">Demain</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Liste des chaînes</string>
     <string name="section_panels_colour">Panneaux et couleur</string>
     <string name="sleep_set">GoatTV s\'arrêtera dans %1$s min</string>
+    <string name="sleep_programme">Fin du programme</string>
     <string name="sleep_off">Minuterie désactivée</string>
     <string name="sleep_soon">GoatTV s\'arrêtera dans %1$s s</string>
     <string name="keep_watching">continuer à regarder</string>
@@ -895,6 +897,15 @@
     <string name="recording_padding_before">Commencer les enregistrements plus tôt</string>
     <string name="recording_padding_after">Terminer les enregistrements plus tard</string>
     <string name="recording_padding_sub">Les horaires du guide sont rarement exacts</string>
+    <string name="recording_waits">Attend que personne ne regarde</string>
+    <string name="recording_aired_ask">Votre fournisseur n’autorise qu’une connexion. Enregistrez maintenant et la chaîne s’arrête jusqu’à la fin, ou plus tard, quand personne ne regarde.</string>
+    <string name="recording_aired_now">Enregistrer maintenant</string>
+    <string name="recording_aired_later">Plus tard</string>
+    <string name="recording_aired_failed">Le serveur n’a pas envoyé ce programme : %1$s</string>
+    <string name="recording_days">Supprimer les anciens enregistrements</string>
+    <string name="recording_days_sub">Les enregistrements sont supprimés tout seuls après ce délai. Sur chaque appareil, il compte à partir du jour où vous le choisissez</string>
+    <string name="recording_days_after">Après %1$s jours</string>
+    <string name="recording_deletes">Sera supprimé : %1$s</string>
     <string name="recording_exact_alarm">Pour démarrer les enregistrements à l\'heure avec l\'appli fermée, autorisez les alarmes et rappels</string>
     <string name="recording_allow">Autoriser</string>
     <string name="merge_variants">Fusionner les versions d\'une même chaîne</string>

@@ -54,7 +54,6 @@
     <string name="search_hint">Канал або передача</string>
     <string name="search_min_chars">Введіть щонайменше 2 літери.</string>
     <string name="search_no_results">Нічого не знайдено.</string>
-    <string name="now_on">Зараз · %1$s</string>
     <string name="add_favorite">Вибране</string>
     <string name="remove_favorite">Прибрати з вибраного</string>
     <string name="start_over">З початку</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Нагадати</string>
     <string name="remove_reminder">Видалити нагадування</string>
     <string name="back_to_now">зараз</string>
+    <string name="change_day">змінити день</string>
+    <string name="hold_sides">Утримуйте ← →</string>
     <string name="today">Сьогодні</string>
     <string name="yesterday">Учора</string>
     <string name="tomorrow">Завтра</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Список каналів</string>
     <string name="section_panels_colour">Панелі й колір</string>
     <string name="sleep_set">GoatTV зупиниться через %1$s хв</string>
+    <string name="sleep_programme">Кінець передачі</string>
     <string name="sleep_off">Таймер сну вимкнено</string>
     <string name="sleep_soon">GoatTV зупиниться через %1$s с</string>
     <string name="keep_watching">дивитися далі</string>
@@ -894,6 +896,15 @@
     <string name="recording_padding_before">Починати записи раніше</string>
     <string name="recording_padding_after">Завершувати записи пізніше</string>
     <string name="recording_padding_sub">Час у телепрограмі рідко буває точним</string>
+    <string name="recording_waits">Чекає, доки ніхто не дивиться</string>
+    <string name="recording_aired_ask">Ваш провайдер дозволяє одне підключення. Записати зараз — канал зупиниться до кінця запису, або пізніше, коли ніхто не дивиться.</string>
+    <string name="recording_aired_now">Записати зараз</string>
+    <string name="recording_aired_later">Пізніше</string>
+    <string name="recording_aired_failed">Сервер не надіслав цю передачу: %1$s</string>
+    <string name="recording_days">Видаляти старі записи</string>
+    <string name="recording_days_sub">Записи видаляються самі після цього часу. На кожному пристрої відлік іде з дня вибору</string>
+    <string name="recording_days_after">Через %1$s дн.</string>
+    <string name="recording_deletes">Буде видалено: %1$s</string>
     <string name="recording_exact_alarm">Щоб записи починалися вчасно із закритим застосунком, дозвольте будильники й нагадування</string>
     <string name="recording_allow">Дозволити</string>
     <string name="merge_variants">Об’єднувати версії одного каналу</string>

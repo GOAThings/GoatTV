@@ -54,7 +54,6 @@
     <string name="search_hint">Canal ou programa</string>
     <string name="search_min_chars">Escreve pelo menos 2 letras.</string>
     <string name="search_no_results">Sem resultados.</string>
-    <string name="now_on">Agora · %1$s</string>
     <string name="add_favorite">Favorito</string>
     <string name="remove_favorite">Tirar dos favoritos</string>
     <string name="start_over">Desde o início</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Lembrar</string>
     <string name="remove_reminder">Tirar lembrete</string>
     <string name="back_to_now">agora</string>
+    <string name="change_day">mudar de dia</string>
+    <string name="hold_sides">← → longo</string>
     <string name="today">Hoje</string>
     <string name="yesterday">Ontem</string>
     <string name="tomorrow">Amanhã</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Lista de canais</string>
     <string name="section_panels_colour">Painéis e cor</string>
     <string name="sleep_set">A GoatTV para dentro de %1$s min</string>
+    <string name="sleep_programme">Fim do programa</string>
     <string name="sleep_off">Temporizador desligado</string>
     <string name="sleep_soon">A GoatTV vai parar dentro de %1$s s</string>
     <string name="keep_watching">continuar a ver</string>
@@ -895,6 +897,15 @@
     <string name="recording_padding_before">Começar as gravações antes</string>
     <string name="recording_padding_after">Acabar as gravações depois</string>
     <string name="recording_padding_sub">As horas do guia raramente são certas</string>
+    <string name="recording_waits">Espera que ninguém esteja a ver</string>
+    <string name="recording_aired_ask">O seu fornecedor só deixa uma ligação. Grave já e o canal pára até acabar, ou mais tarde, quando ninguém estiver a ver.</string>
+    <string name="recording_aired_now">Gravar já</string>
+    <string name="recording_aired_later">Mais tarde</string>
+    <string name="recording_aired_failed">O servidor não enviou este programa: %1$s</string>
+    <string name="recording_days">Apagar gravações antigas</string>
+    <string name="recording_days_sub">As gravações apagam-se sozinhas ao fim deste tempo. Em cada aparelho conta a partir do dia em que se escolhe</string>
+    <string name="recording_days_after">Ao fim de %1$s dias</string>
+    <string name="recording_deletes">Vai ser apagada: %1$s</string>
     <string name="recording_exact_alarm">Para as gravações começarem a horas com a app fechada, permita alarmes e lembretes</string>
     <string name="recording_allow">Permitir</string>
     <string name="merge_variants">Juntar versões do mesmo canal</string>

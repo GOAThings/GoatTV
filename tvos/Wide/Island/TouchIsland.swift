@@ -55,6 +55,7 @@ struct TouchNotices: View {
         ZStack {
             ConnectionNotice(connecting: (player.state == .opening || player.reconnects > 0) && !player.timeshift.shifted, hidden: away, trouble: trouble)
             SwitchNotice()
+            AiredNotice(say: !watching)
             PlannedRecordingNotice()
             SleepNotice(seconds: sleepLeft)
             StillWatchingNotice()

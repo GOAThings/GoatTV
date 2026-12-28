@@ -1,6 +1,9 @@
 import Foundation
 import GoatCore
 import Observation
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// As gravações da app (o RecordingManager do GoatTV Android): gravar o canal a dar, as marcadas no guia e a lista no
 /// disco. Tudo na thread principal; a cópia para o disco corre numa thread por gravação ([RecordingWriter]) e as fichas
@@ -46,6 +49,11 @@ final class RecordingManager {
     private(set) var active: [RecordingInfo] = []
     /// A marcada que está quase a começar noutro canal: "Mudar para X para gravar" / "Não gravar".
     private(set) var prompt: ScheduledRecording?
+    /// O programa que já deu a copiar-se agora, e onde vai.
+    private(set) var airedNow: AiredProgramme? {
+        // Com o canal parado não há vídeo que segure o ecrã: o aparelho adormecia, e a cópia parava.
+        didSet { if (airedNow == nil) != (oldValue == nil) { UIApplication.shared.isIdleTimerDisabled = airedNow != nil } }
+    }
 
     /// O canal no leitor, dito pela app (nil: nada, ou uma gravação do disco).
     @ObservationIgnored var watching: RecordingPlan.Watching? {
@@ -62,6 +70,12 @@ final class RecordingManager {
     @ObservationIgnored var afterOwnFeed: (() -> Void)?
     /// A conta tem uma ligação livre para esta marcada? ([switching]: o leitor muda para o canal dela e larga a sua.)
     @ObservationIgnored var canOpenSource: ((_ r: ScheduledRecording, _ switching: Bool) -> Bool)?
+    /// Há uma ligação para gravar este programa que já deu?
+    @ObservationIgnored var airedRoom: ((AiredProgramme) -> AiredRecording.Room)?
+    /// De onde se pede um programa que já deu; nil enquanto a lista dele não abrir. (Não se guarda: os endereços têm a conta.)
+    @ObservationIgnored var airedOrigin: ((AiredProgramme) -> AiredCopy.Origin?)?
+    /// Uma gravação que se está a ver não se apaga sozinha.
+    @ObservationIgnored var inUse: ((RecordingInfo) -> Bool)?
 
     let files: RecordingFiles
 
@@ -85,6 +99,12 @@ final class RecordingManager {
     /// Quando uma marcada do canal a ver chegou à hora sem o leitor ainda ter a ligação (acabou de mudar para ele).
     @ObservationIgnored private var waitingPlayer: [String: Int64] = [:]
     @ObservationIgnored private var connectionWait = RecordingConnectionWait()
+    /// O programa que já deu a copiar-se: um de cada vez.
+    @ObservationIgnored private var copy: AiredCopy?
+    @ObservationIgnored private var airedOrigins: [String: AiredCopy.Origin] = [:]
+    /// Os que o servidor recusou: quantas vezes, e quando se volta a tentar.
+    @ObservationIgnored private var airedLater: [String: (tries: Int, at: Int64)] = [:]
+    @ObservationIgnored private var airedNotedAt: Int64 = 0
     @ObservationIgnored private var ticker: Task<Void, Never>?
     /// As fichas escrevem-se por ordem, fora da thread principal.
     private let disk = DispatchQueue(label: "recordings-disk")
@@ -250,6 +270,8 @@ final class RecordingManager {
     /// gravado, como no Android quando o processo morre) e as marcadas só voltam a valer com a app aberta.
     func appEnded() {
         stopAll(reason: RecordingReason.appEnded)
+        // (Um programa que já deu continua de onde ia, ao voltar à app.)
+        copy?.stop()
         prompt = nil
         ticker?.cancel()
         ticker = nil
@@ -271,6 +293,139 @@ final class RecordingManager {
             files.delete(id)
             let list = files.list()
             Task { @MainActor in self?.list = list }
+        }
+    }
+
+    // MARK: Programas que já deram ([AiredProgramme])
+
+    func addAired(_ p: AiredProgramme) {
+        updateSchedule { s in s.aired.append(p) }
+        tick()
+    }
+
+    /// [id] passa à frente dos outros (o que se estiver a copiar pára e continua depois).
+    func airedFirst(_ id: String) {
+        updateSchedule { s in s.aired = s.aired.filter { $0.id == id } + s.aired.filter { $0.id != id } }
+        if let copy, copy.programme.id != id { copy.stop() }
+        tick()
+    }
+
+    /// Desiste de [id] e apaga o que já tinha.
+    func cancelAired(_ id: String) {
+        updateSchedule { s in s.aired.removeAll { $0.id == id } }
+        airedOrigins.removeValue(forKey: id)
+        airedLater.removeValue(forKey: id)
+        // A copiar: o ficheiro apaga-se quando ela o largar.
+        if let copy, copy.programme.id == id { copy.stop() } else { deleteVideo(id) }
+        tick()
+    }
+
+    private func deleteVideo(_ id: String) {
+        let files = files
+        disk.async { try? FileManager.default.removeItem(at: files.videoFile(id)) }
+    }
+
+    private func tickAired(_ now: Int64) {
+        let queue = schedule.aired
+        if let copy {
+            // A ligação faz falta (ou deixou de ser preciso ir ao lado): pára onde vai, e continua depois.
+            let room = airedRoom?(copy.programme) ?? .full
+            let fits = copy.beside ? room != .full : room == .alone
+            if !fits || !queue.contains(where: { $0.id == copy.programme.id }) { copy.stop() }
+            return
+        }
+        for p in queue where airedOrigins[p.id] == nil { airedOrigins[p.id] = airedOrigin?(p) }
+        guard let next = queue.first(where: { airedOrigins[$0.id] != nil && (airedLater[$0.id]?.at ?? 0) <= now }), let origin = airedOrigins[next.id] else { return }
+        let room = airedRoom?(next) ?? .full
+        guard room != .full else { return }
+        guard RecordingSpace.canStart(free: freeBytes(), bytesPerSecond: nil) else { return storeAired(next, RecordingReason.lowSpace) }
+        // (Com outra conta a dar, ou a gravar, a ligação do leitor é dela: esta é à parte.)
+        let id = next.id, dir = files.dir, beside = room == .beside || watching != nil || !running.isEmpty
+        let copy = AiredCopy(programme: next, beside: beside, out: files.videoFile(id), source: origin, previous: beside ? [] : ChannelFeed.lines,
+                             freeBytes: { ChannelFeed.freeBytes(dir) },
+                             onProgress: { [weak self] ms, bytes in Task { @MainActor in self?.noteAired(id, ms, bytes) } },
+                             onEnd: { [weak self] end, ms, bytes in Task { @MainActor in self?.endAired(id, end, ms, bytes) } })
+        self.copy = copy
+        if !beside { ChannelFeed.aired = copy }
+        airedNow = next
+        airedNotedAt = now
+        copy.start()
+        DebugLog.add("Aired: \(next.title) (\(next.channelName)) from \(next.savedMs / 1000) s\(beside ? ", beside" : "")")
+    }
+
+    private func noteAired(_ id: String, _ ms: Int64, _ bytes: Int64) {
+        guard airedNow?.id == id else { return }
+        airedNow?.savedMs = ms
+        airedNow?.bytes = bytes
+        // Se a app acabar a meio, perde-se no máximo isto.
+        let now = nowMs()
+        if now - airedNotedAt >= Self.airedNoteMs {
+            airedNotedAt = now
+            keepAired(id, ms, bytes)
+        }
+    }
+
+    private func keepAired(_ id: String, _ ms: Int64, _ bytes: Int64) {
+        updateSchedule { s in
+            guard let i = s.aired.firstIndex(where: { $0.id == id }) else { return }
+            (s.aired[i].savedMs, s.aired[i].bytes) = (ms, bytes)
+        }
+    }
+
+    private func endAired(_ id: String, _ end: AiredCopy.End, _ ms: Int64, _ bytes: Int64) {
+        if ChannelFeed.aired === copy { ChannelFeed.aired = nil }
+        copy = nil
+        airedNow = nil
+        keepAired(id, ms, bytes)
+        let p = schedule.aired.first { $0.id == id }
+        DebugLog.add("Aired: \(p?.title ?? "cancelled") \(end) at \(ms / 1000) s (\(bytes / 1_048_576) MB)")
+        if let p {
+            switch end {
+            case .paused: break
+            case .done: storeAired(p, nil)
+            case .noSpace: storeAired(p, RecordingReason.lowSpace)
+            case .gone: storeAired(p, RecordingReason.connection)
+            case .later:
+                let tries = (airedLater[id]?.tries ?? 0) + 1
+                if tries >= Self.airedTries { storeAired(p, RecordingReason.connection) } else { airedLater[id] = (tries, nowMs() + Self.airedAgainMs) }
+            }
+        } else {
+            deleteVideo(id)
+        }
+        tick()
+    }
+
+    /// Passa de por gravar a gravada: inteira ([reason] nil), ou com o que se conseguiu.
+    private func storeAired(_ p: AiredProgramme, _ reason: String?) {
+        let state = reason == nil ? RecordingState.done : p.savedMs < Self.airedKeepMs ? RecordingState.failed : RecordingState.stopped
+        let info = RecordingInfo(id: p.id, playlistId: p.playlistId, channelKey: p.channelKey, channelName: p.channelName, logo: p.logo, title: p.title,
+                                 programmeStartMs: p.startMs, programmeEndMs: p.endMs, startMs: p.fromMs, endMs: p.toMs, fileStartMs: p.fromMs, fileEndMs: p.fromMs + p.savedMs,
+                                 mediaStartMs: 0, mediaEndMs: p.savedMs, bytes: p.bytes, state: state, reason: reason, groupId: p.groupId, savedAtMs: nowMs())
+        airedOrigins.removeValue(forKey: p.id)
+        airedLater.removeValue(forKey: p.id)
+        updateSchedule { s in s.aired.removeAll { $0.id == p.id } }
+        // (Já na lista: quem estava à espera dela vê-a acabar, e não desaparecer.)
+        list.insert(info, at: 0)
+        if state == RecordingState.failed { deleteVideo(p.id) }
+        write(info)
+        onEvent?(.finished(info))
+    }
+
+    // MARK: Apagar as antigas
+
+    /// Ao fim de quantos dias se apagam sozinhas (ver RecordingKeep).
+    func setKeepDays(_ days: Int) {
+        updateSchedule { s in RecordingKeep.set(&s, days: days, now: nowMs()) }
+    }
+
+    private func deleteOld(_ now: Int64) {
+        guard schedule.keepDays > 0 else { return }
+        updateSchedule { s in RecordingKeep.tell(&s, list, now: now) }
+        for info in list {
+            guard let at = RecordingKeep.due(info, schedule, now: now), now >= at, running[info.id] == nil, inUse?(info) != true else { continue }
+            DebugLog.add("Recordings: deleted after \(schedule.keepDays) days: \(info.title)")
+            delete(info.id)
+            updateSchedule { s in s.told.removeValue(forKey: info.id) }
         }
     }
 
@@ -431,6 +586,8 @@ final class RecordingManager {
         if prompt?.id != next?.id { prompt = next }
         let pruned = RecordingPlan.prune(schedule, schedule.paddingBeforeMin, schedule.paddingAfterMin, now: now)
         if pruned != schedule { updateSchedule { $0 = pruned } }
+        deleteOld(now)
+        tickAired(now)
     }
 
     private func skip(_ r: ScheduledRecording, _ reason: String?) {
@@ -488,6 +645,12 @@ final class RecordingManager {
     private static let reconnectSeconds = 5
     /// Quanto se espera pelo leitor que está a abrir o canal da gravação.
     private static let playerWaitMs: Int64 = 6_000
+    /// Um programa que já deu e o servidor recusa agora (outro aparelho a usar a conta): de quanto em quanto se tenta, e quantas vezes.
+    private static let airedNoteMs: Int64 = 60_000
+    private static let airedAgainMs: Int64 = 10 * 60_000
+    private static let airedTries = 36
+    /// Com menos do que isto, um que não chegou ao fim não vale a pena guardar.
+    private static let airedKeepMs: Int64 = 60_000
     /// Uma gravação sem ninguém a ver o canal só precisa de um anel pequeno (uns minutos, para a escrita ir atrás).
     private static let ownRingBytes: Int64 = 256 * 1024 * 1024
 

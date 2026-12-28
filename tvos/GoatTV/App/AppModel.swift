@@ -79,6 +79,10 @@ final class AppModel {
     var numbersAsked: Bool?
     /// Parar se ninguém estiver a ver (idle_stop): a fase da contagem, que o aviso e o ecrã de parado mostram.
     private(set) var idlePhase = IdleWatch.Phase.watching
+    /// O canal parado para gravar um programa que já deu (o fornecedor só deixa uma ligação), até se dizer "Ver outra vez": o id dele.
+    private(set) var airedHold: String?
+    /// Só há uma ligação e está a ser usada: gravar já este programa que já deu (o canal pára), ou quando ninguém estiver a ver?
+    fileprivate(set) var airedAsk: AiredProgramme?
     /// Os segundos que faltam no aviso "Ainda estás a ver?".
     private(set) var idleSecondsLeft = 0
     @ObservationIgnored private let idleWatch = IdleWatch()
@@ -174,7 +178,7 @@ final class AppModel {
                 for m in members {
                     let c = open?.playlist == m ? open : cache.load(PlaylistContent.self, key: "content-\(m.id)")
                     guard let c, c.playlist == m else { continue }
-                    names += c.categories.map(\.name)
+                    names += c.listed.map(\.name)
                 }
                 return ProLineup.countriesIn(names)
             }.value
@@ -204,6 +208,9 @@ final class AppModel {
     private(set) var reminders: [Reminder] = []
     /// Quando o temporizador desliga (nil = desligado).
     private(set) var sleepAt: Date?
+    /// O programa até ao fim do qual ele espera ([SleepEnd.id]); nil = os minutos que se escolheram, ou desligado.
+    private(set) var sleepUntil: String?
+    @ObservationIgnored private var sleepFollow: Task<Void, Never>?
     /// A última resposta de [isRadio], e para quê.
     @ObservationIgnored var radioKnown: (channel: Channel, audioOnly: Bool?, radio: Bool)?
     /// Canais desta lista com o guia trocado na conta (channelKey → canal de guia).
@@ -947,6 +954,7 @@ final class AppModel {
             engine.subtitlesByLanguage = false
         }
         recordings.setPadding(before: prefs.recordPaddingBeforeMin, after: prefs.recordPaddingAfterMin)
+        recordings.setKeepDays(prefs.recordKeepDays)
         player.afrFallback = prefs.afrFallback
         player.afrMode = prefs.afrMode
         // Pausar o direto: só no canal principal (o segundo abre o stream como sempre).
@@ -1011,9 +1019,9 @@ final class AppModel {
     /// Os países dos grupos da lista aberta, com quantos grupos cada um (guardados até a lista mudar).
     var groupCountryCounts: [(code: String, count: Int)] {
         guard let content else { return [] }
-        let key = "\(content.playlist.id):\(content.categories.count):\(content.categories.first?.name ?? "")"
+        let key = "\(content.playlist.id):\(content.listed.count):\(content.listed.first?.name ?? "")"
         if let cached = countryCountsCache, cached.key == key { return cached.counts }
-        let counts = GroupCountry.counts(content.categories.map(\.name))
+        let counts = GroupCountry.counts(content.listed.map(\.name))
         countryCountsCache = (key, counts)
         return counts
     }
@@ -1981,39 +1989,51 @@ final class AppModel {
         var id: String { "\(channel.uid):\(programme?.startMs ?? 0)" }
     }
 
-    /// Procura canais pelo nome e programas pelo título (sem acentos nem maiúsculas), como no Android. Com
-    /// [withPast], também os das últimas 24 h que ainda se podem ver em catch-up. Corre fora da thread principal: numa lista
-    /// grande são dezenas de milhares de canais e o guia deles.
-    func search(_ query: String, withPast: Bool = false) async -> [SearchHit] {
+    /// O que se encontrou, por secções: os canais, o que está a dar, o que ainda vai dar e o que já deu.
+    struct SearchParts {
+        let channels, live, later, past: [SearchHit]
+
+        init(_ hits: [SearchHit], now: Int64) {
+            channels = hits.filter { $0.programme == nil }
+            live = hits.filter { $0.programme?.isOn(at: now) == true }
+            later = hits.filter { h in h.programme.map { $0.startMs > now } == true }
+            past = hits.filter { h in h.programme.map { $0.endMs <= now } == true }
+        }
+    }
+
+    /// Procura canais pelo nome e programas pelo título (sem acentos nem maiúsculas), como no Android: os que estão a dar ou ainda vão
+    /// dar, e os das últimas 24 h que ainda se podem ver em catch-up, do mais recente para trás. Corre fora da thread principal: numa
+    /// lista grande são dezenas de milhares de canais e o guia deles.
+    func search(_ query: String) async -> [SearchHit] {
         guard let content, let library else { return [] }
         let q = Self.searchKey(query)
         guard q.count >= 2 else { return [] }
         let guides = self.guides
         let now = nowMs()
-        let perChannel = withPast ? 3 : 2
         let found = await Task.detached(priority: .userInitiated) { () -> (channels: [Channel], shows: [(Channel, [EpgEntry])]) in
             let visible = content.channels.filter {
                 !(library.isGroupLocked($0.categoryId) || library.isGroupHidden($0.categoryId) || library.isChannelHidden($0))
             }
             let channels = Array(visible.lazy.filter { Self.searchKey($0.name).contains(q) }.prefix(40))
-            let from = withPast ? now - 86_400_000 : now
-            let until = now + 12 * 3_600_000
+            let from = now - 86_400_000, until = now + 12 * 3_600_000
             var shows: [(Channel, [EpgEntry])] = []
-            // Os que ainda não acabaram contam de certeza; os que já passaram, só se houver catch-up (vê-se a seguir).
-            var certain = 0
-            for ch in visible where certain < 40 {
+            // Os que já deram não contam para o limite: tiravam o lugar aos que estão a dar.
+            var ahead = 0
+            for ch in visible where ahead < 40 {
                 let hits = guides.programmes(for: ch).filter { $0.endMs > from && $0.startMs < until && Self.searchKey($0.title).contains(q) }
                 if hits.isEmpty { continue }
                 shows.append((ch, hits))
-                certain += min(perChannel, hits.lazy.filter { $0.endMs > now }.count)
+                ahead += min(2, hits.lazy.filter { $0.endMs > now }.count)
             }
             return (channels, shows)
         }.value
-        var shows: [SearchHit] = []
-        for (ch, hits) in found.shows where shows.count < 40 {
-            shows += hits.lazy.filter { $0.endMs > now || self.canCatchup(ch, $0) }.prefix(perChannel).map { SearchHit(channel: ch, programme: $0) }
+        var ahead: [SearchHit] = [], past: [SearchHit] = []
+        for (ch, hits) in found.shows {
+            ahead += hits.lazy.filter { $0.endMs > now }.prefix(2).map { SearchHit(channel: ch, programme: $0) }
+            if past.count < 40 { past += hits.filter { $0.endMs <= now && self.canCatchup(ch, $0) }.suffix(2).map { SearchHit(channel: ch, programme: $0) } }
         }
-        return found.channels.map { SearchHit(channel: $0) } + shows.prefix(40).sorted { ($0.programme?.startMs ?? 0) < ($1.programme?.startMs ?? 0) }
+        func start(_ hit: SearchHit) -> Int64 { hit.programme?.startMs ?? 0 }
+        return found.channels.map { SearchHit(channel: $0) } + ahead.prefix(40).sorted { start($0) < start($1) } + past.prefix(40).sorted { start($0) > start($1) }
     }
 
     nonisolated private static func searchKey(_ s: String) -> String {
@@ -2047,7 +2067,14 @@ final class AppModel {
     }
 
     private func startCatchup(_ cu: Catchup) {
-        defer { updateWatching() }
+        defer {
+            // Pôs-se a ver outra coisa com o canal parado: o ecrã de parado sai.
+            if idlePhase == .stopped {
+                remoteStopped = false
+                idleWatchAgain()
+            }
+            updateWatching()
+        }
         player.journalName = "\"\(cu.channel.name)\"" + (cu.recording == nil ? " [catch-up]" : " [recording]")
         Journal.add("Open " + player.journalName)
         noteRecordingPosition()
@@ -2255,6 +2282,8 @@ final class AppModel {
     // MARK: Temporizador
 
     func setSleepTimer(_ minutes: Int?, announce: Bool = true) {
+        sleepFollow?.cancel()
+        sleepUntil = nil
         sleepAt = minutes.map { Date().addingTimeInterval(Double($0) * 60) }
         guard announce else { return }
         let title = strings.t("Sleep timer", "Temporizador")
@@ -2270,8 +2299,45 @@ final class AppModel {
         }
     }
 
+    /// O fim do que está a dar no canal principal: o programa do guia (em direto ou atrás dele), o que já deu ou a gravação. nil sem guia, ou já no
+    /// último minuto.
+    var sleepEnd: SleepEnd? {
+        let end = watchedEnd
+        return SleepRules.offers(end, nowMs: nowMs()) ? end : nil
+    }
+
+    private var watchedEnd: SleepEnd? {
+        let now = nowMs()
+        if let cu = catchup {
+            return SleepRules.archive(cu.channel.key, title: cu.title, startMs: cu.startMs, endMs: cu.endMs, positionMs: catchupPosition, speed: Double(player.speed), nowMs: now)
+        }
+        guard let channel = current else { return nil }
+        let behind = player.timeshift.available ? player.timeshift.behindMs : 0
+        return programmes(for: channel).first { $0.isOn(at: now - behind) }
+            .map { SleepRules.live(channel.key, title: $0.title, startMs: $0.startMs, endMs: $0.endMs, behindMs: behind) }
+    }
+
+    /// Liga o temporizador para o fim de [end], e vai atrás dele: uma pausa, um salto ou o guia a mudar também mudam a hora.
+    func sleepAfter(_ end: SleepEnd) {
+        sleepFollow?.cancel()
+        sleepUntil = end.id
+        sleepAt = Date(timeIntervalSince1970: Double(end.atMs) / 1000)
+        let text = strings.r("sleep_programme") + " · " + Self.time(end.atMs)
+        notify(AppNotice(text, .sleep, title: strings.t("Sleep timer", "Temporizador"), sub: text, key: "sleep"))
+        sleepFollow = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(SleepRules.checkSeconds))
+                guard !Task.isCancelled, let self, let at = self.sleepAt else { return }
+                let ms = Int64(at.timeIntervalSince1970 * 1000), next = SleepRules.follow(ms, id: end.id, end: self.watchedEnd, nowMs: nowMs())
+                if next != ms { self.sleepAt = Date(timeIntervalSince1970: Double(next) / 1000) }
+            }
+        }
+    }
+
     /// O temporizador acabou: para o vídeo e sai para o ecrã inicial do Apple TV.
     func sleepNow() {
+        sleepFollow?.cancel()
+        sleepUntil = nil
         sleepAt = nil
         flushWatched()
         player.stop()
@@ -2319,7 +2385,7 @@ final class AppModel {
     private func publishIdle() {
         let left = idleWatch.secondsLeft(nowMs())
         if left != idleSecondsLeft { idleSecondsLeft = left }
-        let phase = idleWatch.phase
+        let phase = airedHold != nil ? .stopped : idleWatch.phase
         guard phase != idlePhase else { return }
         let before = idlePhase
         idlePhase = phase
@@ -2353,8 +2419,15 @@ final class AppModel {
 
     /// Escolheu-se um canal, ou "continuar" no ecrã bloqueado: sai do ecrã de parado e recomeça a contagem.
     func idleWatchAgain() {
+        airedHold = nil
         idleWatch.watchAgain(nowMs())
         if idlePhase != .watching { publishIdle() }
+    }
+
+    /// Pára o canal para gravar já um programa que já deu ([id]) com a ligação dele.
+    fileprivate func holdForAired(_ id: String) {
+        airedHold = id
+        publishIdle()
     }
 
     /// "Ver outra vez" no ecrã de parado: volta a abrir o mesmo canal.
@@ -3148,7 +3221,7 @@ final class AppModel {
         let playlistId = content.playlist.id
         let all = library.channels(in: SpecialCategory.all)
         var groups: [String: String] = [:]
-        for ch in all where groups[ch.categoryId] == nil { groups[ch.categoryId] = content.categoryName(ch.categoryId) ?? "" }
+        for ch in all where groups[ch.categoryId] == nil { groups[ch.categoryId] = content.listedName(ch.categoryId) ?? "" }
         // Um grupo de desporto vale para os canais todos; senão vê-se o nome do canal (fora do main: são milhares).
         let groupList = groups
         let picked = await Task.detached(priority: .userInitiated) { () -> [Channel] in
@@ -3381,10 +3454,10 @@ final class AppModel {
     func didEnterBackground() {
         stopLiveConfig()
         // O sistema não deixa gravar em segundo plano: as gravações param aqui (com uns segundos para fechar os ficheiros).
-        if !recordings.active.isEmpty {
+        if !recordings.active.isEmpty || recordings.airedNow != nil {
             let task = UIApplication.shared.beginBackgroundTask(withName: "recordings")
             Task { @MainActor in
-                for _ in 0..<40 where !self.recordings.active.isEmpty { try? await Task.sleep(for: .milliseconds(250)) }
+                for _ in 0..<40 where !self.recordings.active.isEmpty || self.recordings.airedNow != nil { try? await Task.sleep(for: .milliseconds(250)) }
                 UIApplication.shared.endBackgroundTask(task)
             }
         }
@@ -3460,6 +3533,8 @@ final class AppModel {
         guard screen == .player, let current else { return }
         // (Sem nada a dar quando se saiu, um canal que pede o PIN fica por abrir.)
         if !hiddenPlaying, library?.asksPin(current) == true { return }
+        // Parado para gravar um programa que já deu: continua a gravar.
+        if airedHold != nil { return }
         if let cu = catchup, !asksPin(cu) {
             var resume = cu
             resume.positionMs = catchupPosition
@@ -3814,6 +3889,8 @@ extension AppModel {
                                     more: minutes > 0 ? s.r("minutes", "\(minutes)") : nil, key: "recording"))
                 } else if info.reason == RecordingReason.lowSpace {
                     self.showToast(s.r("recording_stopped_space"), .warning)
+                } else if info.savedAtMs != nil, info.state == RecordingState.failed {
+                    self.showToast(s.r("recording_aired_failed", info.title), .warning)
                 } else if info.state != RecordingState.failed || info.reason == RecordingReason.connection {
                     self.showToast(s.r("recording_stopped_connection"), .warning)
                 }
@@ -3838,6 +3915,124 @@ extension AppModel {
         recordings.canOpenSource = { [weak self] r, switching in self?.canOpenScheduled(r, switching: switching) ?? true }
         recordings.beforeOwnFeed = { [weak self] in self?.player.releaseForRecording() }
         recordings.afterOwnFeed = { [weak self] in self?.player.reopenAfterRecording() }
+        recordings.airedRoom = { [weak self] p in self?.airedRoom(p) ?? .full }
+        recordings.airedOrigin = { [weak self] p in
+            guard let self, let content = self.content, content.playlist.id == p.playlistId, let channel = content.byKey[p.channelKey] else { return nil }
+            return self.airedOrigin(channel, p)
+        }
+        recordings.inUse = { [weak self] info in
+            guard let self else { return false }
+            return self.catchup?.recording == self.recordings.files.videoFile(info.id).absoluteString
+        }
+    }
+
+    // MARK: Gravar um programa que já deu (ver AiredProgramme)
+
+    /// Dá para gravar: ainda não acabou, ou já deu e o servidor tem-no.
+    func canRecord(_ channel: Channel, _ entry: EpgEntry) -> Bool { entry.endMs > nowMs() || canCatchup(channel, entry) }
+
+    /// Pede a gravação de [entry], que já deu; pedida, desiste dela.
+    private func recordAired(_ channel: Channel, _ entry: EpgEntry) {
+        let s = strings
+        guard let id = content?.playlist.id, canCatchup(channel, entry) else { return }
+        if let p = recordings.schedule.aired.first(where: { $0.same(id, channel.key, entry.startMs) }) { return cancelAired(p.id) }
+        if asksPin(channel, { [weak self] in self?.recordAired(channel, entry) }) { return }
+        if let info = recordings.list.first(where: { $0.playlistId == id && $0.channelKey == channel.key && $0.programmeStartMs == entry.startMs && $0.state == RecordingState.done }) {
+            return showToast(s.r("recording_saved", info.title), .done)
+        }
+        let now = nowMs(), w = AiredRecording.window(entry.startMs, entry.endMs, prefs.recordPaddingBeforeMin, prefs.recordPaddingAfterMin, now: now)
+        let p = AiredProgramme(id: RecordingManager.newId(now), playlistId: id, channelKey: channel.key, channelName: channel.name, logo: logoString(channel), title: entry.title,
+                               startMs: entry.startMs, endMs: entry.endMs, fromMs: w.fromMs, toMs: w.toMs, groupId: channel.categoryId)
+        let busy = airedRoom(p) == .full
+        recordings.addAired(p)
+        if busy { airedAsk = p } else { notify(.of(s.r("recording_now", p.title), p.title, .record, channel: channel, key: "recording")) }
+    }
+
+    /// A resposta a [airedAsk]: já ([now]: o canal pára enquanto se grava; [say]: diz-se num aviso), ou quando ninguém estiver a ver.
+    func answerAired(now: Bool, say: Bool = false) {
+        guard let p = airedAsk else { return }
+        airedAsk = nil
+        guard recordings.schedule.aired.contains(where: { $0.id == p.id }) else { return }
+        if now {
+            recordings.airedFirst(p.id)
+            holdForAired(p.id)
+            if say { notify(.of(strings.r("recording_now", p.title), p.title, .record, channel: channel(p.playlistId, p.channelKey), key: "recording")) }
+        } else {
+            let waits = strings.r("recording_waits")
+            notify(AppNotice(waits, .record, channel: channel(p.playlistId, p.channelKey), title: p.title, sub: waits, key: "recording"))
+        }
+    }
+
+    func cancelAired(_ id: String) {
+        if airedAsk?.id == id { airedAsk = nil }
+        recordings.cancelAired(id)
+        showToast(strings.r("recording_cancelled"), .off)
+    }
+
+    /// "Hoje 21:00", "sáb. 27 21:00".
+    func dayTime(_ ms: Int64) -> String {
+        let s = strings, date = Date(timeIntervalSince1970: Double(ms) / 1000), cal = Calendar.current
+        let day: String
+        if cal.isDateInToday(date) { day = s.r("today") } else if cal.isDateInYesterday(date) { day = s.r("yesterday") } else if cal.isDateInTomorrow(date) { day = s.r("tomorrow") } else {
+            let f = DateFormatter()
+            f.locale = s.locale
+            f.setLocalizedDateFormatFromTemplate("EEEd")
+            day = f.string(from: date)
+        }
+        return day + " " + Self.time(ms)
+    }
+
+    /// A linha de baixo de um programa que já deu, por gravar: canal, dia e hora, quanto já tem e, sem ser o que se está a copiar, porque espera.
+    func airedLine(_ p: AiredProgramme) -> String {
+        let live = recordings.airedNow.flatMap { $0.id == p.id ? $0 : nil }, percent = (live ?? p).percent
+        var parts = [p.channelName, "\(dayTime(p.startMs)) – \(Self.time(p.endMs))"]
+        if live != nil || percent > 0 { parts.append("\(percent) %") }
+        if live == nil { parts.append(strings.r("recording_waits")) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Quando uma gravação se apaga sozinha, nos últimos dias dela (ver RecordingKeep).
+    func deletesLine(_ info: RecordingInfo) -> String? {
+        let now = nowMs()
+        guard let at = RecordingKeep.due(info, recordings.schedule, now: now), RecordingKeep.soon(at, now: now) else { return nil }
+        return strings.r("recording_deletes", dayTime(at).replacingOccurrences(of: " " + Self.time(at), with: ""))
+    }
+
+    /// Com o canal parado para gravar um programa que já deu: o que dizer (quanto falta e, no fim, que já está); [on]: ainda grava.
+    var airedHeld: (title: String, percent: String?, on: Bool)? {
+        guard let id = airedHold else { return nil }
+        let s = strings
+        if let p = recordings.airedNow.flatMap({ $0.id == id ? $0 : nil }) ?? recordings.schedule.aired.first(where: { $0.id == id }) {
+            return (s.r("recording_now", p.title), "\(p.percent) %", true)
+        }
+        guard let info = recordings.list.first(where: { $0.id == id }), info.state != RecordingState.failed else { return (s.r("recording_stopped_connection"), nil, false) }
+        return (s.r("recording_saved", info.title), nil, false)
+    }
+
+    /// A conta deste programa tem uma ligação livre agora?
+    private func airedRoom(_ p: AiredProgramme) -> AiredRecording.Room {
+        guard let playlist = playlists.first(where: { $0.id == p.playlistId }) ?? (content?.playlist.id == p.playlistId ? content?.playlist : nil) else { return .full }
+        let busy = recordings.watching != nil, watching = busy && content.map { sameAccount($0.playlist, playlist) } == true
+        let tiles = busy ? extras.filter { sameAccount($0.content.playlist, playlist) }.count : 0
+        let live = recordings.active.filter { a in playlists.first { $0.id == a.playlistId }.map { sameAccount($0, playlist) } == true }.count
+        let limit = connectionLimit(playlist.id).flatMap { $0 > 0 ? $0 : nil }
+        return AiredRecording.room(watching: watching, others: tiles + live, limit: playlist.type == .stalker ? 1 : limit)
+    }
+
+    /// De onde se pede [p], a partir de cada ponto (no Modo TV Pro, da melhor fonte do canal).
+    private func airedOrigin(_ channel: Channel, _ p: AiredProgramme) -> AiredCopy.Origin? {
+        guard let src = streamSource(channel) else { return nil }
+        let playlist = src.content.playlist, source = src.channel, timezone = src.content.account?.timezone, correction = prefs.catchupOffsetMin, stalker = loader.stalker
+        let agent = SafeInput.stripControl(source.userAgent ?? (playlist.type == .stalker ? Stalker.userAgent : prefs.userAgent))
+        return { position in
+            if playlist.type == .stalker {
+                guard let r = await stalker.archive(playlist, channel: source, wantedMs: p.fromMs + position, startMs: p.fromMs, endMs: p.toMs) else { return nil }
+                return AiredSource(candidates: [r.candidate], startMs: r.startMs, userAgent: agent, referrer: source.referrer)
+            }
+            let cu = Catchup(channel: source, title: p.title, startMs: p.fromMs, endMs: p.toMs, positionMs: position)
+            guard let start = catchupCandidates(playlist: playlist, catchup: cu, timezone: timezone, correctionMin: correction) else { return nil }
+            return AiredSource(candidates: start.candidates, startMs: start.startMs, userAgent: agent.isEmpty ? iptvUserAgent : agent, referrer: source.referrer)
+        }
     }
 
     /// O aviso do Apple TV: as gravações ficam na cache, que o tvOS pode limpar.
@@ -3973,6 +4168,7 @@ extension AppModel {
 
     func recordMark(_ channel: Channel, _ entry: EpgEntry) -> RecordMark {
         guard let id = content?.playlist.id else { return .unmarked }
+        if entry.endMs <= nowMs() { return recordings.schedule.aired.contains { $0.same(id, channel.key, entry.startMs) } ? .one : .unmarked }
         if recordings.seriesFor(id, channel.key, entry.title) != nil { return .series }
         if recordings.scheduledFor(id, channel.key, entry.startMs) != nil { return .one }
         // O programa a gravar agora também conta como marcado.
@@ -4006,7 +4202,7 @@ extension AppModel {
     func recordProgramme(_ channel: Channel, _ entry: EpgEntry) {
         let s = strings
         let now = nowMs()
-        guard entry.endMs > now else { return }
+        guard entry.endMs > now else { return recordAired(channel, entry) }
         // Um canal com PIN: a gravação marcada muda para ele à hora sem o pedir, por isso pede-se aqui.
         if asksPin(channel, { [weak self] in self?.recordProgramme(channel, entry) }) { return }
         if entry.startMs <= now, current?.key == channel.key, catchup == nil { return recordNow(channel) }
@@ -4031,6 +4227,7 @@ extension AppModel {
     /// Desmarca o programa (e a série dele).
     func cancelRecordMark(_ channel: Channel, _ entry: EpgEntry) {
         guard let id = content?.playlist.id else { return }
+        if entry.endMs <= nowMs() { return recordAired(channel, entry) }
         if let rule = recordings.seriesFor(id, channel.key, entry.title) { recordings.cancelSeries(rule.id) }
         if let r = recordings.scheduledFor(id, channel.key, entry.startMs) { recordings.cancel(r.id) }
         if let active = recordingOf(channel), active.programmeStartMs == entry.startMs { recordings.stop(active.id) }
@@ -4040,6 +4237,8 @@ extension AppModel {
 
     /// O botão de gravar num programa (telemóvel), como a tecla Menu do Android: gravar → gravar a série → desmarcar.
     func cycleRecording(_ channel: Channel, _ entry: EpgEntry) {
+        // Um que já deu não tem série: grava-se do servidor, ou desiste-se.
+        if entry.endMs <= nowMs() { return recordAired(channel, entry) }
         switch recordMark(channel, entry) {
         case .unmarked: recordProgramme(channel, entry)
         case .one: recordSeries(channel, entry)

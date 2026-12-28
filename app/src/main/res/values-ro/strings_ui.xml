@@ -54,7 +54,6 @@
     <string name="search_hint">Canal sau program</string>
     <string name="search_min_chars">Scrie cel puțin 2 litere.</string>
     <string name="search_no_results">Niciun rezultat.</string>
-    <string name="now_on">Acum · %1$s</string>
     <string name="add_favorite">Favorit</string>
     <string name="remove_favorite">Elimină din favorite</string>
     <string name="start_over">De la început</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Amintește-mi</string>
     <string name="remove_reminder">Elimină mementoul</string>
     <string name="back_to_now">acum</string>
+    <string name="change_day">schimbă ziua</string>
+    <string name="hold_sides">Ține apăsat ← →</string>
     <string name="today">Azi</string>
     <string name="yesterday">Ieri</string>
     <string name="tomorrow">Mâine</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Lista de canale</string>
     <string name="section_panels_colour">Panouri și culoare</string>
     <string name="sleep_set">GoatTV se va opri în %1$s min</string>
+    <string name="sleep_programme">Sfârșitul programului</string>
     <string name="sleep_off">Oprire programată dezactivată</string>
     <string name="sleep_soon">GoatTV se va opri în %1$s s</string>
     <string name="keep_watching">continuă vizionarea</string>
@@ -891,6 +893,15 @@
     <string name="recording_padding_before">Începe înregistrările mai devreme</string>
     <string name="recording_padding_after">Termină înregistrările mai târziu</string>
     <string name="recording_padding_sub">Orele din ghid sunt rareori exacte</string>
+    <string name="recording_waits">Așteaptă până nu se uită nimeni</string>
+    <string name="recording_aired_ask">Furnizorul tău permite o singură conexiune. Înregistrează acum și canalul se oprește până la final, sau mai târziu, când nu se uită nimeni.</string>
+    <string name="recording_aired_now">Înregistrează acum</string>
+    <string name="recording_aired_later">Mai târziu</string>
+    <string name="recording_aired_failed">Serverul nu a trimis acest program: %1$s</string>
+    <string name="recording_days">Șterge înregistrările vechi</string>
+    <string name="recording_days_sub">Înregistrările se șterg singure după acest timp. Pe fiecare dispozitiv se numără din ziua în care îl alegi</string>
+    <string name="recording_days_after">După %1$s zile</string>
+    <string name="recording_deletes">Se va șterge: %1$s</string>
     <string name="recording_exact_alarm">Pentru a începe înregistrările la timp cu aplicația închisă, permite alarmele și mementourile</string>
     <string name="recording_allow">Permite</string>
     <string name="merge_variants">Unește versiunile aceluiași canal</string>

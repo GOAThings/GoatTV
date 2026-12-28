@@ -39,8 +39,11 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import cc.slokker.itv.data.recording.AiredProgramme
 import cc.slokker.itv.data.recording.RecordingInfo
+import cc.slokker.itv.data.recording.RecordingKeep
 import cc.slokker.itv.data.recording.RecordingState
+import cc.slokker.itv.data.recording.Schedule
 import cc.slokker.itv.data.recording.ScheduledRecording
 import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.dayLabel
@@ -73,9 +76,25 @@ internal fun recordingLine(s: Strings, info: RecordingInfo): String {
     return listOfNotNull(info.channelName, "${dayLabel(s, info.fileStartMs)} ${formatTime(info.fileStartMs)}", formatDuration(info.durationMs), state).joinToString(" · ")
 }
 
+/** O mesmo e, nos últimos dias dela, quando se apaga sozinha ([schedule]: a definição, ver RecordingKeep). */
+internal fun recordingLine(s: Strings, info: RecordingInfo, schedule: Schedule): String {
+    val now = System.currentTimeMillis()
+    val at = RecordingKeep.due(info, schedule, now)?.takeIf { RecordingKeep.soon(it, now) }
+    return listOfNotNull(recordingLine(s, info), at?.let { s.recordingDeletes(dayLabel(s, it)) }).joinToString(" · ")
+}
+
 /** A linha de baixo de uma marcada: canal, dia e hora (e "série"). */
 internal fun scheduledLine(s: Strings, r: ScheduledRecording): String =
     listOfNotNull(r.channelName, "${dayLabel(s, r.startMs)} ${formatTime(r.startMs)} – ${formatTime(r.endMs)}", s.recordSeries.takeIf { r.seriesId != null }).joinToString(" · ")
+
+/** A linha de baixo de um programa que já deu, por gravar: canal, dia e hora, quanto já tem e, sem ser [now] o que se está a copiar, porque espera. */
+internal fun airedLine(s: Strings, p: AiredProgramme, now: AiredProgramme?): String {
+    val live = now?.takeIf { it.id == p.id }
+    val percent = (live ?: p).percent
+    return listOfNotNull(
+        p.channelName, "${dayLabel(s, p.startMs)} ${formatTime(p.startMs)} – ${formatTime(p.endMs)}", "$percent %".takeIf { live != null || percent > 0 }, s.recordingWaits.takeIf { live == null },
+    ).joinToString(" · ")
+}
 
 /**
  * As gravações na TV: um painel de vidro à esquerda (como a pesquisa) com as que estão a gravar, as marcadas e as
@@ -95,7 +114,10 @@ internal fun RecordingsPanel(vm: AppViewModel, width: Dp, onPlay: (RecordingInfo
     val activeIds = active.map { it.info.id }.toSet()
     val recorded = list
     val scheduled = schedule.recordings
-    LaunchedEffect(recorded.isEmpty() && scheduled.isEmpty()) { focusWithRetry(first) }
+    val aired = schedule.aired
+    val airedNow by vm.airedNow.collectAsStateWithLifecycle()
+    val nothing = recorded.isEmpty() && scheduled.isEmpty() && aired.isEmpty()
+    LaunchedEffect(nothing) { focusWithRetry(first) }
 
     fun longPress(key: String, action: () -> Unit) {
         if (confirm == key) {
@@ -118,14 +140,27 @@ internal fun RecordingsPanel(vm: AppViewModel, width: Dp, onPlay: (RecordingInfo
             Text(s.recordings, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             Text(s.recordingsFree(sizeLabel(free)), color = ItvColors.TextDim, style = MaterialTheme.typography.labelMedium)
         }
-        if (recorded.isEmpty() && scheduled.isEmpty()) {
+        if (nothing) {
             Text(s.recordingsEmpty, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp))
             // Algo com foco, para o Voltar e as teclas continuarem a funcionar aqui.
             GlassRow(onClick = {}, title = s.recordings, modifier = Modifier.focusRequester(first))
             return@Column
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-            if (scheduled.isNotEmpty()) item(key = "h:s") { SectionLabel(s.recordingsScheduled) }
+            if (scheduled.isNotEmpty() || aired.isNotEmpty()) item(key = "h:s") { SectionLabel(s.recordingsScheduled) }
+            items(aired, key = { "a:" + it.id }) { p ->
+                val key = "a:" + p.id
+                val cancel = { vm.cancelAired(p.id) }
+                GlassRow(
+                    onClick = { confirm = null },
+                    onLongClick = { longPress(key, cancel) },
+                    leading = { Icon(ItvIcons.Record, contentDescription = null, modifier = Modifier.padding(end = 10.dp).size(16.dp), tint = GoatPalette.Live) },
+                    title = p.title,
+                    subtitle = if (confirm == key) s.pressAgainToConfirm else airedLine(s, p, airedNow),
+                    trailing = { Text(s.cancelRecording, color = LocalContentColor.current.copy(alpha = 0.6f), style = MaterialTheme.typography.labelMedium) },
+                    modifier = Modifier.then(if (p == aired.first()) Modifier.focusRequester(first) else Modifier).menuKey { longPress(key, cancel) },
+                )
+            }
             items(scheduled, key = { "s:" + it.id }) { r ->
                 val key = "s:" + r.id
                 val cancel = { r.seriesId?.let(vm::cancelSeries) ?: vm.cancelScheduled(r.id) }
@@ -136,7 +171,7 @@ internal fun RecordingsPanel(vm: AppViewModel, width: Dp, onPlay: (RecordingInfo
                     title = r.title,
                     subtitle = if (confirm == key) s.pressAgainToConfirm else scheduledLine(s, r),
                     trailing = { Text(if (r.seriesId != null) s.cancelSeries else s.cancelRecording, color = LocalContentColor.current.copy(alpha = 0.6f), style = MaterialTheme.typography.labelMedium) },
-                    modifier = Modifier.then(if (r == scheduled.first()) Modifier.focusRequester(first) else Modifier).menuKey { longPress(key, cancel) },
+                    modifier = Modifier.then(if (aired.isEmpty() && r == scheduled.first()) Modifier.focusRequester(first) else Modifier).menuKey { longPress(key, cancel) },
                 )
             }
             if (recorded.isNotEmpty()) item(key = "h:r") { SectionLabel(s.recordingsRecorded) }
@@ -155,14 +190,14 @@ internal fun RecordingsPanel(vm: AppViewModel, width: Dp, onPlay: (RecordingInfo
                         null
                     },
                     title = info.title,
-                    subtitle = if (confirm == key) s.pressAgainToConfirm else recordingLine(s, info),
+                    subtitle = if (confirm == key) s.pressAgainToConfirm else recordingLine(s, info, schedule),
                     trailing = {
                         // De um canal com PIN: o cadeado, como na lista de canais.
                         if (vm.recordingLocked(info)) Icon(ItvIcons.Lock, null, modifier = Modifier.size(14.dp), tint = LocalContentColor.current.copy(alpha = 0.75f))
                         Text(if (running) s.stopRecording else sizeLabel(info.bytes), color = LocalContentColor.current.copy(alpha = 0.6f), style = MaterialTheme.typography.labelMedium)
                     },
                     modifier = Modifier
-                        .then(if (scheduled.isEmpty() && info == recorded.first()) Modifier.focusRequester(first) else Modifier)
+                        .then(if (scheduled.isEmpty() && aired.isEmpty() && info == recorded.first()) Modifier.focusRequester(first) else Modifier)
                         .menuKey { longPress(key) { if (running) vm.stopRecording(info.id) else vm.deleteRecording(info.id) } },
                 )
             }

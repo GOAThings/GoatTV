@@ -46,10 +46,18 @@ jobs:
         if: ${{ inputs.runner == 'macos-26-intel' }}
         run: plutil -remove UIRequiredDeviceCapabilities GoatTV/Info.plist
       - name: Lista de demonstração
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           mkdir -p build/demo && cp -R UITests/Demo/. build/demo/
           # O simulador de um Mac Intel descodifica no processador, que não aguenta os 1080p a 60 fps da Mux: fica a versão de 720p.
           if [ "$(uname -m)" = x86_64 ]; then sed -i "" "s|x36xhzz/x36xhzz.m3u8|x36xhzz/url_0/193039199_mp4_h264_aac_hd_7.m3u8|" build/demo/demo.m3u; fi
+          # Gravar um programa que já deu: a Dusk TV com um arquivo que só deixa uma ligação (ver live-channels.py).
+          case " $ONLY " in *" testAired "*)
+            scripts/live-channels.sh pieces clock
+            scripts/live-channels.sh list build/demo/demo.m3u > build/live.m3u && cp build/live.m3u build/demo/demo.m3u
+            mkdir -p build/shots; nohup scripts/live-channels.sh serve > build/shots/live-channels.log 2>&1 &
+          esac
           python3 UITests/Demo/make-guide.py build/demo
           python3 UITests/Demo/make-long.py build/demo
           cd build/demo && nohup python3 -m http.server 8765 --bind 127.0.0.1 > ../http.log 2>&1 &
@@ -119,8 +127,12 @@ jobs:
         run: |
           mkdir -p build/shots
           xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/shots || true
+          # (Um teste que falha traz um filme do ecrã com centenas de MB.)
+          find build/shots -name "*.mp4" ! -name film.mp4 -size +50M -delete
           ls build/shots | head -80
           cp build/http.log build/shots/ 2>/dev/null || true
+          # O que se gravou, para se ver se falta alguma coisa no ficheiro.
+          cp -R "$(xcrun simctl get_app_container "$SIM" cc.slokker.goattv data)/Library/Caches/recordings" build/shots/ 2>/dev/null || true
           cp build/topshelf-diag.txt build/shots/ 2>/dev/null || true
           tail -300 build/xcodebuild.log > build/shots/xcodebuild-tail.log 2>/dev/null || true
       - uses: actions/upload-artifact@v4

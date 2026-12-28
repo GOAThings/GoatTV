@@ -9,6 +9,9 @@ import Glibc
 /// Lê os pacotes MPEG-TS (188 bytes) de um fluxo que chega aos bocados e avisa de cada PCR (o relógio do emissor).
 /// Volta a sincronizar sozinho quando perde o alinhamento (bytes a mais ou a menos depois de uma falha).
 /// Decide também, logo nos primeiros KB, se o fluxo é mesmo TS ([isTs]). O mesmo que o TsScanner do GoatTV Android.
+///
+/// [onTime]: a hora de cada imagem (o DTS dela, ou o PTS; num canal só de som, a do som) e onde ela começa. Há emissores com o relógio errado, e por
+/// ele não se sabe quanto vídeo passou.
 public final class TsScanner {
     public static let packet = 188
     private static let sync: UInt8 = 0x47
@@ -20,9 +23,12 @@ public final class TsScanner {
     private var segmentStart: Int64 = 0
     private var synced = false
     private var pcrPid = -1
+    private var timePid = -1
+    private var timeIsVideo = false
 
     /// Cada PCR: onde começa o pacote (posição no anel) e o relógio em ms.
     var onPcr: ((_ offset: Int64, _ pcrMs: Int64) -> Void)?
+    var onTime: ((_ offset: Int64, _ timeMs: Int64) -> Void)?
 
     /// nil: ainda não se sabe; true: TS; false: outra coisa (MP4, MKV…), não serve para o anel.
     public private(set) var isTs: Bool?
@@ -42,6 +48,8 @@ public final class TsScanner {
         lastPacket = at
         synced = false
         pcrPid = -1
+        timePid = -1
+        timeIsVideo = false
     }
 
     public func feed(_ data: UnsafeRawBufferPointer) {
@@ -90,6 +98,9 @@ public final class TsScanner {
         lastPacket = offset
         let pid = (Int(p[i + 1] & 0x1F) << 8) | Int(p[i + 2])
         let adaptation = (p[i + 3] >> 4) & 3
+        if onTime != nil, p[i + 1] & 0x40 != 0, adaptation != 2 {
+            pes(p, i + 4 + (adaptation == 3 ? 1 + Int(p[i + 4]) : 0), i + Self.packet, pid, offset)
+        }
         guard adaptation == 2 || adaptation == 3 else { return }
         let length = Int(p[i + 4])
         guard length >= 7, p[i + 5] & 0x10 != 0 else { return }
@@ -98,6 +109,26 @@ public final class TsScanner {
         guard pid == pcrPid else { return }
         let base = (Int64(p[i + 6]) << 25) | (Int64(p[i + 7]) << 17) | (Int64(p[i + 8]) << 9) | (Int64(p[i + 9]) << 1) | (Int64(p[i + 10]) >> 7)
         onPcr?(offset, base / 90)
+    }
+
+    /// O começo de uma imagem (ou de um bocado de som) em [at]: a hora que traz.
+    private func pes(_ p: UnsafeBufferPointer<UInt8>, _ at: Int, _ end: Int, _ pid: Int, _ offset: Int64) {
+        guard at + 19 <= end, p[at] == 0, p[at + 1] == 0, p[at + 2] == 1 else { return }
+        let stream = p[at + 3], video = (0xE0...0xEF).contains(stream)
+        guard video || (0xC0...0xDF).contains(stream) else { return }
+        // Fica-se com o primeiro de imagem; o som só conta enquanto não houver nenhum.
+        if timePid == -1 || (video && !timeIsVideo) { (timePid, timeIsVideo) = (pid, video) }
+        guard pid == timePid else { return }
+        let flags = p[at + 7] >> 6
+        guard flags >= 2 else { return }
+        // Com as duas horas, a segunda é a de descodificar: vai sempre para a frente.
+        let t = at + (flags == 3 ? 14 : 9)
+        var time = Int64(p[t] & 0x0E) << 29
+        time |= Int64(p[t + 1]) << 22
+        time |= Int64(p[t + 2] & 0xFE) << 14
+        time |= Int64(p[t + 3]) << 7
+        time |= Int64(p[t + 4]) >> 1
+        onTime?(offset, time / 90)
     }
 }
 

@@ -50,6 +50,8 @@ class RecordingFilesTest {
         assertEquals("series-1", s.series.single().id)
         assertEquals(2, s.paddingBeforeMin)
         assertEquals(5, s.paddingAfterMin)
+        assertEquals(30, s.keepDays)
+        assertEquals(1, s.aired.single().percent)
         assertEquals(JsonParser.parseString(json), JsonParser.parseString(files.encodeSchedule(s)))
     }
 
@@ -64,7 +66,8 @@ class RecordingFilesTest {
     @Test
     fun campoQueFaltaFicaVazio() {
         val s = files.parseSchedule("""{"version":1}""")
-        assertTrue(s.recordings.isEmpty() && s.series.isEmpty() && s.handled.isEmpty())
+        assertTrue(s.recordings.isEmpty() && s.series.isEmpty() && s.handled.isEmpty() && s.aired.isEmpty())
+        assertEquals(0, s.keepDays)
         // Sem margens guardadas (ou uma que não está nas opções): as de omissão.
         assertEquals(RecordingPlan.PADDING_BEFORE_DEFAULT, s.paddingBeforeMin)
         assertEquals(RecordingPlan.PADDING_AFTER_DEFAULT, files.parseSchedule("""{"paddingAfterMin":7}""").paddingAfterMin)

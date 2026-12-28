@@ -48,6 +48,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.key
+import cc.slokker.itv.playback.IdleWatch
 import cc.slokker.itv.playback.HudButton
 import cc.slokker.itv.playback.HudState
 import cc.slokker.itv.ui.state.PlaybackState
@@ -390,6 +391,15 @@ fun PlayerScreen(vm: AppViewModel) {
     }
     val reminderSwitchIn = reminderCountdown(reminder, prefs.reminderSwitch, ::watchReminder)
 
+    // Parou para gravar um programa que já deu: quanto falta vê-se no lugar do guia, ou da lista, de onde se pediu.
+    val airedHold by vm.airedHold.collectAsStateWithLifecycle()
+    LaunchedEffect(airedHold) {
+        if (airedHold == null) return@LaunchedEffect
+        showGuide = false
+        showSearch = false
+        panel = Panel.None
+    }
+
     /** O catch-up: ← → somam um minuto; cada salto é um pedido novo ao servidor a partir dessa posição. */
     val archive = catchup?.let { cu ->
         SeekTarget.archive(
@@ -447,7 +457,7 @@ fun PlayerScreen(vm: AppViewModel) {
     val showReserves = remember { { showBackup = true } }
 
     // Um canal só de som (uma rádio): o ecrã da rádio em vez da imagem preta (ver RadioView). De uma gravação, conta o canal dela.
-    val radio = (catchup?.channel ?: current).let { rememberIsRadio(player, it, data.categoryName(it.categoryId)) }
+    val radio = (catchup?.channel ?: current).let { rememberIsRadio(player, it, data.listedName(it.categoryId)) }
     // A abertura da app espera pela imagem do canal (numa rádio, por tocar; num erro, pelo cartão dele) ou pelo PIN.
     LaunchedEffect(playback) {
         snapshotFlow { playback.ready || playback.playing || playback.failure != null }.first { it }
@@ -820,7 +830,8 @@ fun PlayerScreen(vm: AppViewModel) {
     // Box em segundo plano / ecrã desligado: parar o stream (e libertar a ligação Xtream). Ao recriar o player
     // (definições) o canal só volta a abrir pelo efeito acima, uma vez.
     LifecycleStartEffect(playback) {
-        playback.onStart()
+        // (Parado, por ninguém ver ou para gravar um programa que já deu, só volta com o "Ver outra vez".)
+        if (vm.idlePhase.value != IdleWatch.STOPPED) playback.onStart()
         vm.onPlayerVisible(true)
         starts++
         onStopOrDispose {
@@ -1360,7 +1371,8 @@ fun PlayerScreen(vm: AppViewModel) {
 
             // Guia de TV: por cima do vídeo, que continua em ecrã inteiro (escurecido por trás da grelha).
             // O da imagem em cima desvanece-se com a transição, em vez de desaparecer logo.
-            if (showGuide || (guideStage != null && stageVisible)) {
+            // As horas andam sempre da esquerda para a direita, também em árabe (e o vídeo fica do lado direito): só o texto é que se lê ao contrário.
+            if (showGuide || (guideStage != null && stageVisible)) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 TvGuide(
                     vm = vm,
                     playing = current,
@@ -1572,8 +1584,12 @@ fun PlayerScreen(vm: AppViewModel) {
             ) {
                 val pick = { hit: AppViewModel.SearchHit ->
                     val p = hit.programme
-                    if (p != null && p.startMs > System.currentTimeMillis()) {
+                    val now = System.currentTimeMillis()
+                    if (p != null && p.startMs > now) {
                         vm.toggleReminder(hit.channel, p)
+                    } else if (p != null && p.endMs <= now) {
+                        orBack({ showSearch = true }) { vm.playCatchup(hit.channel, p) }
+                        showSearch = false
                     } else {
                         orBack({ showSearch = true }) { vm.play(hit.channel, vm.groupFor(hit.channel)) }
                         showSearch = false
@@ -1617,6 +1633,7 @@ fun PlayerScreen(vm: AppViewModel) {
 
             // O que o leitor tem para dizer na ilha dos avisos: as perguntas, os cartões e as pequenas.
             SwitchNotice(island, vm, current, activeRecordings.firstOrNull()?.info) { timeshift.behindMs }
+            AiredNotice(island, vm)
             PlannedRecordingNotice(island, vm, recordingPrompt, recordingSchedule.paddingBeforeMin, recordingSchedule.paddingAfterMin)
             SleepNotice(island, sleepLeft, sleepAt)
 

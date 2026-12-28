@@ -269,7 +269,8 @@ extension PopSizes {
         for item in page.items {
             var one = GoatFont.width(item.title, size: text, weight: .semibold)
             if item.logo != nil { one += pill * PopLogo.wide + beside } else if item.icon != nil { one += icon + beside }
-            if let shown = item.value { one += beside + GoatFont.width(shown, size: value, weight: .medium) }
+            // (Na linha os algarismos têm todos a largura do zero: "11:30" pedia menos do que ocupa, e cortava o nome.)
+            if let shown = item.value { one += beside + GoatFont.width(String(shown.map { $0.isNumber ? "0" : $0 }), size: value, weight: .medium) }
             widest = max(widest, one)
         }
         // (O visto passa de uma linha para outra: o lugar dele conta em todas.)

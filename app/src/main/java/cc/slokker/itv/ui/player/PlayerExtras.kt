@@ -60,6 +60,8 @@ import cc.slokker.itv.ui.AppViewModel
 import cc.slokker.itv.ui.common.ChannelLogo
 import cc.slokker.itv.ui.common.KeyHint
 import cc.slokker.itv.ui.common.ProgressBar
+import cc.slokker.itv.data.isOn
+import cc.slokker.itv.ui.common.dayLabel
 import cc.slokker.itv.ui.common.formatTime
 import cc.slokker.itv.ui.common.rememberNow
 import cc.slokker.itv.ui.glass.GlassRow
@@ -81,7 +83,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.Key
 import cc.slokker.itv.ui.common.formatDuration
 
-/** Pesquisa de canais e programas, encostada à esquerda (como os painéis). */
+/** Pesquisa de canais e programas, encostada à esquerda (como os painéis): os canais, o que está a dar, o que ainda vai dar e o que já deu. */
 @Composable
 internal fun SearchPanel(
     vm: AppViewModel, width: Dp, onPick: (AppViewModel.SearchHit) -> Unit, modifier: Modifier = Modifier,
@@ -210,30 +212,40 @@ internal fun SearchPanel(
             query.trim().length < 2 -> Text(s.searchMinChars, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp))
             hits.isEmpty() -> Text(s.searchNoResults, color = ItvColors.TextDim, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp))
         }
+        val sections = remember(hits, now, s) {
+            val parts = AppViewModel.SearchParts(hits, now)
+            listOf(s.searchChannels to parts.channels, s.searchNow to parts.live, s.searchLater to parts.later, s.searchPast to parts.past).filter { it.second.isNotEmpty() }
+        }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(2.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-            items(hits, key = { h -> h.channel.uid.toString() + ":" + (h.programme?.startMs ?: 0) }) { hit ->
-                val p = hit.programme
-                val first = hit == hits.first()
-                GlassRow(
-                    onClick = { onPick(hit) },
-                    modifier = if (first) Modifier.focusRequester(firstResult) else Modifier,
-                    leading = if (prefs.showLogos) {
-                        { ChannelLogo(hit.channel, 34.dp); Spacer(Modifier.width(12.dp)) }
-                    } else {
-                        null
-                    },
-                    trailing = if (p != null && vm.hasReminder(hit.channel, p)) {
-                        { Icon(ItvIcons.Bell, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                    } else {
-                        null
-                    },
-                    title = p?.title ?: hit.channel.name,
-                    subtitle = when {
-                        p == null -> vm.content.value?.categoryName(hit.channel.categoryId)
-                        p.startMs <= now -> s.nowOn(hit.channel.name)
-                        else -> "${formatTime(p.startMs)} · ${hit.channel.name}"
-                    },
-                )
+            sections.forEachIndexed { at, (name, found) ->
+                item(key = name) {
+                    Text(name, color = ItvColors.TextFaint, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 12.dp, top = if (at == 0) 2.dp else 14.dp, bottom = 4.dp))
+                }
+                items(found, key = { h -> h.channel.uid.toString() + ":" + (h.programme?.startMs ?: 0) }) { hit ->
+                    val p = hit.programme
+                    val first = hit == sections.first().second.first()
+                    GlassRow(
+                        onClick = { onPick(hit) },
+                        modifier = if (first) Modifier.focusRequester(firstResult) else Modifier,
+                        leading = if (prefs.showLogos) {
+                            { ChannelLogo(hit.channel, 34.dp); Spacer(Modifier.width(12.dp)) }
+                        } else {
+                            null
+                        },
+                        trailing = when {
+                            p == null -> null
+                            p.endMs <= now -> ItvIcons.History
+                            vm.hasReminder(hit.channel, p) -> ItvIcons.Bell
+                            else -> null
+                        }?.let { icon -> { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) } },
+                        title = p?.title ?: hit.channel.name,
+                        subtitle = when {
+                            p == null -> vm.content.value?.categoryName(hit.channel.categoryId)
+                            p.isOn(now) -> "${hit.channel.name} · ${formatTime(p.startMs)} – ${formatTime(p.endMs)}"
+                            else -> "${dayLabel(s, p.startMs)} ${formatTime(p.startMs)} · ${hit.channel.name}"
+                        },
+                    )
+                }
             }
         }
     }

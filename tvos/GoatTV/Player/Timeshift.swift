@@ -272,11 +272,11 @@ final class Timeshift {
 /// [reconnectSeconds] em [reconnectSeconds] (como o leitor fazia), num segmento novo do anel; o que já estava
 /// guardado fica. Uma URLSession só sua, que se invalida ao fechar (a ligação fecha logo, para libertar a única que o
 /// fornecedor deixa).
-final class TimeshiftRecorder: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+final class TimeshiftRecorder: NSObject, URLSessionDataDelegate, ProviderLine, @unchecked Sendable {
     private let ring: TimeshiftRing
     private let request: URLRequest
     private let reconnectSeconds: Int
-    private var previous: TimeshiftRecorder?
+    private var previous: [any ProviderLine]
     /// Um canal HLS: lido pelo HlsReader (os segmentos seguidos) em vez de uma ligação só.
     private let hls: Bool
     private var hlsReader: HlsReader?
@@ -315,7 +315,7 @@ final class TimeshiftRecorder: NSObject, URLSessionDataDelegate, @unchecked Send
         case empty
     }
 
-    init(ring: TimeshiftRing, request: URLRequest, reconnectSeconds: Int, previous: TimeshiftRecorder?, hls: Bool = false) {
+    init(ring: TimeshiftRing, request: URLRequest, reconnectSeconds: Int, previous: [any ProviderLine], hls: Bool = false) {
         self.ring = ring
         self.request = request
         self.reconnectSeconds = reconnectSeconds
@@ -351,10 +351,10 @@ final class TimeshiftRecorder: NSObject, URLSessionDataDelegate, @unchecked Send
     func start() {
         queue.addOperation { [self] in
             // Uma ligação de cada vez: a do canal anterior fecha antes de abrir esta.
-            if let previous, !previous.waitDone(seconds: Self.previousWaitSeconds) {
+            for line in previous where !line.waitDone(seconds: Self.previousWaitSeconds) {
                 DebugLog.add("Timeshift: the previous connection is still open")
             }
-            previous = nil
+            previous = []
             connect()
         }
     }

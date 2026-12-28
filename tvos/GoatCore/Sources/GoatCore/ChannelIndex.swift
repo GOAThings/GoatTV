@@ -20,7 +20,7 @@ public struct ChannelIndex: @unchecked Sendable {
 
     /// O índice de `content` pela ordem do fornecedor; nil se passar os limites do servidor.
     public init?(_ content: PlaylistContent) {
-        guard let index = AppleBridge.shared.channelIndex(categories: content.categories.map { GoatShared.Category(id: $0.id, name: $0.name) },
+        guard let index = AppleBridge.shared.channelIndex(categories: content.listed.map { GoatShared.Category(id: $0.id, name: $0.name) },
                                                           channels: content.channels.mapAcross(\.shared)) else { return nil }
         shared = index
     }

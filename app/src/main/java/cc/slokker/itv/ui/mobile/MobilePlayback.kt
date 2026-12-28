@@ -187,7 +187,7 @@ internal fun rememberMobilePlayback(vm: AppViewModel, channel: Channel, data: Pl
     playback.shown = NowShown.of(channel, epg.at(now)?.title, catchup?.channel, catchup?.title)
     val shown = playback.shown.channel
     // Um canal só de som (uma rádio): o ecrã da rádio, e o som continua em segundo plano (com a notificação de media).
-    playback.radio = rememberIsRadio(player, shown, data.categoryName(shown.categoryId))
+    playback.radio = rememberIsRadio(player, shown, data.listedName(shown.categoryId))
     // Ouvir em segundo plano: qualquer canal continua só com o som, como a rádio; a imagem pára (ver GoatCoreMediaPlayer).
     val sessionAudio by vm.backgroundAudioSession.collectAsStateWithLifecycle()
     playback.backgroundAudio = (sessionAudio ?: prefs.backgroundAudio) && player is GoatCoreMediaPlayer

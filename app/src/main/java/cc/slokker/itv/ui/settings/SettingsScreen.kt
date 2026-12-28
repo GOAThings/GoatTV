@@ -1052,7 +1052,7 @@ private fun playlistItems(route: Route, vm: AppViewModel, nav: PageNav): List<It
             // Organizar: esconder e reordenar grupos e canais (precisa dos canais, por isso só na lista em uso).
             add(Item.Header("horg", s.organize))
             add(Item.Toggle("merge", s.mergeVariants, p.id in prefs.mergeVariants, s.mergeVariantsSub) { vm.setMergeVariants(p.id, it) })
-            prefs.nameRules[p.id]?.let { rules -> add(Item.Info("rules", s.nameRules, "${rules.size}", s.nameRulesSub)) }
+            prefs.ruleCount(p.id).takeIf { it > 0 }?.let { add(Item.Info("rules", s.nameRules, "$it", s.nameRulesSub)) }
             if (isCurrent) {
                 val hidden = prefs.hiddenGroupCount(p.id)
                 add(Item.Nav("groups", s.manageGroups, subtitle = s.manageGroupsSub(hidden)) { push(Route.GroupsManage, "groups") })

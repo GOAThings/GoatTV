@@ -54,7 +54,6 @@
     <string name="search_hint">Sender oder Sendung</string>
     <string name="search_min_chars">Gib mindestens 2 Buchstaben ein.</string>
     <string name="search_no_results">Keine Ergebnisse.</string>
-    <string name="now_on">Jetzt · %1$s</string>
     <string name="add_favorite">Favorit</string>
     <string name="remove_favorite">Favorit entfernen</string>
     <string name="start_over">Von vorn</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Erinnern</string>
     <string name="remove_reminder">Erinnerung entfernen</string>
     <string name="back_to_now">jetzt</string>
+    <string name="change_day">Tag wechseln</string>
+    <string name="hold_sides">← → halten</string>
     <string name="today">Heute</string>
     <string name="yesterday">Gestern</string>
     <string name="tomorrow">Morgen</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Senderliste</string>
     <string name="section_panels_colour">Bereiche &amp; Farbe</string>
     <string name="sleep_set">GoatTV stoppt in %1$s Min.</string>
+    <string name="sleep_programme">Ende der Sendung</string>
     <string name="sleep_off">Sleep-Timer aus</string>
     <string name="sleep_soon">GoatTV stoppt in %1$s s</string>
     <string name="keep_watching">weiterschauen</string>
@@ -893,6 +895,15 @@
     <string name="recording_padding_before">Aufnahmen früher beginnen</string>
     <string name="recording_padding_after">Aufnahmen später beenden</string>
     <string name="recording_padding_sub">Die Zeiten im Programmführer stimmen selten genau</string>
+    <string name="recording_waits">Wartet, bis niemand mehr schaut</string>
+    <string name="recording_aired_ask">Dein Anbieter erlaubt nur eine Verbindung. Nimm jetzt auf, dann stoppt der Sender, bis alles fertig ist, oder später, wenn niemand schaut.</string>
+    <string name="recording_aired_now">Jetzt aufnehmen</string>
+    <string name="recording_aired_later">Später</string>
+    <string name="recording_aired_failed">Der Server hat diese Sendung nicht geschickt: %1$s</string>
+    <string name="recording_days">Alte Aufnahmen löschen</string>
+    <string name="recording_days_sub">Aufnahmen werden nach dieser Zeit von selbst gelöscht. Auf jedem Gerät zählt sie ab dem Tag, an dem du sie wählst</string>
+    <string name="recording_days_after">Nach %1$s Tagen</string>
+    <string name="recording_deletes">Wird gelöscht: %1$s</string>
     <string name="recording_exact_alarm">Damit Aufnahmen bei geschlossener App pünktlich starten, erlaube Wecker und Erinnerungen</string>
     <string name="recording_allow">Erlauben</string>
     <string name="merge_variants">Versionen desselben Senders zusammenfassen</string>

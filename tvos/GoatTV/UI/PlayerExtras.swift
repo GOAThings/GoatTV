@@ -1,7 +1,7 @@
 import GoatCore
 import SwiftUI
 
-/// Pesquisa de canais e programas, encostada à esquerda (como os painéis).
+/// Pesquisa de canais e programas, encostada à esquerda (como os painéis): os canais, o que está a dar, o que ainda vai dar e o que já deu.
 struct SearchPanel: View {
     @Environment(\.panelActivity) private var panelActivity
     @Environment(AppModel.self) private var model
@@ -40,7 +40,8 @@ struct SearchPanel: View {
     }
 
     private var panel: some View {
-        let s = model.strings
+        let s = model.strings, parts = AppModel.SearchParts(hits, now: now)
+        let sections = [(s.r("search_channels"), parts.channels), (s.r("search_now"), parts.live), (s.r("search_later"), parts.later), (s.r("search_past"), parts.past)]
         return VStack(alignment: .leading, spacing: 16) {
             Text(s.t("Search", "Pesquisar")).font(Fonts.panelTitle).padding(.horizontal, 16)
             TextField(s.t("Channel or programme", "Canal ou programa"), text: $query)
@@ -58,21 +59,9 @@ struct SearchPanel: View {
             }
             ScrollView(.vertical, showsIndicators: false) {
                 LazyVStack(alignment: .leading, spacing: 4) {
-                    ForEach(hits) { hit in
-                        Button { onPick(hit) } label: {
-                            HStack(spacing: 18) {
-                                if model.prefs.showLogos {
-                                    ChannelLogo(url: model.logo(for: hit.channel), name: hit.channel.name, size: CGSize(width: 72, height: 46))
-                                }
-                                RowContent(title: hit.programme?.title ?? hit.channel.name, subtitle: subtitle(hit)) {
-                                    if let p = hit.programme, model.hasReminder(hit.channel, p) {
-                                        Image(systemName: "bell.fill").font(.system(size: 22))
-                                    }
-                                }
-                            }
-                        }
-                        .buttonStyle(FillRowStyle())
-                        .focused($focus, equals: hit.id)
+                    ForEach(sections.filter { !$0.1.isEmpty }, id: \.0) { name, found in
+                        Text(name).font(Fonts.rowSubtitle).foregroundStyle(Theme.textFaint).padding(.leading, 16).padding(.top, 18).padding(.bottom, 4)
+                        ForEach(found, content: row)
                     }
                 }
                 .padding(.vertical, 6)
@@ -85,14 +74,35 @@ struct SearchPanel: View {
         .frame(maxHeight: .infinity, alignment: .top)
     }
 
+    private func row(_ hit: AppModel.SearchHit) -> some View {
+        Button { onPick(hit) } label: {
+            HStack(spacing: 18) {
+                if model.prefs.showLogos {
+                    ChannelLogo(url: model.logo(for: hit.channel), name: hit.channel.name, size: CGSize(width: 72, height: 46))
+                }
+                RowContent(title: hit.programme?.title ?? hit.channel.name, subtitle: subtitle(hit)) {
+                    if let p = hit.programme {
+                        if p.endMs <= now {
+                            Image(systemName: "clock.arrow.circlepath").font(.system(size: 22))
+                        } else if model.hasReminder(hit.channel, p) {
+                            Image(systemName: "bell.fill").font(.system(size: 22))
+                        }
+                    }
+                }
+            }
+        }
+        .buttonStyle(FillRowStyle())
+        .focused($focus, equals: hit.id)
+    }
+
     private func subtitle(_ hit: AppModel.SearchHit) -> String? {
         let s = model.strings
         guard let p = hit.programme else {
             let name = model.content?.categoryName(hit.channel.categoryId) ?? hit.channel.categoryId
             return name == PlaylistContent.others ? s.others : name
         }
-        if p.startMs <= now { return s.t("Now on %@", "Agora na %@", "\(hit.channel.name)") }
-        return "\(hhmm(p.start)) · \(hit.channel.name)"
+        if p.isOn(at: now) { return "\(hit.channel.name) · \(hhmm(p.start)) – \(hhmm(p.end))" }
+        return "\(GuideView.dayLabel(s, p.startMs)) \(hhmm(p.start)) · \(hit.channel.name)"
     }
 }
 

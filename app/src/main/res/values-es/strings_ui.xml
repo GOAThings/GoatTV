@@ -54,7 +54,6 @@
     <string name="search_hint">Canal o programa</string>
     <string name="search_min_chars">Escribe al menos 2 letras.</string>
     <string name="search_no_results">Sin resultados.</string>
-    <string name="now_on">Ahora · %1$s</string>
     <string name="add_favorite">Favorito</string>
     <string name="remove_favorite">Quitar de favoritos</string>
     <string name="start_over">Desde el principio</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Recordármelo</string>
     <string name="remove_reminder">Quitar recordatorio</string>
     <string name="back_to_now">ahora</string>
+    <string name="change_day">cambiar de día</string>
+    <string name="hold_sides">Mantén ← →</string>
     <string name="today">Hoy</string>
     <string name="yesterday">Ayer</string>
     <string name="tomorrow">Mañana</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Lista de canales</string>
     <string name="section_panels_colour">Paneles y color</string>
     <string name="sleep_set">GoatTV se detendrá en %1$s min</string>
+    <string name="sleep_programme">Fin del programa</string>
     <string name="sleep_off">Temporizador de apagado desactivado</string>
     <string name="sleep_soon">GoatTV se detendrá en %1$s s</string>
     <string name="keep_watching">seguir viendo</string>
@@ -895,6 +897,15 @@
     <string name="recording_padding_before">Empezar las grabaciones antes</string>
     <string name="recording_padding_after">Terminar las grabaciones después</string>
     <string name="recording_padding_sub">Las horas de la guía rara vez son exactas</string>
+    <string name="recording_waits">Espera a que nadie esté viendo</string>
+    <string name="recording_aired_ask">Tu proveedor permite una sola conexión. Graba ahora y el canal se detiene hasta terminar, o más tarde, cuando nadie esté viendo.</string>
+    <string name="recording_aired_now">Grabar ahora</string>
+    <string name="recording_aired_later">Más tarde</string>
+    <string name="recording_aired_failed">El servidor no envió este programa: %1$s</string>
+    <string name="recording_days">Borrar grabaciones antiguas</string>
+    <string name="recording_days_sub">Las grabaciones se borran solas después de este tiempo. En cada dispositivo cuenta desde el día en que lo eliges</string>
+    <string name="recording_days_after">Después de %1$s días</string>
+    <string name="recording_deletes">Se borrará: %1$s</string>
     <string name="recording_exact_alarm">Para que las grabaciones empiecen a tiempo con la app cerrada, permite alarmas y recordatorios</string>
     <string name="recording_allow">Permitir</string>
     <string name="merge_variants">Unir versiones del mismo canal</string>

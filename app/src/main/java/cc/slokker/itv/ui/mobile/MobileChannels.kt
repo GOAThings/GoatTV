@@ -282,14 +282,14 @@ internal fun EpgSheet(vm: AppViewModel, channel: Channel, onPick: (logo: Boolean
                             catchup -> Icon(ItvIcons.Replay, s.watchCatchup, tint = ItvColors.TextDim, modifier = Modifier.size(18.dp))
                             future && rows.reminded(channel, e) -> Icon(ItvIcons.Bell, s.removeReminder, tint = LocalAccent.current.start, modifier = Modifier.size(18.dp))
                         }
-                        // Gravar o que ainda não acabou: um toque marca, outro a série, outro desmarca (como o Menu na TV).
-                        if (e.endMs > now) {
+                        // Gravar: um toque marca, outro a série, outro desmarca (como o Menu na TV). O que já deu, se o servidor o tiver, também.
+                        if (e.endMs > now || catchup) {
                             val mark = remember(e, recordMarks) { vm.recordMark(channel, e) }
                             Icon(
                                 if (mark == AppViewModel.RecordMark.SERIES) ItvIcons.RecordSeries else ItvIcons.Record,
                                 when (mark) {
                                     AppViewModel.RecordMark.NONE -> s.record
-                                    AppViewModel.RecordMark.ONE -> s.recordSeries
+                                    AppViewModel.RecordMark.ONE -> if (e.endMs > now) s.recordSeries else s.cancelRecording
                                     AppViewModel.RecordMark.SERIES -> s.cancelRecording
                                 },
                                 tint = if (mark == AppViewModel.RecordMark.NONE) ItvColors.TextFaint.copy(alpha = 0.6f) else PhoneColors.LiveRed,

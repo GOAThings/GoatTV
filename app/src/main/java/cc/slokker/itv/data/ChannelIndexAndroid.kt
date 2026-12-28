@@ -4,7 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.GZIPOutputStream
 
 /** O índice de [content] (ver ChannelIndex, no núcleo partilhado). */
-fun ChannelIndex.Companion.of(content: PlaylistContent): ChannelIndex? = of(content.categories, content.channels)
+fun ChannelIndex.Companion.of(content: PlaylistContent): ChannelIndex? = of(content.listed, content.channels)
 
 /** O corpo do pedido, em gzip. */
 fun ChannelIndex.gzipBody(generatedAt: Long = System.currentTimeMillis() / 1000): ByteArray =

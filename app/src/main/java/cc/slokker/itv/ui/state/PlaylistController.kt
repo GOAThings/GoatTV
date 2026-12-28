@@ -282,7 +282,7 @@ class PlaylistController(
         val names = proMembers().filterNot { ProLineup.isPro(it.id) }.flatMap { m ->
             groupNames[m.id] ?: run {
                 val c = _content.value?.takeIf { it.playlist.id == m.id } ?: runCatching { cache.loadPlaylist(m) }.getOrNull()
-                c?.categories?.map { it.name }?.also { groupNames[m.id] = it }.orEmpty()
+                c?.listed?.map { it.name }?.also { groupNames[m.id] = it }.orEmpty()
             }
         }
         ProLineup.countriesIn(names)

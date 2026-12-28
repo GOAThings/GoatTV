@@ -54,7 +54,6 @@
     <string name="search_hint">चैनल या प्रोग्राम</string>
     <string name="search_min_chars">कम से कम 2 अक्षर लिखें।</string>
     <string name="search_no_results">कोई नतीजा नहीं।</string>
-    <string name="now_on">अभी · %1$s</string>
     <string name="add_favorite">पसंदीदा</string>
     <string name="remove_favorite">पसंदीदा से हटाएँ</string>
     <string name="start_over">शुरू से देखें</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">मुझे याद दिलाएँ</string>
     <string name="remove_reminder">रिमाइंडर हटाएँ</string>
     <string name="back_to_now">अभी</string>
+    <string name="change_day">दिन बदलें</string>
+    <string name="hold_sides">← → दबाए रखें</string>
     <string name="today">आज</string>
     <string name="yesterday">कल</string>
     <string name="tomorrow">कल</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">चैनल सूची</string>
     <string name="section_panels_colour">पैनल और रंग</string>
     <string name="sleep_set">GoatTV %1$s मिनट में रुक जाएगा</string>
+    <string name="sleep_programme">कार्यक्रम खत्म होने पर</string>
     <string name="sleep_off">स्लीप टाइमर बंद</string>
     <string name="sleep_soon">GoatTV %1$s सेकंड में रुक जाएगा</string>
     <string name="keep_watching">देखते रहें</string>
@@ -893,6 +895,15 @@
     <string name="recording_padding_before">रिकॉर्डिंग पहले शुरू करें</string>
     <string name="recording_padding_after">रिकॉर्डिंग बाद में खत्म करें</string>
     <string name="recording_padding_sub">गाइड के समय शायद ही सटीक होते हैं</string>
+    <string name="recording_waits">तब तक रुकेगा जब कोई न देख रहा हो</string>
+    <string name="recording_aired_ask">आपका प्रोवाइडर एक ही कनेक्शन देता है। अभी रिकॉर्ड करें तो पूरा होने तक चैनल रुक जाएगा, या बाद में, जब कोई न देख रहा हो।</string>
+    <string name="recording_aired_now">अभी रिकॉर्ड करें</string>
+    <string name="recording_aired_later">बाद में</string>
+    <string name="recording_aired_failed">सर्वर ने यह कार्यक्रम नहीं भेजा: %1$s</string>
+    <string name="recording_days">पुरानी रिकॉर्डिंग हटाएँ</string>
+    <string name="recording_days_sub">इस समय के बाद रिकॉर्डिंग अपने आप हट जाती हैं। हर डिवाइस पर गिनती उस दिन से होती है जब आप इसे चुनते हैं</string>
+    <string name="recording_days_after">%1$s दिन बाद</string>
+    <string name="recording_deletes">हटाई जाएगी: %1$s</string>
     <string name="recording_exact_alarm">ऐप बंद होने पर भी रिकॉर्डिंग समय पर शुरू हो, इसके लिए अलार्म और रिमाइंडर की अनुमति दें</string>
     <string name="recording_allow">अनुमति दें</string>
     <string name="merge_variants">एक ही चैनल के संस्करण मिलाएँ</string>

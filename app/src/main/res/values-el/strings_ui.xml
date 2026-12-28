@@ -54,7 +54,6 @@
     <string name="search_hint">Κανάλι ή πρόγραμμα</string>
     <string name="search_min_chars">Πληκτρολογήστε τουλάχιστον 2 γράμματα.</string>
     <string name="search_no_results">Κανένα αποτέλεσμα.</string>
-    <string name="now_on">Τώρα · %1$s</string>
     <string name="add_favorite">Αγαπημένο</string>
     <string name="remove_favorite">Αφαίρεση από τα αγαπημένα</string>
     <string name="start_over">Από την αρχή</string>
@@ -103,6 +102,8 @@
     <string name="set_reminder">Υπενθύμιση</string>
     <string name="remove_reminder">Κατάργηση υπενθύμισης</string>
     <string name="back_to_now">τώρα</string>
+    <string name="change_day">αλλαγή ημέρας</string>
+    <string name="hold_sides">Παρατεταμένο ← →</string>
     <string name="today">Σήμερα</string>
     <string name="yesterday">Χθες</string>
     <string name="tomorrow">Αύριο</string>
@@ -131,6 +132,7 @@
     <string name="section_channel_list">Λίστα καναλιών</string>
     <string name="section_panels_colour">Πίνακες και χρώμα</string>
     <string name="sleep_set">Το GoatTV θα σταματήσει σε %1$s λ.</string>
+    <string name="sleep_programme">Τέλος προγράμματος</string>
     <string name="sleep_off">Ο χρονοδιακόπτης ύπνου απενεργοποιήθηκε</string>
     <string name="sleep_soon">Το GoatTV θα σταματήσει σε %1$s δ.</string>
     <string name="keep_watching">συνέχεια παρακολούθησης</string>
@@ -888,6 +890,15 @@
     <string name="recording_padding_before">Έναρξη εγγραφών νωρίτερα</string>
     <string name="recording_padding_after">Λήξη εγγραφών αργότερα</string>
     <string name="recording_padding_sub">Οι ώρες του οδηγού σπάνια είναι ακριβείς</string>
+    <string name="recording_waits">Περιμένει μέχρι να μη βλέπει κανείς</string>
+    <string name="recording_aired_ask">Ο πάροχός σου επιτρέπει μία σύνδεση. Γράψε τώρα και το κανάλι σταματά μέχρι να τελειώσει, ή αργότερα, όταν δεν βλέπει κανείς.</string>
+    <string name="recording_aired_now">Εγγραφή τώρα</string>
+    <string name="recording_aired_later">Αργότερα</string>
+    <string name="recording_aired_failed">Ο διακομιστής δεν έστειλε αυτό το πρόγραμμα: %1$s</string>
+    <string name="recording_days">Διαγραφή παλιών εγγραφών</string>
+    <string name="recording_days_sub">Οι εγγραφές διαγράφονται μόνες τους μετά από αυτό το διάστημα. Σε κάθε συσκευή μετράει από την ημέρα που το επιλέγεις</string>
+    <string name="recording_days_after">Μετά από %1$s ημέρες</string>
+    <string name="recording_deletes">Θα διαγραφεί: %1$s</string>
     <string name="recording_exact_alarm">Για να αρχίζουν οι εγγραφές στην ώρα τους με κλειστή την εφαρμογή, επιτρέψτε ξυπνητήρια και υπενθυμίσεις</string>
     <string name="recording_allow">Να επιτρέπεται</string>
     <string name="merge_variants">Συγχώνευση εκδόσεων του ίδιου καναλιού</string>

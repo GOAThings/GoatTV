@@ -255,6 +255,25 @@ struct SwitchNotice: View {
     }
 }
 
+/// Gravar um programa que já deu com a única ligação ocupada pelo que se vê: já (o canal pára) ou quando ninguém estiver a ver. Voltar desiste.
+/// [say]: já, noutra página: diz-se que está a gravar (com o canal à vista, vê-se no lugar dele).
+struct AiredNotice: View {
+    @Environment(AppModel.self) private var model
+    var say = false
+
+    var body: some View { Lasting(key: "aired", kind: .question, part: part) }
+
+    private var part: IslandPart? {
+        guard let p = model.airedAsk else { return nil }
+        let s = model.strings, app = model, say = say
+        return IslandPart(key: "aired", title: p.title, sub: "\(p.channelName) · \(model.dayTime(p.startMs))",
+                          channel: model.channel(p.playlistId, p.channelKey), end: .mark("record.circle", IslandColors.red),
+                          card: IslandCard(text: s.r("recording_aired_ask"),
+                                           buttons: [IslandButton(label: s.r("recording_aired_now")) { app.answerAired(now: true, say: say) }, IslandButton(label: s.r("recording_aired_later")) { app.answerAired(now: false) }],
+                                           modal: true, onBack: { app.cancelAired(p.id) }), of: p.id)
+    }
+}
+
 /// Uma gravação marcada noutro canal quase a começar: sem resposta, muda-se sozinho. O anel e o texto contam até lá.
 struct PlannedRecordingNotice: View {
     @Environment(AppModel.self) private var model

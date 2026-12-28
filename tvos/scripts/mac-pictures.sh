@@ -17,6 +17,8 @@ mkdir -p "$SHOTS" build/demo/scenes build/plain
 
 note() { echo "== $*"; }
 bad() { echo "!! $*"; FAILED=1; }
+# (O TestFlight tem outro: com o errado, a app começava com o que ficou da vez anterior.)
+BUNDLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist") || exit 1
 
 xcrun swiftc -O scripts/mac-window.swift -o "$TOOL" || exit 1
 "$TOOL" allowed -
@@ -132,8 +134,8 @@ watch() { open -a "$APP" "goattv://play?name=${1:-Lumen%20Cinema}"; sleep "${2:-
 if [ "${2:-}" = release ]; then
     # A lista de demonstração, guardada como a app a guarda (a versão final não a aceita na linha de comandos).
     json="{\"playlists\":[{\"id\":\"demo\",\"type\":\"m3u\",\"name\":\"Demo\",\"url\":\"$LIST\",\"epg_url\":\"\"}],\"favorites\":{},\"settings\":{}}"
-    defaults write cc.slokker.goattv.mac local.config -data "$(printf %s "$json" | xxd -p | tr -d "\n")"
-    defaults write cc.slokker.goattv.mac local -bool true
+    defaults write "$BUNDLE" local.config -data "$(printf %s "$json" | xxd -p | tr -d "\n")"
+    defaults write "$BUNDLE" local -bool true
     for kind in arm64 x86_64; do
         note "the final build on $kind"
         # (Num Mac com processador da Apple a de Intel corre no Rosetta: diz só se abre, porque o vídeo lá não anda como num Intel, que o CI também tem.)
@@ -181,7 +183,6 @@ fi
 # Tal e qual, dentro da App Sandbox, sem argumentos de teste e com a lista escrita à mão. Vê-se se a caixa não lhe tira nada: a rede, a pausa do direto (que se
 # lê de um servidor da própria app), as pastas dos Filmes e das Imagens, e o que fica guardado de uma vez para a outra.
 if [ "${2:-}" = sandbox ]; then
-    BUNDLE=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Contents/Info.plist")
     BOX=~/Library/Containers/$BUNDLE/Data
     enter() { open -n -a "$APP" --args -ApplePersistenceIgnoreState YES; sleep "${1:-14}"; }
     newest() { ls -t "$@" 2>/dev/null | head -1; }
@@ -239,11 +240,16 @@ if [ "${2:-}" = sandbox ]; then
     note "a setting, and closing the app"
     tap Settings 3
     tap Appearance 2
-    tap Light 3
-    shot s11-light
-    quit; sleep 3
-    KEPT=$(plutil -extract 'local\.config' raw -o - "$BOX/Library/Preferences/$BUNDLE.plist" 2>/dev/null | base64 -d 2>/dev/null | grep -o '"app_colors":"[a-z]*"')
-    if [ "$KEPT" = '"app_colors":"light"' ]; then note "kept: $KEPT"; else bad "the setting is not kept (${KEPT:-nothing})"; fi
+    # (Uma cor que este Mac não tem já por si: aberta outra vez, a imagem diz se ficou. O sistema escreve o ficheiro quando quer.)
+    tap Navy 3
+    shot s11-navy
+    quit
+    for _ in $(seq 30); do
+        sleep 1
+        KEPT=$(plutil -extract 'local\.config' raw -o - "$BOX/Library/Preferences/$BUNDLE.plist" 2>/dev/null | base64 -d 2>/dev/null | grep -o '"app_colors":"[a-z]*"')
+        [ -n "$KEPT" ] && break
+    done
+    if [ "$KEPT" = '"app_colors":"navy"' ]; then note "kept: $KEPT"; else bad "the setting is not kept (${KEPT:-nothing})"; fi
     enter 16
     shot s12-opened-again
     sees "TV guide" s-again
@@ -264,7 +270,7 @@ fi
 
 opening() {
     note "the first start, with no playlist yet"
-    defaults delete cc.slokker.goattv.mac 2>/dev/null
+    defaults delete "$BUNDLE" 2>/dev/null
     open -n -a "$APP" --args -ApplePersistenceIgnoreState YES -AppColors black
     sleep 5
     shot 00-opening
@@ -277,7 +283,7 @@ opening() {
     note "the first pages in light and in black"
     for look in light black; do
         quit
-        defaults delete cc.slokker.goattv.mac 2>/dev/null
+        defaults delete "$BUNDLE" 2>/dev/null
         open -n -a "$APP" --args -ApplePersistenceIgnoreState YES -AppColors $look
         sleep 11
         shot 00-$look-welcome
@@ -765,7 +771,7 @@ lists() {
         LIST=$SITE/$list.m3u
         quit
         # (O guia e as imagens da outra ficavam guardados.)
-        rm -rf ~/Library/Caches/cc.slokker.goattv.mac
+        rm -rf ~/Library/Caches/"$BUNDLE"
         start && sleep 9
         shot "74-$list-home"
         tap Channels 3
