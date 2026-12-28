@@ -958,7 +958,7 @@ final class GoatTVUITests: XCTestCase {
         guard choose("row:record", .down, steps: 2) else { return false }
         press(.select, wait: 2.5); shot("aired-\(name)-question")
         // (Com o guia por trás, as teclas são da pergunta.)
-        guard app.buttons["island"].exists else {
+        guard app.buttons["island"].exists, app.buttons["island"].hasFocus else {
             XCTFail("não perguntou se é já, ou não tem as teclas")
             return false
         }

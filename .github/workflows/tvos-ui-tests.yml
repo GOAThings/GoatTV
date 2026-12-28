@@ -127,6 +127,8 @@ jobs:
         run: |
           mkdir -p build/shots
           xcrun xcresulttool export attachments --path build/UITests.xcresult --output-path build/shots || true
+          # (Um teste que falha traz um filme do ecrã com centenas de MB.)
+          find build/shots -name "*.mp4" ! -name film.mp4 -size +50M -delete
           ls build/shots | head -80
           cp build/http.log build/shots/ 2>/dev/null || true
           # O que se gravou, para se ver se falta alguma coisa no ficheiro.
