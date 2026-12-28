@@ -649,7 +649,14 @@ struct PlayerScreen: View {
         // Guia, Definições ou painéis por cima: o aviso sai (não fica escondido à espera).
         .onChange(of: panel) { _, now in if now != .none { netHint = false } }
         // Respondeu-se à pergunta de gravar um programa que já deu: o foco volta ao programa de onde se pediu.
-        .onChange(of: model.airedAsk == nil) { _, answered in if answered, model.airedHold == nil { menus.refocus() } }
+        .onChange(of: model.airedAsk == nil) { _, answered in
+            guard answered, model.airedHold == nil else { return }
+            Task { @MainActor in
+                // (Depois de a ilha o largar.)
+                try? await Task.sleep(for: .milliseconds(60))
+                menus.refocus()
+            }
+        }
         // Um cartão de gravação que aparece fecha o que estiver aberto por cima do vídeo (fica ele com o foco). Ao parar para gravar um programa que já
         // deu, quanto falta vê-se no lugar do guia, ou da lista, de onde se pediu.
         .onChange(of: [model.switchPrompt?.id.uuidString, model.airedHold]) { _, now in

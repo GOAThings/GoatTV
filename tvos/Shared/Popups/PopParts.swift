@@ -265,7 +265,13 @@ struct PopRemote: View {
             }
             .onExitCommand(perform: leaves ? nil : { key(.back) })
             .onAppear { DispatchQueue.main.async { focused = true } }
-            .onChange(of: focused) { _, on in if keeps, !on { DispatchQueue.main.async { focused = true } } }
+            // (Pedido ao mesmo tempo pelos dois, ficava para o último: volta-se a ver, enquanto isto cá está.)
+            .task {
+                while keeps, !Task.isCancelled {
+                    if !focused { focused = true }
+                    try? await Task.sleep(for: .milliseconds(120))
+                }
+            }
     }
 }
 
