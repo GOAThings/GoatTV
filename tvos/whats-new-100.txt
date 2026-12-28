@@ -1,0 +1,10 @@
+Record what already aired (iPhone, iPad and Apple TV)
+• You can record a programme that is already over, if your provider keeps past programmes: in the TV guide, hold OK on it (Apple TV) or tap the record button (iPhone, iPad).
+• If your provider allows only one connection, GoatTV asks: now, and the channel stops until it is done, or later, when nobody is watching. GoatTV has to stay open while it records.
+
+Also new
+• Settings, Playback, Delete old recordings: after 7 to 90 days. Off until you turn it on, and the list tells you the day before.
+• The sleep timer can stop at the end of the programme.
+• Apple TV: in the TV guide, hold left or right to jump a day. Search also finds what aired in the last 24 hours.
+
+Please look at: recording something from yesterday, and whether the recording is complete when you play it.
