@@ -3905,7 +3905,7 @@ extension AppModel {
         recordings.canOpenSource = { [weak self] r, switching in self?.canOpenScheduled(r, switching: switching) ?? true }
         recordings.beforeOwnFeed = { [weak self] in self?.player.releaseForRecording() }
         recordings.afterOwnFeed = { [weak self] in self?.player.reopenAfterRecording() }
-        recordings.airedRoom = { [weak self] p in self?.airedRoom(p) ?? .none }
+        recordings.airedRoom = { [weak self] p in self?.airedRoom(p) ?? .full }
         recordings.airedOrigin = { [weak self] p in
             guard let self, let content = self.content, content.playlist.id == p.playlistId, let channel = content.byKey[p.channelKey] else { return nil }
             return self.airedOrigin(channel, p)
@@ -3933,7 +3933,7 @@ extension AppModel {
         let now = nowMs(), w = AiredRecording.window(entry.startMs, entry.endMs, prefs.recordPaddingBeforeMin, prefs.recordPaddingAfterMin, now: now)
         let p = AiredProgramme(id: RecordingManager.newId(now), playlistId: id, channelKey: channel.key, channelName: channel.name, logo: logoString(channel), title: entry.title,
                                startMs: entry.startMs, endMs: entry.endMs, fromMs: w.fromMs, toMs: w.toMs, groupId: channel.categoryId)
-        let busy = airedRoom(p) == .none
+        let busy = airedRoom(p) == .full
         recordings.addAired(p)
         if busy { airedAsk = p } else { notify(.of(s.r("recording_now", p.title), p.title, .record, channel: channel, key: "recording")) }
     }
@@ -4000,7 +4000,7 @@ extension AppModel {
 
     /// A conta deste programa tem uma ligação livre agora?
     private func airedRoom(_ p: AiredProgramme) -> AiredRecording.Room {
-        guard let playlist = playlists.first(where: { $0.id == p.playlistId }) ?? (content?.playlist.id == p.playlistId ? content?.playlist : nil) else { return .none }
+        guard let playlist = playlists.first(where: { $0.id == p.playlistId }) ?? (content?.playlist.id == p.playlistId ? content?.playlist : nil) else { return .full }
         let busy = recordings.watching != nil, watching = busy && content.map { sameAccount($0.playlist, playlist) } == true
         let tiles = busy ? extras.filter { sameAccount($0.content.playlist, playlist) }.count : 0
         let live = recordings.active.filter { a in playlists.first { $0.id == a.playlistId }.map { sameAccount($0, playlist) } == true }.count

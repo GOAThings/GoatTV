@@ -67,6 +67,9 @@ final class RowMenu {
         }
     }
 
+    /// Respondeu-se a uma pergunta que uma escolha do menu trouxe: o foco volta à linha dele.
+    func refocus() { back() }
+
     /// Carregou-se na linha. (Largar o dedo que abriu o menu dela não é carregar nela.)
     func tap(_ act: () -> Void) { if !menu.alive, asked == nil { act() } }
 }

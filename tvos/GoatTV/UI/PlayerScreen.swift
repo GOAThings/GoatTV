@@ -460,8 +460,8 @@ struct PlayerScreen: View {
 
             // Pede-se um PIN: a ilha tem as teclas de um telemóvel. (Também por cima do guia.)
             if isPin { pinNotice }
-            // O PIN e os canais de reserva ficam com as teclas do comando.
-            if isPin || panel == .backup { IslandRemote().zIndex(3) }
+            // O PIN, os canais de reserva e gravar um programa que já deu (pede-se do guia, que fica por trás) ficam com as teclas do comando.
+            if isPin || panel == .backup || model.airedAsk != nil { IslandRemote().zIndex(3) }
 
             // O ecrã de parado (definição idle_stop); a pergunta antes dele é da ilha.
             IdleOverlay()
@@ -648,6 +648,8 @@ struct PlayerScreen: View {
         }
         // Guia, Definições ou painéis por cima: o aviso sai (não fica escondido à espera).
         .onChange(of: panel) { _, now in if now != .none { netHint = false } }
+        // Respondeu-se à pergunta de gravar um programa que já deu: o foco volta ao programa de onde se pediu.
+        .onChange(of: model.airedAsk == nil) { _, answered in if answered, model.airedHold == nil { menus.refocus() } }
         // Um cartão de gravação que aparece fecha o que estiver aberto por cima do vídeo (fica ele com o foco). Ao parar para gravar um programa que já
         // deu, quanto falta vê-se no lugar do guia, ou da lista, de onde se pediu.
         .onChange(of: [model.switchPrompt?.id.uuidString, model.airedHold]) { _, now in

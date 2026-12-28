@@ -329,15 +329,15 @@ final class RecordingManager {
         let queue = schedule.aired
         if let copy {
             // A ligação faz falta (ou deixou de ser preciso ir ao lado): pára onde vai, e continua depois.
-            let room = airedRoom?(copy.programme) ?? .none
-            let fits = copy.beside ? room != .none : room == .alone
+            let room = airedRoom?(copy.programme) ?? .full
+            let fits = copy.beside ? room != .full : room == .alone
             if !fits || !queue.contains(where: { $0.id == copy.programme.id }) { copy.stop() }
             return
         }
         for p in queue where airedOrigins[p.id] == nil { airedOrigins[p.id] = airedOrigin?(p) }
         guard let next = queue.first(where: { airedOrigins[$0.id] != nil && (airedLater[$0.id]?.at ?? 0) <= now }), let origin = airedOrigins[next.id] else { return }
-        let room = airedRoom?(next) ?? .none
-        guard room != .none else { return }
+        let room = airedRoom?(next) ?? .full
+        guard room != .full else { return }
         guard RecordingSpace.canStart(free: freeBytes(), bytesPerSecond: nil) else { return storeAired(next, RecordingReason.lowSpace) }
         let id = next.id, dir = files.dir, beside = room == .beside
         let copy = AiredCopy(programme: next, beside: beside, out: files.videoFile(id), source: origin, previous: beside ? [] : ChannelFeed.lines,

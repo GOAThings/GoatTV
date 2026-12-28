@@ -6,7 +6,7 @@ Quem pede /<nome>.ts recebe esse bocado de filme às voltas, sem nunca acabar: u
 diante um segundo por segundo. É o ffmpeg que o dá, e é ele que faz o relógio do emissor seguir sempre em frente. Começa sempre no princípio
 do bocado, para as imagens das provas serem as mesmas. Cada ligação fica no registo, com quantas havia ao mesmo tempo.
 
-/clock.ts é o canal com arquivo de um fornecedor que só deixa uma ligação: outra ao mesmo tempo leva 403. Com ?utc=… dá o que já passou, 40 vezes
+/clock.ts é o canal com arquivo de um fornecedor que só deixa uma ligação: outra ao mesmo tempo leva 403. Com ?utc=… dá o que já passou, 60 vezes
 mais depressa do que o relógio, a partir dessa hora (o relógio da imagem diz se falta ou se sobra alguma coisa a quem o grava), e a primeira
 ligação ao arquivo cai a meio.
 """
@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 folder, port = sys.argv[1], int(sys.argv[2])
 lock = threading.Lock()
 watching = []
-CLOCK, CLOCK_SECONDS, DROP_SECONDS = "clock.ts", 600, 6
+CLOCK, CLOCK_SECONDS, ARCHIVE_SPEED, DROP_SECONDS = "clock.ts", 600, 60, 6
 archive = {"first": None, "opened": 0}
 
 
@@ -37,7 +37,7 @@ class Live(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         utc = re.search(r"[?&]utc=(\d+)", self.path) if name == CLOCK else None
-        start, pace, drop, what = 0, "1", None, name
+        start, drop, what = 0, None, name
         with lock:
             refused = name == CLOCK and CLOCK in watching
             if refused:
@@ -47,21 +47,28 @@ class Live(BaseHTTPRequestHandler):
                 if utc:
                     archive["first"] = archive["first"] or int(utc[1])
                     archive["opened"] += 1
-                    start, pace = (int(utc[1]) - archive["first"]) % CLOCK_SECONDS, "40"
+                    start = (int(utc[1]) - archive["first"]) % CLOCK_SECONDS
                     drop = time.monotonic() + DROP_SECONDS if archive["opened"] == 1 else None
                     what = f"{name} archive from {start} s"
                 note("open", what)
         if refused:
             self.send_error(403)
             return
-        film = subprocess.Popen(["ffmpeg", "-v", "error", "-readrate", pace, "-readrate_initial_burst", "4", "-ss", str(start), "-stream_loop", "-1", "-i", file,
+        # (O -readrate do ffmpeg não passa de umas poucas vezes o relógio: no arquivo é aqui que se conta o tempo.)
+        pace = [] if utc else ["-readrate", "1", "-readrate_initial_burst", "4"]
+        speed = os.path.getsize(file) / CLOCK_SECONDS * ARCHIVE_SPEED if utc else None
+        film = subprocess.Popen(["ffmpeg", "-v", "error", *pace, "-ss", str(start), "-stream_loop", "-1", "-i", file,
                                  "-c", "copy", "-f", "mpegts", "-"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE)
+        began, sent = time.monotonic(), 0
         try:
             self.send_response(200)
             self.send_header("Content-Type", "video/mp2t")
             self.end_headers()
             while data := film.stdout.read1(1 << 16):
                 self.wfile.write(data)
+                sent += len(data)
+                if speed and (ahead := sent / speed - (time.monotonic() - began)) > 0:
+                    time.sleep(ahead)
                 if drop and time.monotonic() > drop:
                     what += ", dropped on purpose"
                     break

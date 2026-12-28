@@ -74,7 +74,7 @@ public struct AiredProgramme: Equatable, Sendable {
 public enum AiredRecording {
     /// Como se pode ligar agora ao servidor para gravar: não se pode; com a ligação do leitor, que não está a ser usada; ou ao lado do que se vê (a
     /// conta deixa mais ligações).
-    public enum Room: Sendable { case none, alone, beside }
+    public enum Room: Sendable { case full, alone, beside }
 
     /// O programa com as margens, sem passar do que o servidor já tem guardado.
     public static func window(_ startMs: Int64, _ endMs: Int64, _ beforeMin: Int, _ afterMin: Int, now: Int64) -> RecordingPlan.Window {
@@ -92,7 +92,7 @@ public enum AiredRecording {
     public static func room(watching: Bool, others: Int, limit: Int?) -> Room {
         let rules = GoatShared.AiredRecording.shared
         let r = rules.room(watching: watching, others: Int32(clamping: others), limit: limit.map { KotlinInt(value: Int32(clamping: $0)) })
-        return r == rules.ROOM_ALONE ? .alone : r == rules.ROOM_BESIDE ? .beside : .none
+        return r == rules.ROOM_ALONE ? .alone : r == rules.ROOM_BESIDE ? .beside : .full
     }
 }
 

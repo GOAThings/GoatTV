@@ -918,6 +918,7 @@ final class GoatTVUITests: XCTestCase {
         guard record("now") else { return }
         press(.select, wait: 4); shot("aired-recording")
         XCTAssertFalse(app.buttons["tvguide"].exists, "o guia ficou aberto")
+        XCTAssertFalse(app.buttons["island"].exists, "a pergunta ficou à vista")
         let percent = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' %'")).firstMatch
         XCTAssertTrue(percent.waitForExistence(timeout: 15), "não diz quanto falta")
         pause(20); shot("aired-further")
@@ -927,7 +928,11 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertFalse(percent.exists, "o ecrã de parado ficou")
         // Outro, mais tarde.
         guard record("later") else { return }
-        press(.down, wait: 0.6); press(.select, wait: 1.5); shot("aired-later-said")
+        press(.right, wait: 0.6); press(.select, wait: 1.5); shot("aired-later-said")
+        // O foco volta ao guia, onde se estava.
+        press(.left, wait: 1.2); shot("aired-back-in-the-guide")
+        XCTAssertTrue(app.buttons["tvguide"].hasFocus, "o guia ficou sem o foco")
+        guide(open: false)
         pause(8)
         press(.left, wait: 2); press(.left, wait: 2)
         let recordings = app.buttons["recordings"]
@@ -952,8 +957,9 @@ final class GoatTVUITests: XCTestCase {
         XCTAssertFalse(app.buttons["row:series"].exists, "um que já deu não tem série")
         guard choose("row:record", .down, steps: 2) else { return false }
         press(.select, wait: 2.5); shot("aired-\(name)-question")
-        guard app.buttons["island:button:0"].exists else {
-            XCTFail("não perguntou se é já")
+        // (Com o guia por trás, as teclas são da pergunta.)
+        guard app.buttons["island"].exists else {
+            XCTFail("não perguntou se é já, ou não tem as teclas")
             return false
         }
         return true

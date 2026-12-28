@@ -953,7 +953,8 @@ final class PhoneTests: TouchTests {
         swipe((0.5, 0.53), (0.5, 0.98))
         open(["-PhoneTab", "recordings"], until: nil); shot("a-list")
         open(["-PhoneTab", "menu"], until: nil); tap("Playback", wait: 2)
-        swipe((0.5, 0.8), (0.5, 0.2)); swipe((0.5, 0.8), (0.5, 0.2)); shot("a-setting")
+        for _ in 0..<4 { swipe((0.5, 0.8), (0.5, 0.2)) }
+        shot("a-setting")
         tap("Delete old recordings", wait: 2); shot("a-setting-days")
     }
 

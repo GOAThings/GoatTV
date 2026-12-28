@@ -86,7 +86,7 @@ extension CoreTests {
         try expect(AiredRecording.retryMs(0), 1_000)
         try expect(AiredRecording.retryMs(4), nil)
         try expect(AiredRecording.room(watching: false, others: 0, limit: nil), .alone)
-        try expect(AiredRecording.room(watching: true, others: 0, limit: nil), AiredRecording.Room.none)
+        try expect(AiredRecording.room(watching: true, others: 0, limit: nil), AiredRecording.Room.full)
         try expect(AiredRecording.room(watching: true, others: 0, limit: 2), .beside)
         try expect(airedProgramme(10_000).percent, 0)
         // Uma linha sem nada para pedir não se lê.

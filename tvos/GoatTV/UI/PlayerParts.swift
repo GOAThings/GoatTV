@@ -273,5 +273,10 @@ struct IdleOverlay: View {
             .frame(maxWidth: 800)
         }
         .onAppear { focused = true }
+        // (Se veio de uma pergunta da ilha, o foco ainda era dela.)
+        .task {
+            try? await Task.sleep(for: .milliseconds(150))
+            focused = true
+        }
     }
 }
