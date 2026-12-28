@@ -200,8 +200,8 @@ class TouchTests: XCTestCase {
     }
 
     /// Gravar programas que já deram, de um fornecedor que só deixa uma ligação (o canal do relógio, ver live-channels.py), do guia do canal (já aberto): um já,
-    /// com quanto falta e o fim, e outro para quando ninguém estiver a ver. [guide]: volta a abri-lo.
-    func aired(_ guide: () -> Void) {
+    /// com quanto falta e o fim, e outro para quando ninguém estiver a ver. [guide]: volta a abri-lo; [mini]: toca no mini-leitor.
+    func aired(_ guide: () -> Void, mini: () -> Void) {
         func ask(_ name: String) {
             swipe((0.5, 0.62), (0.5, 0.9)); shot("a-\(name)-guide")
             let marks = app.buttons.matching(NSPredicate(format: "label == 'Record'")).allElementsBoundByIndex.filter { !$0.frame.isEmpty && $0.isHittable }
@@ -212,7 +212,10 @@ class TouchTests: XCTestCase {
         tap("Record now", wait: 3); shot("a-recording")
         let percent = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' %'")).firstMatch
         XCTAssertTrue(percent.waitForExistence(timeout: 15), "it does not say how much is left")
-        pause(15); shot("a-further")
+        // Com o leitor minimizado, a app anda por onde se quiser.
+        tap("Minimize player", wait: 2); shot("a-minimized")
+        gone("Watch again")
+        mini(); pause(3); shot("a-further")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Recording saved'")).firstMatch.waitForExistence(timeout: 260), "the recording does not end")
         shot("a-saved")
         tap("Watch again", wait: 8); shot("a-watching")
@@ -504,6 +507,18 @@ final class PadTests: TouchTests {
     }
 
     /// Todas as listas de canais, com o iPad deitado: ao lado da imagem, os cartões, os favoritos, a tabela, e o guia (pelos nomes e pelos programas).
+    /// (Pára-se o canal para gravar, minimiza-se o leitor, e a app continua a andar.)
+    func testAired() {
+        lie()
+        open()
+        tap("Channels", wait: 2)
+        swipe((0.6, 0.8), (0.6, 0.3)); tap("Dusk TV", wait: 8); shot("a-channel")
+        func guide() { find("Dusk TV")?.press(forDuration: 1.2); pause(1); shot("a-menu"); tap("TV guide", wait: 3) }
+        guide()
+        aired(guide) { touch(0.9, 0.85) }
+        open(); tap("Recordings", wait: 2); shot("a-list")
+    }
+
     func testListsScroll() {
         lie()
         open(["-AppColors", "black"] + Self.lumen + PhoneTests.stars)
@@ -949,7 +964,7 @@ final class PhoneTests: TouchTests {
         tap("Entertainment", wait: 2); tap("Dusk TV", wait: 8); shot("a-channel")
         func guide() { find("Dusk TV")?.press(forDuration: 1.2); pause(1); tap("TV guide", wait: 3) }
         guide()
-        aired(guide)
+        aired(guide) { mini.tap() }
         swipe((0.5, 0.53), (0.5, 0.98))
         open(["-PhoneTab", "recordings"], until: nil); shot("a-list")
         open(["-PhoneTab", "menu"], until: nil); tap("Playback", wait: 2)
