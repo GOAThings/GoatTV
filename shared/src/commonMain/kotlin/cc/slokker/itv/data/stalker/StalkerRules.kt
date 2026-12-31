@@ -117,6 +117,9 @@ object StalkerRules {
         return StalkerSections(grouped.mapIndexed { i, c -> c.copy(uid = i) }, sections.values.filter { it.id in used })
     }
 
+    /** O portal não aceita o token (em texto simples, às vezes com 200). */
+    fun refused(answer: CharSequence): Boolean = answer.contains("Authorization failed", ignoreCase = true)
+
     /** Só os comandos `/ch/` são pedidos ao portal; os outros já são o link. */
     fun needsLink(cmd: String) = cmd.contains("/ch/")
 
