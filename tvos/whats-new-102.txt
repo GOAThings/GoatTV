@@ -1,0 +1,3 @@
+Stalker logins with a very long channel list now open. Before, the app could run out of memory and close, or never show the channels.
+
+Please look at: if you use a Stalker login (portal and MAC address), whether all your channels are there.
