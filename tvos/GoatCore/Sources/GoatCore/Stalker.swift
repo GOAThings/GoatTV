@@ -73,17 +73,25 @@ public enum Stalker {
         return out
     }
 
-    static func parseChannels(_ raw: [JSON], endpoint: String, channelName: (String) -> String) -> [Channel] {
-        var result: [Channel] = []
-        for c in raw {
-            // O nome dos canais sem nome dá-se aqui: o Kotlin guarda as funções que recebe, e esta não pode sair daqui.
-            guard let ch = StalkerRules.shared.channel(c: fields(c, StalkerRules.shared.CHANNEL_KEYS), uid: Int32(clamping: result.count),
-                                                       endpoint: endpoint, channelName: { _ in "" }) else { continue }
-            var channel = Channel(ch)
-            if channel.name.isEmpty { channel.name = channelName(channel.key) }
-            result.append(channel)
+    /// Junta a [all] os canais da resposta [data], lida aos poucos no núcleo partilhado (StalkerChannels): num portal com
+    /// dezenas de milhares de canais, o texto e a árvore dele acabavam com a memória.
+    static func read(_ data: Data, into all: StalkerChannels, endpoint: String) throws -> StalkerPage {
+        do {
+            return try AppleStalker.shared.read(into: all, data: data, endpoint: endpoint)
+        } catch {
+            throw SourceError.badResponse
         }
-        return result
+    }
+
+    /// Onde se juntam os canais. (O nome dos que vêm sem ele dá-se depois: o Kotlin guarda as funções que recebe.)
+    static func noChannels() -> StalkerChannels { StalkerChannels(channelName: { _ in "" }) }
+
+    static func channels(_ all: StalkerChannels, channelName: (String) -> String) -> [Channel] {
+        all.list.mapAcross {
+            var channel = Channel($0)
+            if channel.name.isEmpty { channel.name = channelName(channel.key) }
+            return channel
+        }
     }
 
     /// Dias de arquivo de um canal (a regra do núcleo partilhado: horas ou dias, marcado sem duração dá uma semana).
@@ -131,26 +139,17 @@ public actor StalkerClient {
             guard let id = g["id"]?.text, !id.isEmpty, id != "*" else { return nil }
             return Category(id: id, name: g["title"]?.text ?? id)
         }
-        var seen = Set<String>()
-        var raw: [JSON] = []
-        func add(_ list: [JSON]) {
-            for c in list { if let id = c["id"]?.text, seen.insert(id).inserted { raw.append(c) } }
-        }
-        func data(_ js: JSON) -> [JSON] { js["data"]?.array ?? js.array ?? [] }
-        add(data(try await api(playlist, "itv", "get_all_channels", [("force_ch_link_check", ""), ("include_censored", "1")])))
+        let all = Stalker.noChannels()
+        _ = try await channels(playlist, into: all, "get_all_channels", [("force_ch_link_check", ""), ("include_censored", "1")])
         // Os géneros adultos muitas vezes só dão os canais página a página.
         for genre in genres where genre["censored"]?.text == "1" {
             guard let id = genre["id"]?.text else { continue }
             for page in 1...Self.maxPages {
-                let js = try await api(playlist, "itv", "get_ordered_list", [("genre", id), ("force_ch_link_check", ""), ("fav", "0"), ("sortby", "number"), ("hd", "0"), ("p", String(page))])
-                let list = data(js)
-                add(list)
-                let total = js["total_items"]?.text.flatMap { Int($0) } ?? 0
-                let perPage = js["max_page_items"]?.text.flatMap { Int($0) } ?? list.count
-                if list.isEmpty || (SafeInput.product(page, perPage) ?? total) >= total { break }
+                let answer = try await channels(playlist, into: all, "get_ordered_list", [("genre", id), ("force_ch_link_check", ""), ("fav", "0"), ("sortby", "number"), ("hd", "0"), ("p", String(page))])
+                if answer.last(page: Int32(page)) { break }
             }
         }
-        let channels = Stalker.parseChannels(raw, endpoint: sessions[playlist.id]?.endpoint ?? "", channelName: channelName)
+        let channels = Stalker.channels(all, channelName: channelName)
         let (grouped, sections) = categories.isEmpty ? Stalker.groupBySections(channels) : (channels, [])
         return PlaylistContent.build(playlist: playlist, categories: categories + sections, channels: grouped,
                                      guideUrl: playlist.epgUrl.flatMap { $0.trimmed.isEmpty ? nil : $0 })
@@ -227,14 +226,29 @@ public actor StalkerClient {
     }
 
     private func api(_ playlist: Playlist, _ type: String, _ action: String, _ params: [(String, String)] = []) async throws -> JSON {
+        try await signedIn(playlist) { s in try await self.call(s.endpoint, s.identity, s.token, type, action, params) }
+    }
+
+    /// Junta a [all] os canais da resposta a [action]. O corpo vai para um ficheiro e lê-se de lá aos poucos.
+    private func channels(_ playlist: Playlist, into all: StalkerChannels, _ action: String, _ params: [(String, String)]) async throws -> StalkerPage {
+        try await signedIn(playlist) { s in
+            let data = try await self.answer(s.endpoint, s.identity, s.token, "itv", action, params, large: true)
+            let page = try Stalker.read(data, into: all, endpoint: s.endpoint)
+            if page.refused { throw ExpiredToken() }
+            return page
+        }
+    }
+
+    /// Um pedido com a sessão; se o token tiver caducado, entra de novo uma vez.
+    private func signedIn<T>(_ playlist: Playlist, _ ask: (Session) async throws -> T) async throws -> T {
         let s = try await session(playlist)
         do {
-            return try await call(s.endpoint, s.identity, s.token, type, action, params)
+            return try await ask(s)
         } catch is ExpiredToken {
             sessions[playlist.id] = nil
             let again = try await session(playlist)
             do {
-                return try await call(again.endpoint, again.identity, again.token, type, action, params)
+                return try await ask(again)
             } catch is ExpiredToken {
                 throw SourceError.badLogin
             }
@@ -266,7 +280,16 @@ public actor StalkerClient {
         throw failure
     }
 
+    /// Uma resposta pequena, toda em memória. (Às vezes a recusa do token vem com 200.)
     private func call(_ endpoint: String, _ identity: Stalker.Identity, _ token: String, _ type: String, _ action: String, _ params: [(String, String)]) async throws -> JSON {
+        let data = try await answer(endpoint, identity, token, type, action, params)
+        if StalkerRules.shared.refused(answer: String(decoding: data, as: UTF8.self)) { throw ExpiredToken() }
+        guard let js = (try? JSON.parse(data))?["js"] else { throw SourceError.badResponse }
+        return js
+    }
+
+    /// O corpo da resposta a [action]. [large]: pode ter dezenas de MB (ver HTTP.fetch).
+    private func answer(_ endpoint: String, _ identity: Stalker.Identity, _ token: String, _ type: String, _ action: String, _ params: [(String, String)], large: Bool = false) async throws -> Data {
         guard var parts = URLComponents(string: endpoint) else { throw SourceError.badURL }
         parts.queryItems = (parts.queryItems ?? []) + ([("type", type), ("action", action)] + params + [("JsHttpRequest", "1-xml")]).map { URLQueryItem(name: $0.0, value: $0.1) }
         guard let url = parts.url else { throw SourceError.badURL }
@@ -277,11 +300,13 @@ public actor StalkerClient {
         request.setValue(Stalker.cookie(mac: identity.mac, token: token, stalkerPortal: StalkerRules.shared.isStalkerPortal(endpoint: endpoint), action: action, timezone: TimeZone.current.identifier), forHTTPHeaderField: "Cookie")
         request.httpShouldHandleCookies = false
         if !token.isEmpty { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
-        let (data, response) = try await HTTP.fetch(urlSession, request, maxBytes: SafeInput.maxPlaylistBytes)
-        if response.statusCode == 401 || String(decoding: data, as: UTF8.self).range(of: "Authorization failed", options: .caseInsensitive) != nil { throw ExpiredToken() }
-        guard (200..<300).contains(response.statusCode) else { throw SourceError.http(response.statusCode) }
-        guard let js = (try? JSON.parse(data))?["js"] else { throw SourceError.badResponse }
-        return js
+        let (data, response) = try await HTTP.fetch(urlSession, request, maxBytes: large ? SafeInput.maxM3UBytes : SafeInput.maxPlaylistBytes, large: large)
+        if response.statusCode == 401 { throw ExpiredToken() }
+        guard (200..<300).contains(response.statusCode) else {
+            if StalkerRules.shared.refused(answer: String(decoding: data.prefix(64 * 1024), as: UTF8.self)) { throw ExpiredToken() }
+            throw SourceError.http(response.statusCode)
+        }
+        return data
     }
 
     private static func profileParams(_ id: Stalker.Identity, random: String) -> [(String, String)] {
