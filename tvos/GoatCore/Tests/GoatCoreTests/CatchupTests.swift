@@ -169,9 +169,30 @@ extension CoreTests {
         // Marcado sem duração: uma semana (o padrão do Ministra).
         try expect(days(["tv_archive": "1"]), 7)
         // Os canais lidos do portal trazem os dias, e o guia passa a mostrar o catch-up deles.
-        let channels = Stalker.parseChannels([.object(["id": "42", "cmd": "ffrt http://localhost/ch/42", "tv_archive": "1", "tv_archive_duration": "168"])],
-                                             endpoint: "http://portal.example.com/stalker_portal/server/load.php", channelName: { $0 })
+        let channels = try stalkerChannels(#"{"js":[{"id":"42","cmd":"ffrt http://localhost/ch/42","tv_archive":"1","tv_archive_duration":"168"}]}"#)
         try expect(channels.first?.archiveDays, 7)
+    }
+
+    /// Os canais da resposta [json] de um portal.
+    static func stalkerChannels(_ json: String) throws -> [Channel] {
+        let all = Stalker.noChannels()
+        _ = try Stalker.read(Data(json.utf8), into: all, endpoint: "http://portal.example.com/stalker_portal/server/load.php")
+        return Stalker.channels(all, channelName: { "Canal " + $0 })
+    }
+
+    /// A lista de um portal lida aos poucos: os textos passam inteiros do Swift para o núcleo, e uma resposta grande também.
+    static func stalkerListInPieces() throws {
+        let list = try stalkerChannels(#"{"js":{"total_items":3,"data":[{"id":"1","name":"Żółć | Кино 🏀","cmd":"a"},{"id":2,"name":"","cmds":[{"url":"b"}]},{"id":"1","name":"outra vez","cmd":"c"}]}}"#)
+        try expect(list.map(\.name), ["Żółć | Кино 🏀", "Canal 2"])
+        try expect(list.map { $0.url ?? "" }, ["a", "b"])
+        let filler = String(repeating: "x", count: 1200)
+        let many = (1...20_000).map { #"{"id":"\#($0)","name":"Kanał \#($0)","cmd":"ffmpeg http://localhost/ch/\#($0)_","tv_genre_id":"\#($0 % 40)","rest":"\#(filler)"}"# }
+        let big = try stalkerChannels(#"{"js":{"total_items":20000,"max_page_items":14,"data":["# + many.joined(separator: ",") + "]}}")
+        try expect(big.count, 20_000)
+        try expect(big.last?.name, "Kanał 20000")
+        try expect((try? stalkerChannels("<html>404</html>")) == nil, true)
+        let refused = try Stalker.read(Data("Authorization failed.".utf8), into: Stalker.noChannels(), endpoint: "")
+        try expect(refused.refused, true)
     }
 
     static func stalkerArchivePicksThePortalProgrammeWhenTimesDrift() throws {

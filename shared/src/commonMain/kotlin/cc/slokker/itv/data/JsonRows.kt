@@ -3,13 +3,17 @@ package cc.slokker.itv.data
 /**
  * Uma lista JSON de objetos lida aos poucos (as listas Xtream e Stalker têm dezenas de milhar de canais): de cada
  * objeto só ficam as [keys] pedidas, como texto (os servidores misturam `1` e `"1"`). Os valores dentro de outros
- * objetos ou listas saltam-se. Um elemento que não é um objeto conta como um objeto vazio (fica na posição, para os uid não mudarem).
+ * objetos ou listas saltam-se, menos os pedidos como `cmds.0.url` (o `url` do primeiro objeto de `cmds`). Um elemento
+ * que não é um objeto conta como um objeto vazio (fica na posição, para os uid não mudarem).
  * [input] enche o buffer e devolve quantos caracteres pôs, ou -1 no fim.
  */
 class JsonRows(private val input: (CharArray) -> Int, private val keys: Set<String>) {
     private val buf = CharArray(16 * 1024)
     private var len = 0
     private var pos = 0
+
+    /** Os campos pedidos no primeiro objeto de uma lista: o nome da lista → o campo e o nome com que sai. */
+    private val firsts = keys.filter { FIRST in it }.associate { it.substringBefore(FIRST) to (it.substringAfter(FIRST) to it) }
 
     /** As linhas da lista; null quando o servidor não tem nada (`null`, `{}` ou `[]`). Outra coisa dá [BadJson]. */
     fun read(): List<Map<String, String>>? {
@@ -20,7 +24,7 @@ class JsonRows(private val input: (CharArray) -> Int, private val keys: Set<Stri
 
     /** O mesmo que [read], mas entrega cada linha a [use] assim que a lê, sem as juntar: nas listas grandes eram dezenas de MB. */
     fun each(use: (Map<String, String>) -> Unit) {
-        if (peek() == 0xFEFF) pos++
+        skipMark()
         when (skipSpace()) {
             'n'.code -> {
                 literal()
@@ -31,13 +35,52 @@ class JsonRows(private val input: (CharArray) -> Int, private val keys: Set<Stri
                 if (skipSpace() != '}'.code) throw BadJson()
                 return
             }
-            '['.code -> pos++
+            '['.code -> rows(use)
             else -> throw BadJson()
         }
+    }
+
+    /**
+     * A resposta de um portal Stalker (`{"js": …}`): entrega a [use] as linhas da lista, que vem em `js` ou em `js.data`.
+     * Devolve os [fields] simples do `js` (quantas linhas há ao todo, por página), ou null se a resposta não tem `js`.
+     */
+    fun eachInJs(fields: Set<String>, use: (Map<String, String>) -> Unit): Map<String, String>? {
+        skipMark()
+        if (skipSpace() != '{'.code) throw BadJson()
+        var found: Map<String, String>? = null
+        members { key, first ->
+            if (key != "js") return@members skipValue()
+            val out = HashMap<String, String>()
+            when (first) {
+                '['.code -> rows(use)
+                '{'.code -> members { k, c ->
+                    when {
+                        k == "data" && c == '['.code -> rows(use)
+                        k in fields && simple(c) -> value(c)?.let { out[k] = it }
+                        else -> skipValue()
+                    }
+                }
+                else -> skipValue()
+            }
+            found = out
+        }
+        return found
+    }
+
+    private fun skipMark() {
+        if (peek() == 0xFEFF) pos++
+    }
+
+    /** Os objetos da lista que começa no cursor, um a um. */
+    private fun rows(use: (Map<String, String>) -> Unit) {
+        pos++
         while (true) {
             when (skipSpace()) {
-                ']'.code -> break
-                '{'.code -> use(row())
+                ']'.code -> {
+                    pos++
+                    break
+                }
+                '{'.code -> use(row(keys))
                 else -> {
                     skipValue()
                     use(emptyMap())
@@ -51,35 +94,71 @@ class JsonRows(private val input: (CharArray) -> Int, private val keys: Set<Stri
         }
     }
 
-    private fun row(): Map<String, String> {
-        pos++
+    private fun row(keys: Set<String>): Map<String, String> {
         val out = HashMap<String, String>()
+        members { key, c ->
+            when {
+                key in keys && simple(c) -> value(c)?.let { out[key] = it }
+                c == '['.code && key in firsts -> {
+                    val (inner, name) = firsts.getValue(key)
+                    first(inner)?.let { out[name] = it }
+                }
+                else -> skipValue()
+            }
+        }
+        skipSpace()
+        return out
+    }
+
+    /** O campo [key] do primeiro objeto da lista que começa no cursor; o resto da lista salta-se. */
+    private fun first(key: String): String? {
+        pos++
+        var out: String? = null
+        var at = 0
+        while (true) {
+            when (skipSpace()) {
+                ']'.code -> {
+                    pos++
+                    break
+                }
+                '{'.code -> if (at == 0) out = row(setOf(key))[key] else skipValue()
+                else -> skipValue()
+            }
+            at++
+            when (skipSpaceNext()) {
+                ','.code -> continue
+                ']'.code -> break
+                else -> throw BadJson()
+            }
+        }
+        return out
+    }
+
+    /** Os campos do objeto que começa no cursor: [read] recebe o nome e o primeiro carácter do valor, e lê-o (ou salta-o). */
+    private inline fun members(read: (String, Int) -> Unit) {
+        pos++
         if (skipSpace() == '}'.code) {
             pos++
-            skipSpace()
-            return out
+            return
         }
         while (true) {
             if (skipSpace() != '"'.code) throw BadJson()
             val key = string(build = true)!!
             if (skipSpace() != ':'.code) throw BadJson()
             pos++
-            val c = skipSpace()
-            if (key in keys && c != '{'.code && c != '['.code) {
-                val value = if (c == '"'.code) string(build = true) else literal().takeIf { it != "null" }
-                if (value != null) out[key] = value
-            } else {
-                skipValue()
-            }
+            read(key, skipSpace())
             when (skipSpaceNext()) {
                 ','.code -> continue
                 '}'.code -> break
                 else -> throw BadJson()
             }
         }
-        skipSpace()
-        return out
     }
+
+    private fun simple(c: Int) = c != '{'.code && c != '['.code
+
+    /** O valor simples que começa em [c], como texto; null para null. */
+    private fun value(c: Int): String? = if (c == '"'.code) string(build = true) else literal().takeIf { it != "null" }
 
     private fun skipValue() {
         when (skipSpace()) {
@@ -108,6 +187,14 @@ class JsonRows(private val input: (CharArray) -> Int, private val keys: Set<Stri
     /** Um texto entre aspas (o cursor está nas aspas); com [build], o texto já sem os escapes. */
     private fun string(build: Boolean): String? {
         pos++
+        // Quase todos estão inteiros no buffer e sem escapes: leem-se de uma vez (um portal grande traz milhões deles).
+        var end = pos
+        while (end < len && buf[end] != '"' && buf[end] != '\\') end++
+        if (end < len && buf[end] == '"') {
+            val text = if (build) buf.concatToString(pos, end) else null
+            pos = end + 1
+            return text
+        }
         val out = if (build) StringBuilder() else null
         while (true) {
             val c = next()
@@ -117,7 +204,7 @@ class JsonRows(private val input: (CharArray) -> Int, private val keys: Set<Stri
                 '\\'.code -> {
                     val e = next()
                     val char = when (e) {
-                        '"'.code, '\\'.code, '/'.code -> e.toChar()
+                        '"'.code, '\\'.code, '/'.code, '\''.code -> e.toChar()
                         'b'.code -> '\b'
                         'f'.code -> '\u000C'
                         'n'.code -> '\n'
@@ -188,6 +275,8 @@ class JsonRows(private val input: (CharArray) -> Int, private val keys: Set<Stri
     private fun isSpace(c: Int) = c == ' '.code || c == '\n'.code || c == '\r'.code || c == '\t'.code
 
     companion object {
+        private const val FIRST = ".0."
+
         /** Lê de um texto que já está todo em memória. */
         fun of(text: String, keys: Set<String>): JsonRows {
             var at = 0

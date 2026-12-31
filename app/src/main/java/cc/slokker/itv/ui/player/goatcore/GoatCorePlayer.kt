@@ -13,6 +13,7 @@ import android.view.Surface
 import androidx.media3.common.MimeTypes
 import cc.slokker.itv.data.Prefs
 import cc.slokker.itv.media.Afd
+import cc.slokker.itv.media.AudioDrift
 import cc.slokker.itv.media.AudioFrameReader
 import cc.slokker.itv.media.AutoCrop
 import cc.slokker.itv.media.BlackBars
@@ -169,6 +170,9 @@ class GoatCorePlayer(
         @Volatile var audioFrames = 0
         @Volatile var decoderErrors = 0
         @Volatile var jumps = 0
+        /** Os saltos do relógio do som, e as vezes que ele se acertou por faltar som (ver [AudioDrift]). */
+        @Volatile var audioJumps = 0
+        @Volatile var audioSteps = 0
         @Volatile var codecInputs = 0
         @Volatile var codecOutputs = 0
         @Volatile var codecFormatChanges = 0
@@ -269,7 +273,7 @@ class GoatCorePlayer(
         val recent = ArrayDeque<AudioUnit>()
     }
 
-    private val videoQueue = LinkedBlockingQueue<VideoUnit>(600)
+    private val videoQueue = LinkedBlockingQueue<VideoUnit>()
 
     /**
      * Os bytes de vídeo na fila: a rede lê à frente até [MAX_VIDEO_BYTES] (em 4K, 600 imagens passavam dos 100 MB e a
@@ -278,11 +282,14 @@ class GoatCorePlayer(
     private val videoBytes = java.util.concurrent.atomic.AtomicLong()
 
     private fun queueVideo(unit: VideoUnit) {
-        while (running && videoBytes.get() > MAX_VIDEO_BYTES) Thread.sleep(5)
+        while (running && (videoBytes.get() > MAX_VIDEO_BYTES || videoQueue.size >= MAX_PICTURES && !soundMissing)) Thread.sleep(5)
         videoBytes.addAndGet(unit.data.size.toLong())
         if (unit.ptsUs > lastQueuedPtsUs || lastQueuedPtsUs - unit.ptsUs > 10_000_000) lastQueuedPtsUs = unit.ptsUs
         videoQueue.put(unit)
     }
+
+    /** Não há som à espera, num canal que o tem: vem atrás das imagens, e parar de ler por causa delas não o deixava chegar. */
+    private val soundMissing: Boolean get() = audioPid >= 0 && !audioFailed && audioQueue.isEmpty()
 
     @Volatile private var lastQueuedPtsUs = Long.MIN_VALUE
 
@@ -504,8 +511,11 @@ class GoatCorePlayer(
     /** Pausa: o som pára (e com ele o relógio) e a imagem espera. A rede continua até as filas encherem. */
     fun setPaused(paused: Boolean) {
         if (paused == this.paused) return
+        // Já, ao parar: a thread do som põe a tocar uma faixa parada que não seja por pausa (ver [give]).
+        if (paused) this.paused = true
         videoWallClock = false
         videoClockTrack = null
+        audioClock.forgetStamp()
         bitstreamTrack?.let { b -> runCatching { if (paused) b.pause() else b.play() } }
         val t = audioTrack
         if (t != null) {
@@ -545,7 +555,7 @@ class GoatCorePlayer(
     fun stop() {
         if (running) {
             Log.i(TAG, "stop after ${SystemClock.elapsedRealtime() - openedAt} ms: units=${stats.videoUnits} shown=${stats.framesRendered} " +
-                "late=${stats.framesLate}${synchronized(lateRuns) { lateRuns.joinToString("") { " [${it[0]}-${it[1]}ms x${it[2]}]" } }} audio=${stats.audioFrames} jumps=${stats.jumps} concealed=${stats.concealed} decoderErrors=${stats.decoderErrors} " +
+                "late=${stats.framesLate}${synchronized(lateRuns) { lateRuns.joinToString("") { " [${it[0]}-${it[1]}ms x${it[2]}]" } }} audio=${stats.audioFrames} jumps=${stats.jumps}+${stats.audioJumps} steps=${stats.audioSteps} concealed=${stats.concealed} decoderErrors=${stats.decoderErrors} " +
                 "configured=${stats.configured} in=${stats.codecInputs} out=${stats.codecOutputs} formats=${stats.codecFormatChanges} " +
                 "video=${threads.getOrNull(1)?.state}" +
                 nal?.let { " interlaced=${it.interlaced} frames=${it.frames} fieldPairs=${it.fieldPairs} loneFields=${it.loneFields}" }.orEmpty())
@@ -670,7 +680,7 @@ class GoatCorePlayer(
             override val playedUs: Long get() = nowPtsUs()
             override val audio: Int get() = audioPid
             override val text: Int get() = textPid
-            override val videoFull: Boolean get() = videoBytes.get() > MAX_VIDEO_BYTES || videoQueue.remainingCapacity() < 2
+            override val videoFull: Boolean get() = videoBytes.get() > MAX_VIDEO_BYTES || videoQueue.size > MAX_PICTURES - 2 && !soundMissing
             override fun step() = applyRequests()
             override val audioFull: Boolean get() = audioQueue.remainingCapacity() < 8
 
@@ -1197,6 +1207,7 @@ class GoatCorePlayer(
         if (channels > 0 && decodedChannels.put(pid, channels) != channels) listener.onTracks(allTracks)
         for (frame in frames) {
             val pts = state.clock.unwrap(frame.pts)
+            if (state.clock.jumped && pid == audioPid) stats.audioJumps++
             val unit = AudioUnit(frame.data, pts * 100 / 9, reader.format)
             // A que toca vai também para o descodificador.
             keep(state, unit)
@@ -2193,13 +2204,56 @@ class GoatCorePlayer(
             ptsUs = Long.MIN_VALUE
         }
 
+        /** Os acertos à espera de se ouvir o som deles: o conteúdo (µs desde o início da faixa) e quanto anda o relógio. */
+        private val stepAt = LongArray(MAX_STEPS)
+        private val stepUs = LongArray(MAX_STEPS)
+        private var steps = 0
+        private var stepTrack: AudioTrack? = null
+        private var steppedUs = 0L
+
+        /** Faltou som em [track] (ver [AudioDrift]): ao fim de [atUs] de conteúdo o relógio anda [byUs]. */
+        @Synchronized
+        fun step(track: AudioTrack, atUs: Long, byUs: Long) {
+            if (stepTrack !== track) {
+                stepTrack = track
+                steps = 0
+                steppedUs = 0
+            }
+            if (steps == MAX_STEPS) {
+                stepUs[steps - 1] += byUs
+                return
+            }
+            stepAt[steps] = atUs
+            stepUs[steps++] = byUs
+        }
+
+        /** [content] com os acertos que já se ouviram. */
+        private fun stepped(track: AudioTrack, content: Long): Long {
+            if (stepTrack !== track) return content
+            while (steps > 0 && content >= stepAt[0]) {
+                steppedUs += stepUs[0]
+                steps--
+                for (i in 0 until steps) {
+                    stepAt[i] = stepAt[i + 1]
+                    stepUs[i] = stepUs[i + 1]
+                }
+            }
+            return content + steppedUs
+        }
+
+        /** Depois de uma pausa, ou de se acabar o som: o último carimbo é de antes, e contava o tempo parado como tocado. */
+        @Synchronized
+        fun forgetStamp() {
+            stampTrack = null
+        }
+
         @Synchronized
         fun now(track: AudioTrack, baseUs: Long, rate: Int): Long {
             // Em pausa o carimbo fica parado no último (com a hora de então): só conta a tocar.
             val playing = track.playState == AudioTrack.PLAYSTATE_PLAYING
             // Um carimbo que falha de vez em quando (nos primeiros segundos é frequente) continua pelo último: a
             // posição da cabeça não desconta a latência da saída (o HDMI, centenas de ms) e o relógio saltava.
-            val raw = baseUs + contentUs(track, framesNow(track, playing, rate), rate)
+            val raw = baseUs + stepped(track, contentUs(track, framesNow(track, playing, rate), rate))
             val nowUs = SystemClock.elapsedRealtimeNanos() / 1000
             // Parado (pausa, ou antes de tocar) o som manda.
             if (!playing || ptsUs == Long.MIN_VALUE) return reset(raw, nowUs)
@@ -2219,6 +2273,7 @@ class GoatCorePlayer(
 
         private companion object {
             const val MAX_ERROR_US = 250_000L
+            const val MAX_STEPS = 16
             /** O carimbo pode ir um nada à frente da cabeça (ela anda aos blocos); mais do que isto é disparate. */
             const val STAMP_SLACK_US = 100_000L
             /** Como no Media3: um carimbo a mais de 5 s do que se entregou não é de confiança. */
@@ -2377,6 +2432,7 @@ class GoatCorePlayer(
                     if (!started) {
                         started = true
                         audioBasePtsUs = info.presentationTimeUs
+                        drift.reset()
                         startSound(t)
                         zap("audio") { s.name }
                     }
@@ -2385,7 +2441,7 @@ class GoatCorePlayer(
                     buf.position(info.offset)
                     buf.get(pcm)
                     c.releaseOutputBuffer(o, false)
-                    t.write(pcm, 0, processPcm(pcm, pcmRate, pcmChannels))
+                    give(t, pcm, processPcm(pcm, pcmRate, pcmChannels), info.presentationTimeUs)
                     takeClock(t)
                     audioClock.sample(t, pcmRate)
                     stats.audioFrames++
@@ -2447,10 +2503,11 @@ class GoatCorePlayer(
                         if (audioBasePtsUs == Long.MIN_VALUE && !startAudioAt(ptsUs)) continue
                         started = true
                         audioBasePtsUs = ptsUs
+                        drift.reset()
                         startSound(t)
                         zap("audio") { "${s.name} ffmpeg" }
                     }
-                    t.write(pcm, 0, processPcm(pcm, dec.sampleRate, dec.channels))
+                    give(t, pcm, processPcm(pcm, dec.sampleRate, dec.channels), ptsUs)
                     takeClock(t)
                     audioClock.sample(t, dec.sampleRate)
                     stats.audioFrames++
@@ -2737,6 +2794,84 @@ class GoatCorePlayer(
         return true
     }
 
+    private val drift = AudioDrift()
+    private var flowAt = 0L
+
+    /** Quanto som (µs) costuma estar à espera: desce devagar, para uma falha não o levar logo. */
+    private var usualLeadUs = 0L
+
+    /**
+     * Entrega a [t] os [bytes] de [pcm], do tempo [ptsUs], com o que faltar antes deles (ver [AudioDrift]): o relógio
+     * conta as amostras entregues.
+     */
+    private fun give(t: AudioTrack, pcm: ByteArray, bytes: Int, ptsUs: Long) {
+        val rate = audioRate
+        val frame = 2 * t.channelCount
+        // Só amostras inteiras: a faixa não leva o resto de uma, e ficava-se à espera dela.
+        val size = bytes - bytes % frame
+        if (size <= 0) return
+        val blockUs = size / frame * 1_000_000L / rate
+        // Contado aos blocos, e não pelos tempos: o buraco que lá vem não é avanço.
+        val leadUs = audioQueue.size * blockUs
+        val gap = drift.gapUs(ptsUs, rate)
+        val before = drift.writtenUs(rate)
+        if (!drift.next(ptsUs, size / frame, rate, if (gap > 0) silenceFor(gap, leadUs) else 0)) return
+        if (gap == 0L) usualLeadUs = maxOf(leadUs, usualLeadUs - blockUs / 20)
+        // Se o som se acabou entretanto, o relógio seguiu sozinho pelo último carimbo: o acerto conta-se do que se ouviu.
+        if (gap > 0) audioClock.forgetStamp()
+        if (drift.stepUs != 0L) audioClock.step(t, before, drift.stepUs)
+        if (drift.stepUs != 0L || gap > 0) {
+            stats.audioSteps++
+            Log.i(TAG, "sound missing at ${ptsUs / 1000}: ${drift.silenceUs / 1000} ms of silence, clock moves ${drift.stepUs / 1000} ms")
+        }
+        var silence = (drift.silenceUs * rate / 1_000_000).toInt() * frame
+        val nothing = if (silence > 0) ByteArray(minOf(silence, SILENCE_FRAMES * frame)) else pcm
+        while (silence > 0 && audioQueue.peek() !== MARK && writeAll(t, nothing, minOf(silence, nothing.size))) {
+            silence -= nothing.size
+            audioClock.sample(t, rate)
+        }
+        val all = writeAll(t, pcm, size)
+        if (PLAYER_LOGS) flow(ptsUs, !all)
+    }
+
+    /**
+     * Faltam [gapUs] de som, com [leadUs] ainda à espera. Leva o silêncio que devolve ao canal o avanço que tinha: se só se perdeu o
+     * som, a imagem não salta; se se perdeu tudo, pára um instante em vez de gastar o buffer. O que já se esperou pela
+     * rede não se espera outra vez, e com tudo ainda à frente (outro programa, uma gravação) segue-se logo.
+     */
+    private fun silenceFor(gapUs: Long, leadUs: Long): Long =
+        if (videoPid < 0 || videoOff) 0 else (usualLeadUs - leadUs).coerceIn(0, minOf(gapUs, MAX_SILENCE_US))
+
+    /**
+     * Escreve tudo: em pausa (a de quem vê, ou a que volta a encher o buffer) a faixa cheia não aceita mais nada, e o
+     * que ela não levava perdia-se. O relógio ficava atrás do som até se reabrir o canal: ao fim de umas paragens a
+     * fila das imagens enchia, o som deixava de chegar, e o canal ia dando aos bocados. False se não foi todo.
+     */
+    private fun writeAll(t: AudioTrack, pcm: ByteArray, size: Int): Boolean {
+        var at = 0
+        while (running) {
+            val n = t.write(pcm, at, size - at)
+            // A saída morreu: o que faltava já não tem onde ir.
+            if (n < 0) return false
+            at += n
+            if (at >= size) return true
+            // Mudou-se de faixa em pausa: o resto desta já não se ouve.
+            if (audioQueue.peek() === MARK) return false
+            if (!paused && t.playState != AudioTrack.PLAYSTATE_PLAYING) runCatching { t.play() }
+            Thread.sleep(5)
+        }
+        return false
+    }
+
+    /** Testes: de segundo a segundo, o som que se entrega, o relógio, a imagem e as filas (tag GoatFlow). */
+    private fun flow(ptsUs: Long, lost: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - flowAt < 1000 && !lost) return
+        flowAt = now
+        val clock = nowPtsUs()
+        Log.d("GoatFlow", "sound ${ptsUs / 1000}, clock ${clock / 1000} (${(clock - ptsUs) / 1000}), picture ${lastShownPtsUs / 1000}, queues ${videoQueue.size} pictures ${audioQueue.size} sounds" + if (lost) ", not all written" else "")
+    }
+
     /** A saída do formato anterior, a acabar de tocar o que já tinha enquanto a nova arranca. */
     private var leavingTrack: AudioTrack? = null
 
@@ -2954,6 +3089,13 @@ class GoatCorePlayer(
 
         /** O máximo de vídeo à espera de ser descodificado (cerca de 8 s em 4K). */
         private const val MAX_VIDEO_BYTES = 24L * 1024 * 1024
+
+        /** As imagens à espera (12 s a 50 por segundo), com som a chegar. */
+        private const val MAX_PICTURES = 600
+
+        /** O silêncio que um buraco no som leva no máximo. */
+        private const val MAX_SILENCE_US = 3_000_000L
+        private const val SILENCE_FRAMES = 2_048
 
         /** Sem imagem ([videoOff]): até quantas imagens ficam na fila (a fila leva 600 e, cheia, pára a rede). */
         private const val VIDEO_PARKED_UNITS = 400

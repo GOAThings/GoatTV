@@ -231,7 +231,7 @@ class AppContainer(context: Context) {
             when (playlist.type) {
                 PlaylistType.XTREAM -> xtream.load(playlist, early)
                 PlaylistType.M3U -> m3u.load(playlist, early)
-                PlaylistType.STALKER -> stalker.load(playlist)
+                PlaylistType.STALKER -> stalker.load(playlist, early)
             }
         }
     } finally {

@@ -162,6 +162,7 @@ enum CoreTests {
         ("m3uCatchupFormats", m3uCatchupFormats),
         ("m3uCatchupRequest", m3uCatchupRequest),
         ("stalkerArchiveDays", stalkerArchiveDays),
+        ("stalkerListInPieces", stalkerListInPieces),
         ("stalkerArchivePicksThePortalProgrammeWhenTimesDrift", stalkerArchivePicksThePortalProgrammeWhenTimesDrift),
         ("recordingFilesReadAndWriteTheAndroidFormat", recordingFilesReadAndWriteTheAndroidFormat),
         ("recordingCut", recordingCut),
@@ -246,7 +247,7 @@ enum CoreTests {
         }
         let huge = try Xtream.parseStreams(Data(#"[{"stream_id":"1","tv_archive_duration":"1e19"}]"#.utf8))
         try expect(huge.first?.archiveDays, 0)
-        let censored = Stalker.parseChannels(try JSON.parse(Data(#"[{"id":"1","cmd":"x","number":"1e300"}]"#.utf8)).array ?? [], endpoint: "", channelName: { $0 })
+        let censored = try stalkerChannels(#"{"js":[{"id":"1","cmd":"x","number":"1e300"}]}"#)
         try expect(censored.first?.num, 1)
         try expect(Xtream.parseShortEpg(Data(#"{"epg_listings":[{"start_timestamp":"9223372036854775807","stop_timestamp":"1"}]}"#.utf8)).count, 0)
         try expect(Xtream.parseShortEpg(Data(#"{"epg_listings":[{"start_timestamp":"10","stop_timestamp":"20","title":""}]}"#.utf8)).first?.endMs, 20_000)

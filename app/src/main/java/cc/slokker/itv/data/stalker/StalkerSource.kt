@@ -1,8 +1,10 @@
 package cc.slokker.itv.data.stalker
 
+import cc.slokker.itv.data.BadJson
 import cc.slokker.itv.data.Calm
 import cc.slokker.itv.data.Category
 import cc.slokker.itv.data.Channel
+import cc.slokker.itv.data.EarlyList
 import cc.slokker.itv.data.EpgEntry
 import cc.slokker.itv.data.LimitedReader
 import cc.slokker.itv.data.Playlist
@@ -22,6 +24,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import java.io.Reader
 import java.util.TimeZone
 
 /**
@@ -39,41 +42,49 @@ class StalkerSource(http: OkHttpClient) {
     private val sessions = HashMap<String, Session>()
     private val mutex = Mutex()
 
-    suspend fun load(playlist: Playlist): PlaylistContent = Calm.io {
+    /** [early]: abre a lista com os primeiros canais, se os outros demorarem. */
+    suspend fun load(playlist: Playlist, early: EarlyList? = null): PlaylistContent = Calm.io {
         mutex.withLock { sessions.remove(playlist.id) }
         val genres = api(playlist, "itv", "get_genres").asListOrEmpty().mapNotNull { it.asObjectOrNull() }
         val categories = genres.mapNotNull { g ->
             val id = g.text("id")?.takeIf { it != "*" } ?: return@mapNotNull null
             Category(id, g.text("title") ?: id)
         }
-        val raw = LinkedHashMap<String, JsonObject>()
-        api(playlist, "itv", "get_all_channels", listOf("force_ch_link_check" to "", "include_censored" to "1"))
-            .listOfData().forEach { c -> c.text("id")?.let { raw[it] = c } }
+        fun content(channels: List<Channel>): PlaylistContent {
+            val (grouped, sections) = if (categories.isEmpty()) groupBySections(channels) else channels to emptyList()
+            return PlaylistContent.build(
+                playlist = playlist,
+                categories = categories + sections,
+                channels = grouped,
+                guideUrl = playlist.epgUrl?.takeIf { it.isNotBlank() },
+            )
+        }
+        val channels = StalkerChannels { I18n.s.channelName(it) }
+        channels(playlist, channels, "get_all_channels", listOf("force_ch_link_check" to "", "include_censored" to "1")) { all -> early?.arrived(all) { content(ArrayList(all)) } }
         // Os géneros adultos muitas vezes só dão os canais página a página.
         for (genre in genres.filter { it.text("censored") == "1" }) {
             val id = genre.text("id") ?: continue
-            var page = 1
-            while (page <= MAX_PAGES) {
-                val js = api(playlist, "itv", "get_ordered_list", listOf("genre" to id, "force_ch_link_check" to "", "fav" to "0", "sortby" to "number", "hd" to "0", "p" to page.toString()))
-                val list = js.listOfData()
-                list.forEach { c -> c.text("id")?.let { raw.getOrPut(it) { c } } }
-                val total = js.asObjectOrNull()?.text("total_items")?.toIntOrNull() ?: 0
-                val perPage = js.asObjectOrNull()?.text("max_page_items")?.toIntOrNull()?.takeIf { it > 0 } ?: list.size
-                if (list.isEmpty() || page * perPage >= total) break
-                page++
+            for (page in 1..MAX_PAGES) {
+                val answer = channels(playlist, channels, "get_ordered_list", listOf("genre" to id, "force_ch_link_check" to "", "fav" to "0", "sortby" to "number", "hd" to "0", "p" to page.toString()))
+                if (answer.last(page)) break
             }
         }
-        val endpoint = mutex.withLock { sessions[playlist.id]?.endpoint }.orEmpty()
-        val channels = ArrayList<Channel>()
-        for (c in raw.values) StalkerRules.channel(c.fields(StalkerRules.CHANNEL_KEYS), channels.size, endpoint) { I18n.s.channelName(it) }?.let { channels += it }
-        val (grouped, sections) = if (categories.isEmpty()) groupBySections(channels) else channels to emptyList()
-        PlaylistContent.build(
-            playlist = playlist,
-            categories = categories + sections,
-            channels = grouped,
-            guideUrl = playlist.epgUrl?.takeIf { it.isNotBlank() },
-        )
+        content(channels.list)
     }
+
+    /** Junta a [into] os canais da resposta a [action], lida aos poucos (ver [StalkerChannels]). */
+    private suspend fun channels(playlist: Playlist, into: StalkerChannels, action: String, params: List<Pair<String, String>>, arrived: (List<Channel>) -> Unit = {}): StalkerPage =
+        signedIn(playlist) { s ->
+            answer(s.endpoint, s.identity, s.token, "itv", action, params, SafeInput.MAX_M3U_BYTES) { body ->
+                val page = try {
+                    into.read({ buf -> body.read(buf) }, s.endpoint, arrived)
+                } catch (e: BadJson) {
+                    throw SourceException(SourceException.Kind.BAD_RESPONSE, I18n.s.stalkerBadLogin)
+                }
+                if (page.refused) throw ExpiredToken()
+                page
+            }
+        }
 
     /** O link de [channel] neste momento. Sem resposta do portal fica o do comando: o player mostra o erro e volta a tentar. */
     suspend fun candidates(playlist: Playlist, channel: Channel): List<StreamCandidate> = Calm.io {
@@ -159,16 +170,18 @@ class StalkerSource(http: OkHttpClient) {
         null // um cabeçalho que o OkHttp recusa (ex.: um MAC com acentos): é como o portal não responder.
     }
 
+    private suspend fun api(playlist: Playlist, type: String, action: String, params: List<Pair<String, String>> = emptyList()): JsonElement =
+        signedIn(playlist) { s -> js(call(s.endpoint, s.identity, s.token, type, action, params)) }
+
     /** Um pedido com a sessão; se o token tiver caducado, entra de novo uma vez. */
-    private suspend fun api(playlist: Playlist, type: String, action: String, params: List<Pair<String, String>> = emptyList()): JsonElement {
+    private suspend fun <T> signedIn(playlist: Playlist, ask: (Session) -> T): T {
         val s = session(playlist)
         return try {
-            js(call(s.endpoint, s.identity, s.token, type, action, params))
+            ask(s)
         } catch (e: ExpiredToken) {
             mutex.withLock { sessions.remove(playlist.id) }
-            val again = session(playlist)
             try {
-                js(call(again.endpoint, again.identity, again.token, type, action, params))
+                ask(session(playlist))
             } catch (e: ExpiredToken) {
                 throw badLogin()
             }
@@ -202,7 +215,12 @@ class StalkerSource(http: OkHttpClient) {
         throw failure ?: SourceException(SourceException.Kind.BAD_RESPONSE, I18n.s.m3uBadUrl)
     }
 
-    private fun call(endpoint: String, identity: StalkerIdentity, token: String, type: String, action: String, params: List<Pair<String, String>>): String {
+    /** Uma resposta pequena, toda em texto. (Às vezes a recusa do token vem com 200.) */
+    private fun call(endpoint: String, identity: StalkerIdentity, token: String, type: String, action: String, params: List<Pair<String, String>>): String =
+        answer(endpoint, identity, token, type, action, params) { it.readText() }.also { if (StalkerRules.refused(it)) throw ExpiredToken() }
+
+    /** O pedido [action]; [read] lê o corpo da resposta (sem o guardar todo, se for grande). */
+    private fun <T> answer(endpoint: String, identity: StalkerIdentity, token: String, type: String, action: String, params: List<Pair<String, String>>, max: Long = SafeInput.MAX_PLAYLIST_BYTES, read: (Reader) -> T): T {
         val url = endpoint.toHttpUrlOrNull()!!.newBuilder().apply {
             addQueryParameter("type", type)
             addQueryParameter("action", action)
@@ -216,10 +234,12 @@ class StalkerSource(http: OkHttpClient) {
             .apply { if (token.isNotEmpty()) header("Authorization", "Bearer $token") }
             .build()
         http.newCall(request).execute().use { res ->
-            val body = SafeInput.outOfMemoryAsIo { LimitedReader(res.body.charStream(), SafeInput.MAX_PLAYLIST_BYTES).use { it.readText() } }
-            if (res.code == 401 || body.contains("Authorization failed", ignoreCase = true)) throw ExpiredToken()
-            if (!res.isSuccessful) throw SourceException(SourceException.Kind.HTTP, I18n.s.m3uHttp(res.code), httpCode = res.code)
-            return body
+            if (res.code == 401) throw ExpiredToken()
+            if (!res.isSuccessful) {
+                if (StalkerRules.refused(res.peekBody(64 * 1024).string())) throw ExpiredToken()
+                throw SourceException(SourceException.Kind.HTTP, I18n.s.m3uHttp(res.code), httpCode = res.code)
+            }
+            return SafeInput.outOfMemoryAsIo { LimitedReader(res.body.charStream(), max).use(read) }
         }
     }
 
